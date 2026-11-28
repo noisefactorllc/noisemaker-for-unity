@@ -110,10 +110,10 @@ runs against that revision.
 - The pixel gates in `parity/` render each corpus with the reference (headless Chromium,
   WebGL2) and with Unity from the same program, then grade fail-closed with
   `parity/batch-compare.py`: the root, 3D, classicNoisedeck, synth, mixer, points, filter, and
-  render corpora, the v1.0.104 corpus and its tiled gate, and the 1900-variant parameter
-  sweep. Together they cover the 207 effects that render without audio input;
-  `synth/scope` and `synth/spectrum` need audio and are graph-checked only. They need a
-  licensed Unity editor and a GPU, so they run on a host, not in CI.
+  render corpora, the v1.0.104 corpus and its tiled gate, the upstream case gate (untiled and
+  tiled), and the parameter sweep. The upstream case gate also renders and pixel-compares
+  `synth/scope` and `synth/spectrum` with no audio input. The pixel gates need a licensed
+  Unity editor and a GPU, so they run on a host, not in CI.
 - A case outside the corpus tolerance passes only through an exception file that names the
   case and pins its measured bounds and pixels. The per-corpus tolerances and exception files
   are listed in `parity/README.md`.

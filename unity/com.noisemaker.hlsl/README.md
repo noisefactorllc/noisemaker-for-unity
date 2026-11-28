@@ -6,9 +6,10 @@ byte-exact, within 1 per 8-bit channel (2 in the 3D corpora), or within its meas
 case-specific NEAR bound. Use it as a standalone renderer that writes a `RenderTexture`,
 or drop single-pass effects into Shader Graph as Custom Function nodes.
 
-> **Status:** the 207 effects that render without audio input are pixel-graded against the
-> pinned reference authority on Unity 6000.3.16f1 / macOS Metal. Windows and Linux editors
-> and the live-display color pipeline are not verified yet. See the repository README's
+> **Status:** the ported effect catalog — including `synth/scope` and `synth/spectrum` with
+> no audio input in the upstream case gate — is pixel-graded against the pinned reference
+> authority on Unity 6000.3.16f1 / macOS Metal. Windows and Linux editors and the
+> live-display color pipeline are not verified yet. See the repository README's
 > *Verification* section for the gates.
 
 > This README is for **integrators** (using the package). Contributors porting shaders
