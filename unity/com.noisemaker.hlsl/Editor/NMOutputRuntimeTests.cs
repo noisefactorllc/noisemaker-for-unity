@@ -180,6 +180,7 @@ namespace Noisemaker.Hlsl.Editor
                 RunTest(nameof(TestMeshChainScopeResolution), TestMeshChainScopeResolution);
                 RunTest(nameof(TestTriangleCountFallback), TestTriangleCountFallback);
                 RunTest(nameof(TestMeshRenderShadedOutput), TestMeshRenderShadedOutput);
+                RunTest(nameof(TestViewportOriginFloor), TestViewportOriginFloor);
                 RunTest(nameof(TestNormalizedFrameDelta), TestNormalizedFrameDelta);
                 RunTest(nameof(TestCpuOverlayCanvasPrimitives), TestCpuOverlayCanvasPrimitives);
                 RunTest(nameof(TestCpuOverlayLifecycle), TestCpuOverlayLifecycle);
@@ -1032,6 +1033,140 @@ namespace Noisemaker.Hlsl.Editor
             {
                 pipeline.Dispose();
             }
+        }
+
+        // noisemaker@96f336c6: resolveDimension gained a min override and
+        // resolvePassViewport resolves the pass viewport origins with min 0 —
+        // an explicit, computed, or negative origin resolves to 0 instead of
+        // clamping to 1, while the w/h floor stays 1.
+        private static void TestViewportOriginFloor()
+        {
+            PreloadPackageShaders();
+
+            System.Func<string, double?> noUniforms = _ => null;
+            Check(TextureStore.ResolveDimension(Dim.FromNumber(0), 64, noUniforms, null, 0) == 0,
+                "an explicit zero origin resolves to 0 with min 0");
+            Check(TextureStore.ResolveDimension(Dim.FromNumber(-4), 64, noUniforms, null, 0) == 0,
+                "a negative origin clamps to 0 with min 0");
+            Check(TextureStore.ResolveDimension(Dim.FromPercent(0), 64, noUniforms, null, 0) == 0,
+                "a computed zero percent origin resolves to 0 with min 0");
+            Check(TextureStore.ResolveDimension(
+                Dim.FromParam("ox", 0, null, null, null), 64, noUniforms, null, 0) == 0,
+                "a computed zero param origin resolves to 0 with min 0");
+            Check(TextureStore.ResolveDimension(Dim.FromNumber(0), 64, noUniforms) == 1,
+                "zero keeps the default floor of 1 for texture dims");
+            Check(TextureStore.ResolveDimension(Dim.FromNumber(-4), 64, noUniforms) == 1,
+                "a negative keeps the default floor of 1 for texture dims");
+            Check(TextureStore.ResolveDimension(Dim.FromNumber(8), 64, noUniforms, null, 0) == 8,
+                "a positive extent is unchanged by min 0");
+
+            // End to end: a solid pass authored at viewport origin (0,0) paints
+            // column 0 and row 0 of its 8x8 region over the red full-target
+            // background. The same pass authored at (1,1) is the pre-change
+            // (floor 1) picture: column 0 and row 0 stay red there.
+            Color[] originZero = RenderViewportGraph(Dim.FromNumber(0), Dim.FromNumber(0));
+            Color[] originOne = RenderViewportGraph(Dim.FromNumber(1), Dim.FromNumber(1));
+            for (int y = 0; y < 8; y++)
+                for (int x = 0; x < 8; x++)
+                    Check(IsBlue(originZero[y * 16 + x]),
+                        $"the (0,0) viewport region must paint pixel ({x},{y})");
+            Check(!IsBlue(originZero[3 * 16 + 8]) && !IsBlue(originZero[8 * 16 + 3]),
+                "the (0,0) viewport region must stay inside its 8x8 extent");
+            Check(!IsBlue(originOne[3 * 16 + 0]) && !IsBlue(originOne[0 * 16 + 3]),
+                "the (1,1) viewport must leave column 0 and row 0 at the background");
+            Check(IsBlue(originOne[1 * 16 + 1]),
+                "the (1,1) viewport must paint its own region");
+        }
+
+        // Solid red full-target background, then a solid blue 8x8 viewport
+        // region written over it, blitted to the render surface. Both writes
+        // pool into one target: the region pass carries a truthy clear, which
+        // is what makes a viewport write poolable.
+        private static Color[] RenderViewportGraph(Dim originX, Dim originY)
+        {
+            var graph = new RenderGraph { Id = "viewport-origin-test", RenderSurface = "o0" };
+            var background = new Pass
+            {
+                Id = "background",
+                PassType = PassType.Effect,
+                Namespace = "synth",
+                Func = "solid",
+                ProgName = "solid",
+                Clear = JsonValue.Of(true)
+            };
+            background.Outputs.Add("color", "paint_out");
+            background.Uniforms.Add("color", UniformValue.Of(new double[] { 1, 0, 0 }));
+            background.Uniforms.Add("alpha", UniformValue.Of(1.0));
+            graph.Passes.Add(background);
+
+            var region = new Pass
+            {
+                Id = "region",
+                PassType = PassType.Effect,
+                Namespace = "synth",
+                Func = "solid",
+                ProgName = "solid",
+                Clear = JsonValue.Of(true)
+            };
+            region.Outputs.Add("color", "paint_out");
+            region.Uniforms.Add("color", UniformValue.Of(new double[] { 0, 0, 1 }));
+            region.Uniforms.Add("alpha", UniformValue.Of(1.0));
+            region.ViewportX = originX;
+            region.ViewportY = originY;
+            region.ViewportWidth = Dim.FromNumber(8);
+            region.ViewportHeight = Dim.FromNumber(8);
+            graph.Passes.Add(region);
+
+            var blit = new Pass
+            {
+                Id = "write",
+                PassType = PassType.Blit,
+                Func = "blit",
+                ProgName = "blit"
+            };
+            blit.Inputs.Add("src", "paint_out");
+            blit.Outputs.Add("color", "global_o0");
+            graph.Passes.Add(blit);
+
+            graph.Textures.Add("paint_out", new TextureSpec
+            {
+                Width = Dim.FromScreen(),
+                Height = Dim.FromScreen(),
+                Format = "rgba16f"
+            });
+            graph.Allocations.Add("paint_out", "phys_0");
+
+            var pipeline = new NMPipeline(graph);
+            try
+            {
+                pipeline.Init(16, 16);
+                pipeline.Render(0.25f);
+                RenderTexture output = pipeline.GetOutput();
+                Check(output != null, "viewport program produced no output texture");
+                RenderTexture previous = RenderTexture.active;
+                RenderTexture.active = output;
+                var tex = new Texture2D(16, 16, TextureFormat.RGBAFloat, false);
+                tex.ReadPixels(new Rect(0, 0, 16, 16), 0, 0);
+                tex.Apply();
+                var px = tex.GetPixelData<Color>(0);
+                // GetPixelData returns a native view over the texture; copy out
+                // BEFORE destroying it or every later read throws
+                // ObjectDisposedException.
+                var pixels = new Color[16 * 16];
+                for (int i = 0; i < 16 * 16; i++) pixels[i] = px[i];
+                RenderTexture.active = previous;
+                UnityEngine.Object.DestroyImmediate(tex);
+                return pixels;
+            }
+            finally
+            {
+                pipeline.Dispose();
+            }
+        }
+
+        private static bool IsBlue(Color pixel)
+        {
+            return pixel.b > 0.5f && pixel.r < 0.5f;
         }
 
         // Unit UV sphere as OBJ text (v and vn share indices; quads fan into two
