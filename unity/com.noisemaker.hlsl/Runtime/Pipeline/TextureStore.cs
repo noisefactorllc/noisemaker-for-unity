@@ -92,25 +92,33 @@ namespace Noisemaker.Hlsl
         // @247f452b falls back to the spec's numeric default for these so
         // backends never allocate a NaN size). This port's numeric lookup
         // never sees those values, so their presence is tracked separately.
+        //
+        // min (optional, default 1): the clamp floor applied to the numeric
+        // branches (number/percent/param/screenDivide/scale), mirroring the
+        // reference resolveDimension's `{ min = 1 }` option. Pass viewport
+        // origins (noisemaker@96f336c6) resolve with min 0 so an explicit or
+        // computed x/y of 0 — or a negative one — stays 0 instead of clamping
+        // to 1; texture dimensions keep the default floor of 1.
         public static int ResolveDimension(Dim spec, int screenSize,
             System.Func<string, double?> uniformLookup,
-            HashSet<string> nonnumericUniforms = null)
+            HashSet<string> nonnumericUniforms = null,
+            int min = 1)
         {
             if (spec == null) return Mathf.Max(1, screenSize);
 
             switch (spec.Kind)
             {
                 case DimKind.Number:
-                    // number -> max(1, floor(spec))
-                    return Mathf.Max(1, (int)System.Math.Floor(spec.Number));
+                    // number -> max(min, floor(spec))
+                    return Mathf.Max(min, (int)System.Math.Floor(spec.Number));
 
                 case DimKind.Screen:
                     // 'screen' / 'auto' -> screenSize
                     return Mathf.Max(1, screenSize);
 
                 case DimKind.Percent:
-                    // "p%" -> max(1, floor(screenSize * p / 100))
-                    return Mathf.Max(1, (int)System.Math.Floor(
+                    // "p%" -> max(min, floor(screenSize * p / 100))
+                    return Mathf.Max(min, (int)System.Math.Floor(
                         screenSize * spec.Percent / 100.0));
 
                 case DimKind.Param:
@@ -155,7 +163,7 @@ namespace Noisemaker.Hlsl
                                 value = System.Math.Pow(value, spec.Power.Value);
                         }
                     }
-                    return Mathf.Max(1, (int)System.Math.Floor(value));
+                    return Mathf.Max(min, (int)System.Math.Floor(value));
                 }
 
                 case DimKind.ScreenDivide:
@@ -166,7 +174,7 @@ namespace Noisemaker.Hlsl
                         : (spec.DefaultValue.HasValue ? spec.DefaultValue.Value : 1.0);
                     if (divisor == 0.0) divisor = 1.0; // guard div-by-zero (JS would yield Infinity)
                     // ROUND, not floor.
-                    return Mathf.Max(1, (int)System.Math.Round(
+                    return Mathf.Max(min, (int)System.Math.Round(
                         screenSize / divisor, System.MidpointRounding.AwayFromZero));
                     // TODO(verify): JS Math.round rounds .5 toward +Inf; .NET AwayFromZero
                     // matches for positive operands (all sizes positive).
@@ -174,11 +182,11 @@ namespace Noisemaker.Hlsl
 
                 case DimKind.Scale:
                 {
-                    // computed = floor(screenSize*scale); clamp; max(1,..)
+                    // computed = floor(screenSize*scale); clamp; max(min,..)
                     double computed = System.Math.Floor(screenSize * spec.Scale);
                     if (spec.ClampMin.HasValue) computed = System.Math.Max(computed, spec.ClampMin.Value);
                     if (spec.ClampMax.HasValue) computed = System.Math.Min(computed, spec.ClampMax.Value);
-                    return Mathf.Max(1, (int)computed);
+                    return Mathf.Max(min, (int)computed);
                 }
 
                 default:

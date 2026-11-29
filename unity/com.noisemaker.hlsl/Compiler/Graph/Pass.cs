@@ -122,8 +122,10 @@ namespace Noisemaker.Hlsl.Compiler.Graph
         // execution controls are copied VERBATIM onto the expanded pass.
         // `PassName`/`DeclaredType` stay queryable metadata (backend shader-kind
         // dispatch remains source-derived, so DeclaredType has no behavioral
-        // consumer in this port); `Clear` drives the render-target clear (the
-        // Unity analog of the reference WebGPU loadOp); `Viewport*` is resolved
+        // consumer in this port); `Clear` clears render-target colour output to
+        // transparent black on both reference backends (the Unity analog of the
+        // WebGPU loadOp; the WebGL2 backend clears the same way for effect and
+        // scene passes); `Viewport*` is resolved
         // to backend x/y/w/h numbers per draw (see NMRenderBackend.ExecutePass);
         // `SamplerTypes` selects per-binding samplers in the reference WebGPU
         // backend — retained as data with no Unity consumer (this port keeps its

@@ -196,11 +196,17 @@ namespace Noisemaker.Hlsl
                 // gl.viewport (bottom-left origin, which Unity's SetViewport shares);
                 // no shipped effect definition authors a non-zero viewport y (test
                 // fixtures only), so orientation is unchanged for the shipped corpus.
+                // noisemaker@96f336c6: origins resolve with min 0 — an explicit or
+                // computed x/y of 0 (or a negative one) stays 0 instead of clamping
+                // to 1; w/h keep the default floor of 1. The reference backends apply
+                // the authored viewport to texture outputs the same as screen
+                // (pipeline-resolved numbers take precedence over a raw spec); this
+                // backend already does, so only the origin floor ports here.
                 float vpX = pass.ViewportX != null
-                    ? (float)TextureStore.ResolveDimension(pass.ViewportX, primary.width, uniformLookup, nonnumericUniforms)
+                    ? (float)TextureStore.ResolveDimension(pass.ViewportX, primary.width, uniformLookup, nonnumericUniforms, min: 0)
                     : 0f;
                 float vpY = pass.ViewportY != null
-                    ? (float)TextureStore.ResolveDimension(pass.ViewportY, primary.height, uniformLookup, nonnumericUniforms)
+                    ? (float)TextureStore.ResolveDimension(pass.ViewportY, primary.height, uniformLookup, nonnumericUniforms, min: 0)
                     : 0f;
                 int vpW = pass.ViewportWidth != null
                     ? TextureStore.ResolveDimension(pass.ViewportWidth, primary.width, uniformLookup, nonnumericUniforms)
