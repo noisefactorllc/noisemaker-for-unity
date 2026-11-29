@@ -1149,9 +1149,6 @@ namespace Noisemaker.Hlsl.Editor
                 tex.ReadPixels(new Rect(0, 0, 16, 16), 0, 0);
                 tex.Apply();
                 var px = tex.GetPixelData<Color>(0);
-                // GetPixelData returns a native view over the texture; copy out
-                // BEFORE destroying it or every later read throws
-                // ObjectDisposedException.
                 var pixels = new Color[16 * 16];
                 for (int i = 0; i < 16 * 16; i++) pixels[i] = px[i];
                 RenderTexture.active = previous;
