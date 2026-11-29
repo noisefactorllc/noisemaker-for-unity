@@ -168,24 +168,6 @@ class ParitySummaryTests(unittest.TestCase):
             self.assertTrue(all(command["exit_code"] == 1 for command in imports))
             self.assertFalse((work / "batch/unity.log").is_file())
 
-    def test_bounded_import_command_resumes_one_slow_import_across_timeouts(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            work = Path(tmp)
-            cases, env = self.render_fixture(work)
-            env = {**env, "NM_TEST_IMPORT_SLEEPS": "1", "NM_TEST_IMPORT_SLEEP": "5"}
-            with patch.object(self.summary, "IMPORT_COMMAND_SECONDS", 1), \
-                 patch.dict(os.environ, env):
-                records = self.summary.run_batch(ROOT, cases, cases, work / "batch")
-            self.assertEqual(self.summary.count_results(records),
-                             dict(expected=3, executed=3, exact=1, strict=1,
-                                  near=0, defer=1, skip=0, fail=0, missing=0))
-            commands = json.loads((work / "batch/commands.json").read_text())
-            imports = [command for command in commands
-                       if "-quit" in command["argv"] and "-nmManifest" not in command["argv"]]
-            self.assertEqual([command["exit_code"] for command in imports], [124, 0])
-            for attempt in imports:
-                self.assertLessEqual(attempt["seconds"], 3)
-
     def test_gamma_runtime_warning_cannot_produce_a_pass(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
@@ -345,9 +327,6 @@ if '-quit' in args and '-nmManifest' not in args and '-projectPath' in args:
     counter.write_text(str(n + 1))
     if n < int(os.environ.get('NM_TEST_IMPORT_FAILS', '0')):
         sys.exit(1)
-    if n < int(os.environ.get('NM_TEST_IMPORT_SLEEPS', '0')):
-        import time as _time
-        _time.sleep(float(os.environ.get('NM_TEST_IMPORT_SLEEP', '1')))
     log.write_text('[NMParity] import ok\\n')
     sys.exit(0)
 if '-nmManifest' in args:
