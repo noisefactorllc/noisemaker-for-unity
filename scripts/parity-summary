@@ -17,7 +17,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FIELDS = ("expected", "executed", "exact", "strict", "near", "defer", "skip", "fail", "missing")
-IMPORT_ATTEMPTS = 3
+IMPORT_ATTEMPTS = 5
+# Each Unity import command must stay short enough for the runner's per-command
+# deadline; a cold import takes minutes, so the loop resumes it across kills.
+IMPORT_COMMAND_SECONDS = 90
 
 
 @dataclass(frozen=True)
@@ -259,14 +262,22 @@ def run_batch(root, cases, universe, work):
     render_manifest.write_text("".join(f"{case.dsl}\t{cand / (case.name + '.png')}\n" for case in cases))
     commands = []
 
-    def run(argv, label):
+    def run(argv, label, timeout=None):
         started = time.time()
         with (work / f"{label}.log").open("w") as log:
-            result = subprocess.run(list(map(str, argv)), cwd=root, stdout=log, stderr=subprocess.STDOUT)
-        commands.append({"argv": list(map(str, argv)), "exit_code": result.returncode,
+            try:
+                result = subprocess.run(list(map(str, argv)), cwd=root, stdout=log,
+                                        stderr=subprocess.STDOUT, timeout=timeout)
+                code = result.returncode
+            except subprocess.TimeoutExpired:
+                # Kill the engine command at the driver's own bound instead of
+                # letting the runner's deadline do it: the killed import keeps
+                # the assets it banked and the import loop resumes it.
+                code = 124
+        commands.append({"argv": list(map(str, argv)), "exit_code": code,
                          "seconds": round(time.time() - started, 1), "log": f"{label}.log"})
         (work / "commands.json").write_text(json.dumps(commands, indent=2) + "\n")
-        return result.returncode
+        return code
 
     def records(status, reason):
         return [{"id": case.id, "name": case.name, "status": status, "executed": False,
@@ -288,13 +299,15 @@ def run_batch(root, cases, universe, work):
     gi_cache.mkdir()
     # A fresh project import takes minutes inside one engine command, and the
     # runner caps each engine command's duration. Import in its own command so
-    # the render command reuses the built Library and stays short. A deadline
-    # kill mid-import still banks built assets, so a bounded number of import
-    # commands let one slow import finish while every command stays short.
+    # the render command reuses the built Library and stays short, and bound
+    # each import command at IMPORT_COMMAND_SECONDS: a kill mid-import banks
+    # the assets built so far, so the bounded import commands resume one slow
+    # import to completion while every command stays short.
     for import_attempt in range(1, IMPORT_ATTEMPTS + 1):
         label = "unity-import" if import_attempt == 1 else f"unity-import-{import_attempt}"
         if not run([os.environ["UNITY"], "-batchmode", "-nographics", "-quit", "-projectPath", os.environ["UNITY_PROJECT"],
-                    "-logFile", work / f"{label}.log", "-giCustomCacheLocation", gi_cache.resolve()], label):
+                    "-logFile", work / f"{label}.log", "-giCustomCacheLocation", gi_cache.resolve()], label,
+                   timeout=IMPORT_COMMAND_SECONDS):
             break
     else:
         return records("fail", "Unity import failed")
