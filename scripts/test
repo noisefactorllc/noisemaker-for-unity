@@ -50,13 +50,22 @@ if { [ -n "${NM_SHARD_COUNT:-}" ] && [ -z "${NM_SHARD_INDEX:-}" ]; } \
 fi
 
 want_suite() { # want_suite <name>: 0 when this invocation runs <name>
+  local hit=0 p ord
+  if [ -n "${NM_SHARD_COUNT:-}" ]; then
+    case "$1" in
+      node) ord=0 ;; python) ord=1 ;; contract) ord=2 ;; graph) ord=3 ;; sweep) ord=4 ;;
+    esac
+    [ $((ord % NM_SHARD_COUNT)) -eq "${NM_SHARD_INDEX:-0}" ] || return 1
+  fi
   [ -z "$CHANGED_FILES" ] && return 0
-  local hit=0 p
   while IFS= read -r p; do
     case "$1:$p" in
-      node:parity/tests/*.test.mjs | node:parity/batch-golden.mjs) hit=1 ;;
+      node:parity/tests/*.test.mjs | node:parity/batch-golden.mjs \
+        | node:parity/viewer-port.mjs \
+        | node:unity/com.noisemaker.hlsl/Shaders/Effects/classicNoisedeck/*.hlsl \
+        | node:scripts/test) hit=1 ;;
       python:parity/tests/*.py | python:parity/*.py | python:parity/*.sh \
-        | python:parity/*.mjs | python:unity/*) hit=1 ;;
+        | python:parity/*.mjs | python:unity/* | python:scripts/parity-summary) hit=1 ;;
       contract:unity/* | contract:tools/compiler-contract-tests/*) hit=1 ;;
       # scripts/test carries REFERENCE_SHA, the oracle input of the graph and
       # sweep suites, so its own edits select those suites too.
@@ -69,12 +78,6 @@ want_suite() { # want_suite <name>: 0 when this invocation runs <name>
     if [ "$hit" -eq 1 ]; then break; fi
   done < <(printf '%s\n' "$CHANGED_FILES")
   [ "$hit" -eq 1 ] || return 1
-  if [ -n "${NM_SHARD_COUNT:-}" ]; then
-    case "$1" in
-      node) ord=0 ;; python) ord=1 ;; contract) ord=2 ;; graph) ord=3 ;; sweep) ord=4 ;;
-    esac
-    [ $((ord % NM_SHARD_COUNT)) -eq "${NM_SHARD_INDEX:-0}" ] || return 1
-  fi
   return 0
 }
 
