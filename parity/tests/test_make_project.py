@@ -1,9 +1,11 @@
 import importlib.machinery
 import importlib.util
 import json
+import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 
@@ -76,6 +78,45 @@ class MakeProjectTests(unittest.TestCase):
             self.module.PACKAGE = real
         self.assertFalse((self.tmp / "elsewhere").exists(),
                          "a failed generation must leave no partial project")
+
+    def test_licensing_client_setup_is_guarded_and_sanitized(self):
+        self.setUp_temp()
+        spawned = []
+        real_popen = self.module._SPAWN
+
+        def record(*argv, **kwargs):
+            spawned.append((argv, kwargs))
+            return mock.Mock()
+
+        self.module._SPAWN = record
+        self.addCleanup(setattr, self.module, "_SPAWN", real_popen)
+        with mock.patch.object(sys, "platform", "darwin"):
+            self.module.ensure_licensing_client()  # no UNITY: nothing to spawn
+            self.assertEqual(spawned, [])
+            hub = self.tmp / "hub"
+            macos = hub / "Contents/MacOS"
+            macos.mkdir(parents=True)
+            (macos / "Unity").write_text("#!/bin/sh\n")
+            helpers = hub / "Contents/Helpers/UnityLicensingClient.app/Contents/MacOS"
+            helpers.mkdir(parents=True)
+            (helpers / "Unity.Licensing.Client").write_text("#!/bin/sh\n")
+            self.module.ensure_licensing_client()  # missing client file: nothing to spawn
+            self.assertEqual(spawned, [])
+            self.addCleanup(os.environ.pop, "UNITY", None)
+            os.environ["UNITY"] = str(macos / "Unity")
+            self.module.ensure_licensing_client()
+            self.assertEqual(len(spawned), 1)
+            argv, kwargs = spawned[0]
+            self.assertTrue(str(argv[0][0]).endswith("Unity.Licensing.Client"))
+            self.assertTrue(kwargs.get("start_new_session"))
+            env = kwargs["env"]
+            self.assertEqual(env["HOME"], os.environ.get("HOME") or str(Path.home()))
+            self.assertEqual(env["PATH"], "/usr/bin:/bin:/usr/sbin:/sbin")
+            self.assertTrue(env["TMPDIR"])
+            self.module.licensing_client_running = \
+                lambda: True  # an existing client must not be restarted
+            self.module.ensure_licensing_client()
+            self.assertEqual(len(spawned), 1)
 
 
 if __name__ == "__main__":

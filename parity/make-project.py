@@ -18,8 +18,11 @@ validate_package accept it.
 import argparse
 import hashlib
 import json
+import os
 import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -87,6 +90,45 @@ def make_project(target):
         raise
 
 
+def licensing_client_path():
+    """Path of the licensing client that ships next to the $UNITY editor."""
+    unity = os.environ.get("UNITY")
+    if not unity or sys.platform != "darwin":
+        return None
+    client = (Path(unity).resolve().parent.parent /
+              "Helpers/UnityLicensingClient.app/Contents/MacOS/Unity.Licensing.Client")
+    return client if client.is_file() else None
+
+
+def licensing_client_running():
+    """True when a licensing client is already running."""
+    return subprocess.run(["pgrep", "-f", "Unity.Licensing.Client"],
+                          capture_output=True).returncode == 0
+
+
+_SPAWN = subprocess.Popen
+
+
+def ensure_licensing_client():
+    """Start a licensing client the editor can reach, before any editor command.
+
+    A sandboxed editor environment can stop the client the editor spawns from
+    starting: the client then fails to create its runtime, and the editor
+    stalls in 60-second licensing retries inside a bounded engine command
+    until the runner deadline kills it. A client started with a plain
+    environment serves every editor command through its local channel, so
+    start one when none is running and leave the editor's own behavior intact.
+    """
+    client = licensing_client_path()
+    if client is None or licensing_client_running():
+        return
+    home = os.environ.get("HOME") or str(Path.home())
+    env = {"HOME": home, "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+           "TMPDIR": tempfile.mkdtemp(prefix="unity-licensing-")}
+    _SPAWN([str(client), "--run"], env=env, start_new_session=True,
+           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", help="directory for the new project (must not exist or be empty)")
@@ -97,6 +139,7 @@ def main():
         print(f"make-project: {exc}", file=sys.stderr)
         return 1
     print(f"parity project created at {target}")
+    ensure_licensing_client()
     return 0
 
 
