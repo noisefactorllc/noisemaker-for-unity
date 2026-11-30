@@ -50,6 +50,10 @@ test('viewer-port changes include the Node suite that imports it', () => {
   assert.deepEqual(selectedSuites('parity/viewer-port.mjs'), ['node', 'python', 'sweep'])
 })
 
+test('definition converter changes select its Node regression suite', () => {
+  assert.deepEqual(selectedSuites('tools/convert-definitions.mjs'), ['node'])
+})
+
 test('classic effect shader changes include the Node shader regression', () => {
   assert.deepEqual(
     selectedSuites('unity/com.noisemaker.hlsl/Shaders/Effects/classicNoisedeck/colorLab.hlsl'),
