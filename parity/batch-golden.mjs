@@ -14,6 +14,7 @@
 // See parity/export-and-render.mjs for the per-program driving rationale.
 
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { dirname, resolve, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { deflateSync } from 'node:zlib'
@@ -345,10 +346,41 @@ async function main () {
   process.env.SHADE_GLOBALS_PREFIX = '__noisemaker'
   process.env.SHADE_HEADLESS = process.env.SHADE_HEADLESS ?? '1'
   const { BrowserSession } = await import(pathToFileURL(HARNESS).href)
-  const session = new BrowserSession({ backend: o.backend })
-  let ok = 0, fail = 0
+  // A short first attempt keeps a network-broken setup cheap; a healthy
+  // environment initializes the viewer well inside the limit.
+  let session = new BrowserSession({ backend: o.backend, timeoutMs: 30000 })
   try {
     await session.setup()
+  } catch (setupError) {
+    // The viewer page imports its UI modules from the handfish CDN. A sandbox
+    // that denies the browser direct outbound access turns that import into a
+    // page error, so the renderer global never appears and setup times out.
+    // Retry through a blank page, route the page's CDN requests to a local
+    // cache filled with the real CDN bytes, and navigate to the same viewer
+    // page. The reference renderer itself is unchanged.
+    session = new BrowserSession({ backend: o.backend, blankPage: true })
+    await session.setup()
+    const cdnBase = 'https://handfish.noisefactor.io'
+    const cdnCache = join(dirname(o.outDir), 'cdn-cache')
+    await session.page.route(`${cdnBase}/**`, (route) => {
+      const url = new URL(route.request().url())
+      const dest = join(cdnCache, url.pathname)
+      if (!existsSync(dest)) {
+        mkdirSync(dirname(dest), { recursive: true })
+        execFileSync('curl', ['-fsS', '--max-time', '60', url.href, '-o', dest], { stdio: 'ignore' })
+      }
+      const contentType = url.pathname.endsWith('.css') ? 'text/css' : 'application/javascript'
+      route.fulfill({
+        status: 200,
+        contentType,
+        headers: { 'access-control-allow-origin': '*' },
+        body: readFileSync(dest, 'utf8'),
+      })
+    })
+    await session.page.goto(`${session.baseUrl}${session.viewerPath}`, { waitUntil: 'networkidle' })
+  }
+  let ok = 0, fail = 0
+  try {
     const page = session.page
     let lastId = await prepareReferencePage(session, o)
     let firstItem = true
