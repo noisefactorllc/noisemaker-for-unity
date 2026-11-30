@@ -1107,8 +1107,23 @@ namespace Noisemaker.Hlsl
                 RenderTexture rt = null;
                 string phys;
                 if (Graph.Allocations != null &&
-                    Graph.Allocations.TryGetValue(texId, out phys) && !string.IsNullOrEmpty(phys))
+                    Graph.Allocations.TryGetValue(texId, out phys) && !string.IsNullOrEmpty(phys) &&
+                    (_poolable == null || _poolable.Contains(texId)))
+                {
                     rt = _store.Get(phys);
+                    TextureSpec spec = kv.Value;
+                    if (rt != null && spec != null)
+                    {
+                        int width = TextureStore.ResolveDimension(spec.Width, _width,
+                            UniformLookup, _nonnumericUniforms);
+                        int height = TextureStore.ResolveDimension(spec.Height, _height,
+                            UniformLookup, _nonnumericUniforms);
+                        if (width != rt.width || height != rt.height ||
+                            rt.format != TextureStore.MapFormat(spec.Format) ||
+                            !_store.MatchesLogical3D(rt, spec.Is3D))
+                            rt = null;
+                    }
+                }
                 if (rt == null) rt = _store.Get(texId); // dedicated texId-keyed record
                 if (rt == null) continue; // not yet created — lazily allocated on use
                 if (!records.TryGetValue(rt, out var rec))
