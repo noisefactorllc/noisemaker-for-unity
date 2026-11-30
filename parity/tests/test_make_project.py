@@ -79,6 +79,23 @@ class MakeProjectTests(unittest.TestCase):
         self.assertFalse((self.tmp / "elsewhere").exists(),
                          "a failed generation must leave no partial project")
 
+    def test_reuse_keeps_the_warm_library_and_refreshes_managed_files(self):
+        self.setUp_temp()
+        first = self.module.make_project(self.tmp / "proj")
+        library = first / "Library"
+        library.mkdir()
+        (library / "banked.asset").write_text("warm")
+        second = self.module.make_project(first)
+        self.assertEqual(second, first)
+        self.assertTrue((library / "banked.asset").is_file(),
+                        "reuse must keep the warm Library")
+        self.assertEqual(json.loads((second / "Packages/manifest.json").read_text()), {})
+        occupied = self.tmp / "occupied"
+        occupied.mkdir()
+        (occupied / "keep").write_text("")
+        with self.assertRaises(ValueError):
+            self.module.make_project(occupied)
+
     def test_licensing_client_setup_is_guarded_and_sanitized(self):
         self.setUp_temp()
         spawned = []

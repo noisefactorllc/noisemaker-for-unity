@@ -58,16 +58,38 @@ def package_files(package):
 
 def make_project(target):
     target = Path(target)
-    if target.exists() and any(target.iterdir()):
-        raise ValueError(f"target directory is not empty: {target}")
     if not PACKAGE.is_dir() or PACKAGE.is_symlink():
         raise ValueError(f"regular package directory is missing: {PACKAGE}")
     source = package_files(PACKAGE)
     if not source:
-        raise ValueError(f"package is empty: {PACKAGE}")
-    if target.exists():
-        # Only an empty directory may already exist; it has no files to lose.
-        target.rmdir()
+        raise ValueError("package is empty")
+    if target.exists() and any(target.iterdir()):
+        # Reuse a generated project in place. A regenerate-and-wipe setup
+        # throws away the imported Library, forces a minutes-long cold import
+        # inside one engine command, and the runner kills such a command.
+        # Refreshing the managed files keeps the warm import state.
+        allowed = {"Assets", "Packages", "ProjectSettings", "Library",
+                   "Temp", "Logs", "obj", "UserSettings"}
+        present = {entry.name for entry in target.iterdir()}
+        if not present <= allowed:
+            raise ValueError(f"unexpected content in project directory: {target}")
+        assets = target / "Assets"
+        if not assets.is_dir() or any(assets.iterdir()):
+            raise ValueError(f"Assets must stay empty for reuse: {target}")
+        embedded = target / "Packages/com.noisemaker.hlsl"
+        shutil.rmtree(embedded, ignore_errors=True)
+        embedded.mkdir(parents=True)
+        for name in source:
+            destination = embedded / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(PACKAGE / name, destination)
+        (target / "Packages/manifest.json").write_text(
+            json.dumps(MANIFEST, indent=4) + "\n")
+        (target / "ProjectSettings/ProjectSettings.asset").write_text(PROJECT_SETTINGS)
+        written = package_files(embedded)
+        if written != source:
+            raise ValueError("embedded package differs from the source package")
+        return target
     try:
         embedded = target / "Packages/com.noisemaker.hlsl"
         embedded.mkdir(parents=True)
