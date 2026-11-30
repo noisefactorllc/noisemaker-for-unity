@@ -449,6 +449,35 @@ namespace Noisemaker.Hlsl.Editor
             sinkB.Defer = false;
             Check(!multiMgr.ShouldDeferRender(), "reset multi-sink manager deferred render");
             multiMgr.Close();
+
+            var closingManager = new NMSinkManager();
+            closingManager.Configure(descriptor);
+            var closesDuringConfigure = new RecordingSink();
+            closesDuringConfigure.OnConfigure = () => closingManager.Close();
+            Throws<InvalidOperationException>(() => closingManager.Add(closesDuringConfigure),
+                "add accepted a sink after its configure callback closed the manager");
+            Check(closingManager.Stats.Count == 0,
+                "closed manager retained a sink added during configure");
+            Check(closesDuringConfigure.Closes == 1,
+                "sink added during reentrant close was not closed exactly once");
+
+            var readdingManager = new NMSinkManager();
+            readdingManager.Configure(descriptor);
+            var readdingSink = new RecordingSink();
+            bool reentered = false;
+            readdingSink.OnConfigure = () =>
+            {
+                if (reentered) return;
+                reentered = true;
+                readdingManager.Add(readdingSink);
+            };
+            Throws<InvalidOperationException>(() => readdingManager.Add(readdingSink),
+                "reentrant add accepted a duplicate sink");
+            Check(readdingManager.Stats.Count == 1,
+                "reentrant add changed the registered sink count");
+            readdingManager.Close();
+            Check(readdingSink.Closes == 1,
+                "reentrant add left an orphaned duplicate registration");
         }
 
         private static void TestFrameExportQueue()

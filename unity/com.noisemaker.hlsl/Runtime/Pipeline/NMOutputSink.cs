@@ -137,7 +137,17 @@ namespace Noisemaker.Hlsl
             if (_registrationsBySink.ContainsKey(sink))
                 throw new InvalidOperationException("Sink is already registered");
 
-            if (_configured) sink.Configure(_descriptor);
+            if (_configured)
+            {
+                sink.Configure(_descriptor);
+                if (_closed)
+                {
+                    sink.Close();
+                    throw new InvalidOperationException("Sink manager is closed");
+                }
+                if (_registrationsBySink.ContainsKey(sink))
+                    throw new InvalidOperationException("Sink is already registered");
+            }
 
             var registration = new Registration
             {
