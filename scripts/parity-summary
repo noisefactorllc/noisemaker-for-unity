@@ -122,6 +122,18 @@ def catalog(root):
             policy=f"upstream-cases/exceptions-{mode}.json", protocol=protocol)
     add("upstream-flow60", "upstream-cases/flow60-manifest.tsv", ssim=0,
         policy="upstream-cases/flow60-exceptions.json", protocol=Protocol(size=128, frames=60))
+    # renderLandscape3d edge ties: an odd frame width puts the center column's
+    # rays on voxel edges, where equal crossings depend on compiler rounding.
+    # The panY values graze edges on the 257 by 129 frame (upstream
+    # test_landscape_edge_ties); portrait framing exercises the width-fit
+    # branch; the tiled zoom case exercises nonzero tileOffset, fullResolution,
+    # width-fit division and zoom scaling.
+    add("edge-pan", "edge-ties/manifest.tsv",
+        protocol=Protocol(size=257, full_width=257, full_height=129))
+    add("edge-portrait", "edge-ties/portrait-manifest.tsv",
+        protocol=Protocol(size=257, full_width=129, full_height=257))
+    add("edge-tiled", "edge-ties/tiled-manifest.tsv",
+        protocol=Protocol(size=64, tile_x=32, tile_y=32, full_width=128, full_height=128))
     for mode in ("scaled", "origin", "shifted", "equal-shifted", "zoom-budget", "glyph-cap"):
         full = 128 if mode in ("scaled", "equal-shifted") else 512
         shift = mode in ("shifted", "equal-shifted")

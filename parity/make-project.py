@@ -153,7 +153,9 @@ def ensure_licensing_client():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("target", help="directory for the new project (must not exist or be empty)")
+    parser.add_argument(
+        "target",
+        help="directory for the generated project (must be empty, or a previously generated project to reuse)")
     args = parser.parse_args()
     try:
         target = make_project(Path(args.target))
