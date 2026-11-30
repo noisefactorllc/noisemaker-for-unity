@@ -268,6 +268,40 @@ float3 land_forwardRotation(float3 inputVec)
     return float3(p.x * c.z - p.y * s.z, p.x * s.z + p.y * c.z, p.z);
 }
 
+// Prevent FMA contraction and algebraic reassociation across backends.
+float land_pin(float x)
+{
+    float bound = 1e30 * resolution.x;
+    return min(max(x, -bound), bound);
+}
+
+float3 land_pin3(float3 v)
+{
+    float3 bound = (float3)(1e30 * resolution.x);
+    return min(max(v, -bound), bound);
+}
+
+// Error of the product a * b against its rounded value p (Dekker).
+float land_productError(float a, float b, float p)
+{
+    float sa = land_pin(4097.0 * a);
+    float ah = land_pin(sa - land_pin(sa - a));
+    float al = a - ah;
+    float sb = land_pin(4097.0 * b);
+    float bh = land_pin(sb - land_pin(sb - b));
+    float bl = b - bh;
+    return land_pin(land_pin(land_pin(land_pin(ah * bh) - p) + land_pin(ah * bl)) + land_pin(al * bh)) + land_pin(al * bl);
+}
+
+// Correctly rounded binary32 division, matching across GLSL and WGSL backends.
+float land_divRound(float a, float b)
+{
+    float q = land_pin(a / b);
+    float p = land_pin(q * b);
+    float r = land_pin(land_pin(a - p) - land_productError(q, b, p));
+    return land_pin(q + land_pin(r / b));
+}
+
 struct LandscapeOutput
 {
     float4 fragColor;
@@ -385,13 +419,13 @@ Land_FragmentOutput frag_render(NMVaryings i)
     o.geoOut = float4(0.5, 0.5, 1.0, 1.0);
     float2 fullRes = (fullResolution.x > 0.0) ? fullResolution : resolution;
     float2 fragCoord = NM_FragCoord(i);
-    float2 uv = (fragCoord + tileOffset - fullRes * 0.5) / fullRes.y;
 
     // VIEW_MODE is a compile-time define (bare identifier); the inactive path
     // is dead code eliminated only in the reference's shader-permutation
     // model — this port keeps it as a runtime branch (PORTING-GUIDE).
     if (VIEW_MODE == 2)
     {
+        float2 uv = (fragCoord + tileOffset - fullRes * 0.5) / fullRes.y;
         LandscapeOutput persp = land_renderPerspective(uv);
         o.color = persp.fragColor;
         o.geoOut = persp.geoOut;
@@ -399,25 +433,25 @@ Land_FragmentOutput frag_render(NMVaryings i)
     }
 
     float size = (float)volumeSize;
-    float aspect = fullRes.x / fullRes.y;
-    float span = max(1.6329931619, 1.4142135624 / aspect) * size * 1.08 / max(zoom, 0.001);
-    float3 right = float3(0.7071067812, 0.0, -0.7071067812);
-    float3 up = float3(-0.4082482905, 0.8164965809, -0.4082482905);
-    float3 origin = (float3)(size * 2.5) + right * (uv.x + panX) * span + up * (uv.y + panY) * span;
-
-    float3 nearT = origin - size;
-    float enter = max(max(nearT.x, nearT.y), nearT.z);
-    float leave = min(min(origin.x, origin.y), origin.z);
-    if (enter >= leave) { return o; }
-    float distance = max(enter, 0.0);
-    int3 cell = clamp((int3)floor(origin - (float3)(distance + 0.0001)), int3(0, 0, 0), (int3)(volumeSize - 1));
-    float3 nextT = origin - (float3)cell;
-    float3 normal = float3(0.0, 0.0, 1.0);
-    if (nearT.y >= nearT.x && nearT.y >= nearT.z) { normal = float3(0.0, 1.0, 0.0); }
-    else if (nearT.x >= nearT.z) { normal = float3(1.0, 0.0, 0.0); }
-
     if (FILTERING == 0)
     {
+        float2 uv = (fragCoord + tileOffset - fullRes * 0.5) / fullRes.y;
+        float aspect = fullRes.x / fullRes.y;
+        // Fit the projected cube in either viewport orientation, with a small margin.
+        float span = max(1.6329931619, 1.4142135624 / aspect) * size * 1.08 / max(zoom, 0.001);
+        float3 right = float3(0.7071067812, 0.0, -0.7071067812);
+        float3 up = float3(-0.4082482905, 0.8164965809, -0.4082482905);
+        float3 origin = (float3)(size * 2.5) + right * (uv.x + panX) * span + up * (uv.y + panY) * span;
+
+        // The fixed isometric ray is (-1,-1,-1). Keeping it unnormalized gives unit DDA steps.
+        float3 nearT = origin - size;
+        float enter = max(max(nearT.x, nearT.y), nearT.z);
+        float leave = min(min(origin.x, origin.y), origin.z);
+        if (enter >= leave) { return o; }
+        float distance = max(enter, 0.0);
+        float3 normal = float3(0.0, 0.0, 1.0);
+        if (nearT.y >= nearT.x && nearT.y >= nearT.z) { normal = float3(0.0, 1.0, 0.0); }
+        else if (nearT.x >= nearT.z) { normal = float3(1.0, 0.0, 0.0); }
         Land_IsoHit hit = land_traceIsosurface(origin, float3(-1.0, -1.0, -1.0), distance, leave);
         if (hit.distance < 0.0) return o;
         float3 p = hit.position;
@@ -426,6 +460,45 @@ Land_FragmentOutput frag_render(NMVaryings i)
         o.geoOut = float4(normal * 0.5 + 0.5, clamp(hit.distance / (size * 4.0), 0.0, 1.0));
         return o;
     }
+
+    // Pin isometric voxel ray setup and constants to exact binary32 values so
+    // edge-grazing DDA rays evaluate identically across shader compilers and
+    // GPU backends.
+    float fitHeight = asfloat(0x3fd105ecu);
+    float fitWidth = asfloat(0x3fb504f3u);
+    float margin = asfloat(0x3f8a3d71u);
+    float minZoom = asfloat(0x3a83126fu);
+    float rightAxis = asfloat(0x3f3504f3u);
+    float upXZ = asfloat(0xbed105ecu);
+    float upY = asfloat(0x3f5105ecu);
+    float eps = asfloat(0x38d1b717u);
+    float3 isoRight = float3(rightAxis, 0.0, -rightAxis);
+    float3 isoUp = float3(upXZ, upY, upXZ);
+    float2 coord = fragCoord;
+    float ux = land_divRound(land_pin(land_pin(coord.x + tileOffset.x) - land_pin(fullRes.x * 0.5)), fullRes.y);
+    float uy = land_divRound(land_pin(land_pin(coord.y + tileOffset.y) - land_pin(fullRes.y * 0.5)), fullRes.y);
+    float aspect = land_divRound(fullRes.x, fullRes.y);
+    // Fit the projected cube in either viewport orientation, with a small margin.
+    float baseFit = max(fitHeight, land_divRound(fitWidth, aspect));
+    float span = land_divRound(land_pin(land_pin(baseFit * size) * margin), max(zoom, minZoom));
+    float px = land_pin(ux + panX);
+    float py = land_pin(uy + panY);
+    float3 baseOrigin = (float3)land_pin(size * 2.5);
+    float3 rightOffset = land_pin3(land_pin3(isoRight * px) * span);
+    float3 upOffset = land_pin3(land_pin3(isoUp * py) * span);
+    float3 origin = land_pin3(land_pin3(baseOrigin + rightOffset) + upOffset);
+
+    // The fixed isometric ray is (-1,-1,-1). Keeping it unnormalized gives unit DDA steps.
+    float3 nearT = land_pin3(origin - (float3)size);
+    float enter = max(max(nearT.x, nearT.y), nearT.z);
+    float leave = min(min(origin.x, origin.y), origin.z);
+    if (enter >= leave) { return o; }
+    float distance = max(enter, 0.0);
+    int3 cell = clamp((int3)floor(land_pin3(origin - (float3)land_pin(distance + eps))), int3(0, 0, 0), (int3)(volumeSize - 1));
+    float3 nextT = land_pin3(origin - (float3)cell);
+    float3 normal = float3(0.0, 0.0, 1.0);
+    if (nearT.y >= nearT.x && nearT.y >= nearT.z) { normal = float3(0.0, 1.0, 0.0); }
+    else if (nearT.x >= nearT.z) { normal = float3(1.0, 0.0, 0.0); }
 
     bool3 crossed = bool3(false, false, false);
     [loop]
@@ -448,7 +521,7 @@ Land_FragmentOutput frag_render(NMVaryings i)
         else if (crossed.x) { normal = float3(1.0, 0.0, 0.0); }
         else { normal = float3(0.0, 0.0, 1.0); }
         cell -= (int3)crossed;
-        nextT += (float3)crossed;
+        nextT = land_pin3(nextT + (float3)crossed);
     }
     return o;
 }
