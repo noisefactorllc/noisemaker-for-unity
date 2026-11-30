@@ -53,8 +53,7 @@ class MakeProjectTests(unittest.TestCase):
         self.assertEqual(self.module.package_files(first), self.module.package_files(second))
         settings = (first / "ProjectSettings/ProjectSettings.asset").read_text()
         self.assertIn("m_ActiveColorSpace: 1", settings)
-        self.assertEqual(json.loads((first / "Packages/manifest.json").read_text()),
-                         {"dependencies": {"com.unity.modules.imgui": "1.0.0"}})
+        self.assertEqual(json.loads((first / "Packages/manifest.json").read_text()), {})
         self.assertFalse((first / "ProjectVersion.txt").exists(),
                          "the generated project must not pin an editor version")
         self.assertTrue((first / "Assets").is_dir() and not any((first / "Assets").iterdir()))

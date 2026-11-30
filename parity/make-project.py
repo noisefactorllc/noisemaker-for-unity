@@ -8,8 +8,8 @@ platform (macOS, Windows, Linux) previously needed a hand-built one. This
 script writes that project from the current source tree, so each platform's
 qualification run starts from the same deterministic bytes.
 
-The project is minimal by design: an empty Assets folder, a manifest whose
-only dependency is a built-in editor module, a PlayerSettings asset with
+The project is minimal by design: an empty Assets folder, an empty
+package manifest, a PlayerSettings asset with
 Linear color space, and the package copied into Packages/. It records no
 editor version, so any Unity 6000.0+ editor can import it. After an editor
 imports the project, scripts/parity-summary's validate_project and
@@ -32,11 +32,11 @@ PlayerSettings:
   m_ActiveColorSpace: 1
 """
 
-# A non-empty manifest keeps the Package Manager from falling back to the
-# default project template's registry packages. Importing that fallback set
-# dominates a cold project import. A built-in module resolves locally, with
-# no registry fetch.
-MANIFEST = {"dependencies": {"com.unity.modules.imgui": "1.0.0"}}
+# An empty manifest keeps the Package Manager from touching its cache under
+# sandboxes that deny writes to ~/Library/Caches. Built-in modules referenced
+# by the package resolve locally and are auto-referenced, with no registry
+# fetch and no template fallback.
+MANIFEST = {}
 
 
 def sha256(path):
