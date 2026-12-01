@@ -124,6 +124,25 @@ class ParitySummaryTests(unittest.TestCase):
                     self.assertEqual(counts["defer"], 0 if expected == "near" else 1)
                     self.assertEqual(counts["near"], 1 if expected == "near" else 0)
 
+    def test_import_budget_kills_a_slow_import_and_banks_the_library(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            cases, env = self.render_fixture(work)
+            env["NM_PARITY_IMPORT_BUDGET"] = "1"
+            env["NM_TEST_IMPORT_HANG"] = "0"
+            with patch.dict(os.environ, env):
+                records = self.summary.run_batch(ROOT, cases, cases, work / "batch")
+            counts = self.summary.count_results(records)
+            self.assertEqual(counts["executed"], 3)
+            commands = json.loads((work / "batch" / "commands.json").read_text())
+            imports = [c for c in commands if c["log"].startswith("unity-import")]
+            self.assertGreaterEqual(len(imports), 2)
+            self.assertEqual(imports[0]["exit_code"], 124)
+            self.assertLess(imports[0]["seconds"], 5)
+            self.assertEqual(imports[1]["exit_code"], 0)
+            killed = (work / "batch" / "unity-import.log").read_text()
+            self.assertIn("budget 1s elapsed", killed)
+
     def test_missing_render_and_failed_runner_cannot_pass(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
@@ -354,8 +373,12 @@ if '-quit' in args and '-nmManifest' not in args and '-projectPath' in args:
     counter = log.parent / 'nm-import-count'
     n = int(counter.read_text()) if counter.exists() else 0
     counter.write_text(str(n + 1))
+    hang = int(os.environ.get('NM_TEST_IMPORT_HANG', '0'))
     if n < int(os.environ.get('NM_TEST_IMPORT_FAILS', '0')):
         sys.exit(1)
+    if n == hang:
+        import time
+        time.sleep(5)
     log.write_text('[NMParity] import ok\\n')
     sys.exit(0)
 if '-nmManifest' in args:

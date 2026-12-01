@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -17,7 +18,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FIELDS = ("expected", "executed", "exact", "strict", "near", "defer", "skip", "fail", "missing")
-IMPORT_ATTEMPTS = 3
+IMPORT_ATTEMPTS = 4
+IMPORT_BUDGET_DEFAULT = 180.0
 
 
 @dataclass(frozen=True)
@@ -265,14 +267,34 @@ def run_batch(root, cases, universe, work):
     render_manifest.write_text("".join(f"{case.dsl}\t{cand / (case.name + '.png')}\n" for case in cases))
     commands = []
 
-    def run(argv, label):
+    def run(argv, label, budget=None):
         started = time.time()
+        argv = list(map(str, argv))
         with (work / f"{label}.log").open("w") as log:
-            result = subprocess.run(list(map(str, argv)), cwd=root, stdout=log, stderr=subprocess.STDOUT)
-        commands.append({"argv": list(map(str, argv)), "exit_code": result.returncode,
+            if budget is None:
+                result = subprocess.run(argv, cwd=root, stdout=log, stderr=subprocess.STDOUT)
+                code = result.returncode
+            else:
+                # End the command before any runner deadline can kill it. A
+                # killed editor still banks its built Library, so the next
+                # import attempt continues from the banked assets.
+                process = subprocess.Popen(argv, cwd=root, stdout=log, stderr=subprocess.STDOUT,
+                                           start_new_session=True)
+                try:
+                    code = process.wait(timeout=budget)
+                except subprocess.TimeoutExpired:
+                    try:
+                        os.killpg(os.getpgid(process.pid), signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    process.wait()
+                    log.write(f"[parity-summary] import budget {budget:g}s elapsed; "
+                              "killed the editor to bank built assets\n")
+                    code = 124
+        commands.append({"argv": argv, "exit_code": code,
                          "seconds": round(time.time() - started, 1), "log": f"{label}.log"})
         (work / "commands.json").write_text(json.dumps(commands, indent=2) + "\n")
-        return result.returncode
+        return code
 
     def records(status, reason):
         return [{"id": case.id, "name": case.name, "status": status, "executed": False,
@@ -293,14 +315,16 @@ def run_batch(root, cases, universe, work):
     gi_cache = work / "gi-cache"
     gi_cache.mkdir()
     # A fresh project import takes minutes inside one engine command, and the
-    # runner caps each engine command's duration. Import in its own command so
-    # the render command reuses the built Library and stays short. A deadline
-    # kill mid-import still banks built assets, so a bounded number of import
-    # commands let one slow import finish while every command stays short.
+    # runner caps each engine command's duration; an overrun kill ends the
+    # whole check. Budget every import command under that cap instead: kill
+    # the editor at the budget, bank the built Library, and re-import. A
+    # bounded number of import commands let one slow import finish while
+    # every command stays short and self-terminated.
     for import_attempt in range(1, IMPORT_ATTEMPTS + 1):
         label = "unity-import" if import_attempt == 1 else f"unity-import-{import_attempt}"
         if not run([os.environ["UNITY"], "-batchmode", "-nographics", "-quit", "-projectPath", os.environ["UNITY_PROJECT"],
-                    "-logFile", work / f"{label}.log", "-giCustomCacheLocation", gi_cache.resolve()], label):
+                    "-logFile", work / f"{label}.log", "-giCustomCacheLocation", gi_cache.resolve()], label,
+                   budget=float(os.environ.get("NM_PARITY_IMPORT_BUDGET", IMPORT_BUDGET_DEFAULT))):
             break
     else:
         return records("fail", "Unity import failed")
