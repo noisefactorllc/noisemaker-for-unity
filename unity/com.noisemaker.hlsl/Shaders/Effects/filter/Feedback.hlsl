@@ -219,9 +219,14 @@ float4 blend(float4 color1, float4 color2, int mode, float factor)
 
 float3 brightnessContrast(float3 color)
 {
-    float bright = nm_map(intensity * 0.1, -100.0, 100.0, -0.5, 0.5);
-    float cont   = nm_map(intensity * 0.1, -100.0, 100.0, 0.5, 1.5);
-    return (color - 0.5) * cont + 0.5 + bright;
+    precise float intensityScale = intensity * 0.1;
+    precise float bright = nm_map(intensityScale, -100.0, 100.0, -0.5, 0.5);
+    precise float cont = nm_map(intensityScale, -100.0, 100.0, 0.5, 1.5);
+    precise float3 centered = color - 0.5;
+    precise float3 scaled = centered * cont;
+    precise float3 withCenter = scaled + 0.5;
+    precise float3 result = withCenter + bright;
+    return result;
 }
 
 float2 rotate2D(float2 st_in, float rot)
@@ -245,13 +250,17 @@ float2 rotate2D(float2 st_in, float rot)
 
 float3 hsv2rgb(float3 hsv)
 {
-    float h = frac(hsv.x);
-    float s = hsv.y;
-    float v = hsv.z;
+    precise float h = frac(hsv.x);
+    precise float s = hsv.y;
+    precise float v = hsv.z;
 
-    float c = v * s;
-    float x = c * (1.0 - abs(nm_mod(h * 6.0, 2.0) - 1.0));
-    float m = v - c;
+    precise float c = v * s;
+    precise float sextant = h * 6.0;
+    precise float remainder = nm_mod(sextant, 2.0);
+    precise float centered = remainder - 1.0;
+    precise float wedge = 1.0 - abs(centered);
+    precise float x = c * wedge;
+    precise float m = v - c;
 
     float3 rgb;
     if (h < 1.0 / 6.0) {
@@ -268,28 +277,38 @@ float3 hsv2rgb(float3 hsv)
         rgb = float3(c, 0.0, x);
     }
 
-    return rgb + float3(m, m, m);
+    precise float3 result = rgb + float3(m, m, m);
+    return result;
 }
 
 float3 rgb2hsv(float3 rgb)
 {
-    float maxC = max(rgb.r, max(rgb.g, rgb.b));
-    float minC = min(rgb.r, min(rgb.g, rgb.b));
-    float delta = maxC - minC;
+    precise float maxC = max(rgb.r, max(rgb.g, rgb.b));
+    precise float minC = min(rgb.r, min(rgb.g, rgb.b));
+    precise float delta = maxC - minC;
 
-    float h = 0.0;
+    precise float h = 0.0;
     if (delta != 0.0) {
         if (maxC == rgb.r) {
-            h = nm_mod((rgb.g - rgb.b) / delta, 6.0) / 6.0;
+            precise float numerator = rgb.g - rgb.b;
+            precise float ratio = numerator / delta;
+            precise float wrapped = nm_mod(ratio, 6.0);
+            h = wrapped / 6.0;
         } else if (maxC == rgb.g) {
-            h = ((rgb.b - rgb.r) / delta + 2.0) / 6.0;
+            precise float numerator = rgb.b - rgb.r;
+            precise float ratio = numerator / delta;
+            precise float offset = ratio + 2.0;
+            h = offset / 6.0;
         } else {
-            h = ((rgb.r - rgb.g) / delta + 4.0) / 6.0;
+            precise float numerator = rgb.r - rgb.g;
+            precise float ratio = numerator / delta;
+            precise float offset = ratio + 4.0;
+            h = offset / 6.0;
         }
     }
 
-    float s = (maxC == 0.0) ? 0.0 : delta / maxC;
-    float v = maxC;
+    precise float s = (maxC == 0.0) ? 0.0 : delta / maxC;
+    precise float v = maxC;
 
     return float3(h, s, v);
 }
