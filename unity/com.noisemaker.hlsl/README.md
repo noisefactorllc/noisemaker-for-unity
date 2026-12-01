@@ -6,11 +6,13 @@ byte-exact, within 1 per 8-bit channel (2 in the 3D corpora), or within its meas
 case-specific NEAR bound. Use it as a standalone renderer that writes a `RenderTexture`,
 or drop single-pass effects into Shader Graph as Custom Function nodes.
 
-> **Status:** whole-port rendered parity is unverified for source
-> `5fe904f23e3f633dd0f2817f2a83e25ce3868259` with pinned reference authority
-> `478f94eae7ebe34116dfc661ac52b373b884008b`. Windows and Linux editors and the
-> live-display color pipeline are also unverified. See the repository README's
-> *Verification* section for the gates.
+> **Status:** the last passing whole-port rendered parity run covered source
+> `7c76687256193c14c5c36c2c74b66e70af9604b5` with reference authority
+> `32d8d3e6a6dbb3dee2dfbcc8d31bd1c52342eca3`. The 2.x code baseline
+> `5fe904f23e3f633dd0f2817f2a83e25ce3868259` with pinned authority
+> `478f94eae7ebe34116dfc661ac52b373b884008b` has not had a whole-port
+> rendered parity run. Windows and Linux editors and the live-display color
+> pipeline are also unverified. See the repository README's *Verification* section.
 
 > This README is for **integrators** (using the package). Contributors porting shaders
 > should read `../../PORTING-GUIDE.md`, `../../ARCHITECTURE.md`, and `../../parity/` —
