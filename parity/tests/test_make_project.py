@@ -96,6 +96,29 @@ class MakeProjectTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.module.make_project(occupied)
 
+    def test_reuse_accepts_the_unity_import_leftovers(self):
+        self.setUp_temp()
+        first = self.module.make_project(self.tmp / "proj")
+        (first / "Library").mkdir()
+        (first / "Library/banked.asset").write_text("warm")
+        (first / "Noisemaker.Hlsl.Runtime.csproj").write_text("ide")
+        (first / "proj.slnx").write_text("ide")
+        (first / ".vscode").mkdir()
+        (first / ".vscode/settings.json").write_text("{}")
+        (first / "Assets/Resources").mkdir()
+        (first / "Assets/Resources.meta").write_text("meta")
+        second = self.module.make_project(first)
+        self.assertEqual(second, first)
+        self.assertTrue((first / "Library/banked.asset").is_file(),
+                        "reuse must keep the warm Library")
+        self.assertTrue((first / "Noisemaker.Hlsl.Runtime.csproj").is_file())
+        self.assertTrue((first / ".vscode/settings.json").is_file())
+        self.assertFalse(list((first / "Assets").iterdir()),
+                         "reuse must clear the import leftovers in Assets")
+        (first / "Assets/keep").write_text("data")
+        with self.assertRaises(ValueError):
+            self.module.make_project(first)
+
     def test_licensing_client_setup_is_guarded_and_sanitized(self):
         self.setUp_temp()
         spawned = []

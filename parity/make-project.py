@@ -19,6 +19,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -68,14 +69,30 @@ def make_project(target):
         # throws away the imported Library, forces a minutes-long cold import
         # inside one engine command, and the runner kills such a command.
         # Refreshing the managed files keeps the warm import state.
+        # Reuse must also accept the state a completed Unity import leaves
+        # behind: editor-IDE artifacts next to the managed files (.csproj,
+        # .sln/.slnx, .vscode, .idea, .DS_Store) and an empty Assets/Resources
+        # folder with its .meta. Refusing that state makes every later setup
+        # run wipe the project, and each attempt then pays the minutes-long
+        # cold import that the runner's per-command deadline kills.
         allowed = {"Assets", "Packages", "ProjectSettings", "Library",
                    "Temp", "Logs", "obj", "UserSettings"}
-        present = {entry.name for entry in target.iterdir()}
-        if not present <= allowed:
+        ide_artifact = re.compile(r"^(?:\.(?:DS_Store|idea|vscode)|.+\.(?:csproj|sln|slnx))$")
+        if any(name not in allowed and not ide_artifact.match(name)
+               for name in (entry.name for entry in target.iterdir())):
             raise ValueError(f"unexpected content in project directory: {target}")
         assets = target / "Assets"
-        if not assets.is_dir() or any(assets.iterdir()):
+        if not assets.is_dir():
             raise ValueError(f"Assets must stay empty for reuse: {target}")
+        for entry in assets.iterdir():
+            if (entry.is_dir() and any(entry.iterdir())) or (
+                    entry.is_file() and not entry.name.endswith(".meta")):
+                raise ValueError(f"Assets must stay empty for reuse: {target}")
+        for entry in assets.iterdir():
+            if entry.is_dir():
+                shutil.rmtree(entry)
+            else:
+                entry.unlink()
         embedded = target / "Packages/com.noisemaker.hlsl"
         shutil.rmtree(embedded, ignore_errors=True)
         embedded.mkdir(parents=True)
