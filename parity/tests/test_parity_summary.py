@@ -95,6 +95,35 @@ class ParitySummaryTests(unittest.TestCase):
                 with self.subTest(field=field), self.assertRaises(ValueError):
                     self.summary.apply_visual_review(records, invalid, provenance)
 
+    def test_reviewed_capture_hashes_transfer_the_near_verdict(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            cases, env = self.render_fixture(work)
+            with patch.dict(os.environ, env):
+                records = self.summary.run_batch(ROOT, cases, cases, work / "first")
+            near = next(record for record in records if record["name"] == "near")
+            self.assertEqual(near["status"], "defer")
+            hashes = {"reviewed_golden_sha256": near["golden_sha256"],
+                      "reviewed_candidate_sha256": near["candidate_sha256"]}
+            policy = work / "exceptions.json"
+            policy.write_text(json.dumps({"schema_version": 1, "cases": {"near": {
+                **json.loads(policy.read_text())["cases"]["near"], **hashes}}}))
+            for label, recorded, expected in (
+                    ("matching", hashes, "near"), ("stale", {"reviewed_golden_sha256": "0" * 64}, "defer")):
+                with self.subTest(label=label), patch.dict(os.environ, env):
+                    if label == "stale":
+                        stale = dict(json.loads(policy.read_text())["cases"]["near"])
+                        stale.update(recorded)
+                        policy.write_text(json.dumps({"schema_version": 1, "cases": {"near": stale}}))
+                    batch = self.summary.run_batch(ROOT, cases, cases, work / label)
+                    reviewed = next(record for record in batch if record["name"] == "near")
+                    self.assertEqual(reviewed["status"], expected)
+                    self.assertEqual(reviewed["visual_verdict"],
+                                     "same" if expected == "near" else "unreviewed")
+                    counts = self.summary.count_results(batch)
+                    self.assertEqual(counts["defer"], 0 if expected == "near" else 1)
+                    self.assertEqual(counts["near"], 1 if expected == "near" else 0)
+
     def test_missing_render_and_failed_runner_cannot_pass(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)

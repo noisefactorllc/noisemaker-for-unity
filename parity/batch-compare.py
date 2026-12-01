@@ -12,6 +12,7 @@ Prints measured numbers per effect and a summary. Never fabricates.
 import argparse
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -30,6 +31,8 @@ OPTIONAL_EXCEPTION_FIELDS = {
     "allowed_exceeded_pixels",
     "max_mean_abs_diff",
     "mechanism",
+    "reviewed_golden_sha256",
+    "reviewed_candidate_sha256",
 }
 
 
@@ -190,6 +193,12 @@ def load_exceptions(path, compared_names, global_ssim_min):
             mechanism = bounds["mechanism"]
             if not isinstance(mechanism, str) or not mechanism.strip():
                 invalid(f"case {name!r} mechanism must be a nonempty string")
+
+        for field in ("reviewed_golden_sha256", "reviewed_candidate_sha256"):
+            if field in bounds:
+                value = bounds[field]
+                if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+                    invalid(f"case {name!r} field {field} must be a lowercase SHA-256 string")
 
         if "allowed_exceeded_pixels" in bounds:
             coordinates = bounds["allowed_exceeded_pixels"]

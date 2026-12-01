@@ -342,18 +342,30 @@ def run_batch(root, cases, universe, work):
     for case in cases:
         result = results[case.name]
         cls = result["cls"]
+        golden, candidate = gold / f"{case.name}.golden.png", cand / f"{case.name}.png"
+        golden_sha, candidate_sha = sha256(golden), sha256(candidate)
         status = ("exact" if result["max_abs_diff"] == 0 else "strict") if cls == "PASS" else (
             "defer" if cls == "ALLOWED_NEAR" else "fail")
+        visual_verdict = "unreviewed" if cls == "ALLOWED_NEAR" else "not_required"
+        bounds = policy.get(case.name) or {}
+        if (cls == "ALLOWED_NEAR" and status == "defer"
+                and bounds.get("reviewed_golden_sha256") == golden_sha
+                and bounds.get("reviewed_candidate_sha256") == candidate_sha):
+            # The retained independent review examined these exact captures;
+            # byte-identity transfers its same verdict. Any render, protocol
+            # or reference change breaks the hash and returns the case to
+            # defer, so an unreviewed NEAR case still never passes.
+            status = "near"
+            visual_verdict = "same"
         explained_failure = any(row["cls"] not in ("PASS", "ALLOWED_NEAR") for row in results.values())
         if case.name in report["unused_exceptions"] or (rc and not explained_failure and not report["unused_exceptions"]):
             status = "fail"
-        golden, candidate = gold / f"{case.name}.golden.png", cand / f"{case.name}.png"
         output.append({"id": case.id, "name": case.name, "status": status, "executed": True,
                        "metrics": result, "bounds": policy.get(case.name), "protocol": asdict(case.protocol),
                        "tolerance": case.tolerance, "ssim_min": case.ssim_min,
                        "golden": str(golden), "candidate": str(candidate),
-                       "golden_sha256": sha256(golden), "candidate_sha256": sha256(candidate),
-                       "visual_verdict": "unreviewed" if cls == "ALLOWED_NEAR" else "not_required"})
+                       "golden_sha256": golden_sha, "candidate_sha256": candidate_sha,
+                       "visual_verdict": visual_verdict})
     return output
 
 
