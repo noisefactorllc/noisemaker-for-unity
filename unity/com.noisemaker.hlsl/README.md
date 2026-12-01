@@ -6,9 +6,10 @@ byte-exact, within 1 per 8-bit channel (2 in the 3D corpora), or within its meas
 case-specific NEAR bound. Use it as a standalone renderer that writes a `RenderTexture`,
 or drop single-pass effects into Shader Graph as Custom Function nodes.
 
-> **Status:** the 207 effects that render without audio input are pixel-graded against the
-> pinned reference authority on Unity 6000.3.16f1 / macOS Metal. Windows and Linux editors
-> and the live-display color pipeline are not verified yet. See the repository README's
+> **Status:** whole-port rendered parity is unverified for source
+> `5fe904f23e3f633dd0f2817f2a83e25ce3868259` with pinned reference authority
+> `478f94eae7ebe34116dfc661ac52b373b884008b`. Windows and Linux editors and the
+> live-display color pipeline are also unverified. See the repository README's
 > *Verification* section for the gates.
 
 > This README is for **integrators** (using the package). Contributors porting shaders
