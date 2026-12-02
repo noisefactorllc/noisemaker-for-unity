@@ -181,15 +181,26 @@ def pinned_reference_sha():
 def provision_reference(environ=None):
     """Point NM_REFERENCE_ROOT at a checkout of the pinned noisemaker oracle.
 
-    Only runs when the caller did not set NM_REFERENCE_ROOT: an explicit
-    reference stays authoritative and validate_authority still enforces the
-    pinned revision. Mirrors the fetch recipe in scripts/test: a shallow
-    fetch of the exact pinned SHA, staged and then moved into place.
+    Mirrors the fetch recipe in scripts/test: a shallow fetch of the exact
+    pinned SHA, staged and then moved into place. An explicit NM_REFERENCE_ROOT
+    is honored only when it is the pinned revision: validate_authority requires
+    the pinned oracle, so any other checkout (or a non-git path) is replaced by
+    a fresh checkout of the pinned revision.
     """
     environ = os.environ if environ is None else environ
-    if environ.get("NM_REFERENCE_ROOT"):
-        return
     pin = pinned_reference_sha()
+    explicit = environ.get("NM_REFERENCE_ROOT")
+    if explicit:
+        try:
+            head = git(explicit, "rev-parse", "HEAD")
+        except subprocess.SubprocessError:
+            # Not a git checkout (absent path, fixture directory): leave it in
+            # place and let validate_authority report it without any fetch.
+            return
+        if head == pin:
+            return
+        print(f"[parity-summary] NM_REFERENCE_ROOT {explicit} is not the pinned "
+              f"authority ({head}); provisioning noisemaker@{pin}", flush=True)
     cache = Path(environ.get("NM_PARITY_CACHE", tempfile.gettempdir())) / "noisemaker-for-unity-parity"
     reference = cache / f"noisemaker-{pin}"
     cache.mkdir(parents=True, exist_ok=True)

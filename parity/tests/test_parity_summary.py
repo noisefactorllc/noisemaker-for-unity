@@ -370,7 +370,9 @@ class ParitySummaryTests(unittest.TestCase):
     def test_provisioners_leave_explicit_environment_untouched(self):
         environ = {"NM_REFERENCE_ROOT": "/explicit/ref", "UNITY_PROJECT": "/explicit/project",
                    "UNITY": "/explicit/unity"}
-        with patch.object(self.summary, "subprocess") as mocked:
+        with patch.object(self.summary, "subprocess") as mocked, \
+                patch.object(self.summary, "git", return_value="a" * 40), \
+                patch.object(self.summary, "pinned_reference_sha", return_value="a" * 40):
             for name in ("provision_reference", "provision_project", "provision_unity"):
                 getattr(self.summary, name)(dict(environ))
             mocked.run.assert_not_called()
@@ -378,6 +380,43 @@ class ParitySummaryTests(unittest.TestCase):
         self.assertEqual(environ["NM_REFERENCE_ROOT"], "/explicit/ref")
         self.assertEqual(environ["UNITY_PROJECT"], "/explicit/project")
         self.assertEqual(environ["UNITY"], "/explicit/unity")
+
+    def test_provision_reference_replaces_a_mismatched_explicit_reference(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            absent = Path(tmp) / "absent-reference"
+            environ = {"NM_PARITY_CACHE": str(Path(tmp) / "cache"),
+                       "NM_REFERENCE_ROOT": str(absent)}
+            with patch.object(self.summary, "git",
+                              side_effect=subprocess.SubprocessError("not a repository")):
+                self.summary.provision_reference(environ)
+            self.assertEqual(environ["NM_REFERENCE_ROOT"], str(absent))
+            self.assertFalse((Path(tmp) / "cache").exists())
+            origin = Path(tmp) / "origin"
+            origin.mkdir()
+            subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True)
+            (origin / "marker.txt").write_text("oracle\n")
+            subprocess.run(["git", "-C", str(origin), "add", "marker.txt"], check=True)
+            subprocess.run(["git", "-C", str(origin), "-c", "user.email=t@t", "-c",
+                            "user.name=t", "commit", "-q", "-m", "pin"], check=True)
+            pin = subprocess.run(["git", "-C", str(origin), "rev-parse", "HEAD"],
+                                 stdout=subprocess.PIPE, check=True, text=True).stdout.strip()
+            other = Path(tmp) / "other"
+            other.mkdir()
+            subprocess.run(["git", "init", "-q", "-b", "main", str(other)], check=True)
+            (other / "stale.txt").write_text("stale\n")
+            subprocess.run(["git", "-C", str(other), "add", "stale.txt"], check=True)
+            subprocess.run(["git", "-C", str(other), "-c", "user.email=t@t", "-c",
+                            "user.name=t", "commit", "-q", "-m", "stale"], check=True)
+            cache = Path(tmp) / "cache"
+            environ = {"NM_PARITY_CACHE": str(cache), "NM_REFERENCE_ROOT": str(other)}
+            with patch.object(self.summary, "REFERENCE_REPO", str(origin)), \
+                    patch.object(self.summary, "pinned_reference_sha", return_value=pin):
+                self.summary.provision_reference(environ)
+            reference = Path(environ["NM_REFERENCE_ROOT"])
+            self.assertNotEqual(reference, other)
+            self.assertEqual(subprocess.run(["git", "-C", str(reference), "rev-parse", "HEAD"],
+                                            stdout=subprocess.PIPE, check=True,
+                                            text=True).stdout.strip(), pin)
 
     def test_provision_reference_fetches_the_pinned_sha(self):
         with tempfile.TemporaryDirectory() as tmp:
