@@ -53,28 +53,31 @@ const NAMESPACES = [
 // We DO NOT re-derive it; we project it straight from shaders/effects/manifest.json,
 // keyed "<namespace>/<dirname>". The C# loader keys on the explicit `starter` field.
 const MANIFEST_PATH = join(EFFECTS_DIR, 'manifest.json')
-let MANIFEST
-try {
-  MANIFEST = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8'))
-} catch (err) {
-  process.stderr.write(`[convert] FATAL: cannot read manifest ${MANIFEST_PATH} — ${err?.message || err}\n`)
-  process.exit(1)
-}
-
+let MANIFEST = null
 let validateEffectDefinition = null
-const validatorPath = join(REFERENCE_ROOT, 'shaders', 'src', 'runtime', 'effect-validator.js')
-if (existsSync(validatorPath)) {
+
+async function loadRuntimeContext () {
   try {
-    const validatorMod = await import(pathToFileURL(validatorPath).href)
-    validateEffectDefinition = validatorMod.validateEffectDefinition || null
-    if (!validateEffectDefinition) {
-      process.stderr.write(`[convert] WARNING: validateEffectDefinition export not found in ${validatorPath}\n`)
-    }
+    MANIFEST = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8'))
   } catch (err) {
-    process.stderr.write(`[convert] WARNING: failed to load effect-validator.js: ${err?.message || err}\n`)
+    process.stderr.write(`[convert] FATAL: cannot read manifest ${MANIFEST_PATH} — ${err?.message || err}\n`)
+    process.exit(1)
   }
-} else {
-  process.stderr.write(`[convert] WARNING: effect-validator.js not found at ${validatorPath}; specification validation will be bypassed\n`)
+
+  const validatorPath = join(REFERENCE_ROOT, 'shaders', 'src', 'runtime', 'effect-validator.js')
+  if (existsSync(validatorPath)) {
+    try {
+      const validatorMod = await import(pathToFileURL(validatorPath).href)
+      validateEffectDefinition = validatorMod.validateEffectDefinition || null
+      if (!validateEffectDefinition) {
+        process.stderr.write(`[convert] WARNING: validateEffectDefinition export not found in ${validatorPath}\n`)
+      }
+    } catch (err) {
+      process.stderr.write(`[convert] WARNING: failed to load effect-validator.js: ${err?.message || err}\n`)
+    }
+  } else {
+    process.stderr.write(`[convert] WARNING: effect-validator.js not found at ${validatorPath}; specification validation will be bypassed\n`)
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -235,10 +238,28 @@ function* enumerateEffects (filter) {
   }
 }
 
+function parseArgs (argv) {
+  let dryRun = false
+  let filter = null
+  for (const arg of argv) {
+    if (arg === '--dry-run') {
+      dryRun = true
+    } else if (arg.startsWith('-')) {
+      process.stderr.write(`[convert] ERROR: unknown flag '${arg}'. Usage: node tools/convert-definitions.mjs [--dry-run] [<namespace>/<name>]\n`)
+      process.exit(1)
+    } else if (filter === null) {
+      filter = arg
+    } else {
+      process.stderr.write(`[convert] ERROR: unexpected extra argument '${arg}'. Usage: node tools/convert-definitions.mjs [--dry-run] [<namespace>/<name>]\n`)
+      process.exit(1)
+    }
+  }
+  return { dryRun, filter }
+}
+
 async function main () {
-  const argv = process.argv.slice(2)
-  const dryRun = argv.includes('--dry-run')
-  const filter = argv.find(a => !a.startsWith('--')) || null
+  const { dryRun, filter } = parseArgs(process.argv.slice(2))
+  await loadRuntimeContext()
 
   let written = 0
   let failed = 0
