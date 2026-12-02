@@ -2,6 +2,7 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -251,7 +252,13 @@ class ParitySummaryTests(unittest.TestCase):
                                   near=0, defer=0, skip=0, fail=1, missing=0))
 
     def test_cli_failure_prints_the_requested_missing_count_on_its_last_line(self):
-        env = {key: value for key, value in os.environ.items() if key not in ("NM_REFERENCE_ROOT", "UNITY_PROJECT")}
+        env = dict(os.environ)
+        # Reference, project and editor that cannot satisfy the run fail it
+        # before any render, on every platform, so the requested cases stay
+        # "missing" and provisioning stays out of the way.
+        env["NM_REFERENCE_ROOT"] = tempfile.mkdtemp() + "/absent-reference"
+        env["UNITY_PROJECT"] = tempfile.mkdtemp() + "/absent-project"
+        env["UNITY"] = tempfile.mkdtemp() + "/absent-unity"
         result = subprocess.run([sys.executable, str(SCRIPT), "root/blendMode"],
                                 env=env, text=True, capture_output=True)
         self.assertNotEqual(result.returncode, 0)
@@ -359,6 +366,126 @@ class ParitySummaryTests(unittest.TestCase):
                 after = self.summary.source_identity(root)
             self.assertEqual(after["revision"], before["revision"])
             self.assertNotEqual(after["tree_sha256"], before["tree_sha256"])
+
+    def test_provisioners_leave_explicit_environment_untouched(self):
+        environ = {"NM_REFERENCE_ROOT": "/explicit/ref", "UNITY_PROJECT": "/explicit/project",
+                   "UNITY": "/explicit/unity"}
+        with patch.object(self.summary, "subprocess") as mocked:
+            for name in ("provision_reference", "provision_project", "provision_unity"):
+                getattr(self.summary, name)(dict(environ))
+            mocked.run.assert_not_called()
+            mocked.check_output.assert_not_called()
+        self.assertEqual(environ["NM_REFERENCE_ROOT"], "/explicit/ref")
+        self.assertEqual(environ["UNITY_PROJECT"], "/explicit/project")
+        self.assertEqual(environ["UNITY"], "/explicit/unity")
+
+    def test_provision_reference_fetches_the_pinned_sha(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            origin = Path(tmp) / "origin"
+            origin.mkdir()
+            subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True)
+            (origin / "marker.txt").write_text("oracle\n")
+            subprocess.run(["git", "-C", str(origin), "add", "marker.txt"], check=True)
+            subprocess.run(["git", "-C", str(origin), "-c", "user.email=t@t", "-c",
+                            "user.name=t", "commit", "-q", "-m", "pin"], check=True)
+            sha = subprocess.run(["git", "-C", str(origin), "rev-parse", "HEAD"],
+                                 stdout=subprocess.PIPE, check=True, text=True).stdout.strip()
+            cache = Path(tmp) / "cache"
+            environ = {"NM_PARITY_CACHE": str(cache)}
+            with patch.object(self.summary, "REFERENCE_REPO", str(origin)), \
+                    patch.object(self.summary, "pinned_reference_sha", return_value=sha):
+                self.summary.provision_reference(environ)
+            reference = Path(environ["NM_REFERENCE_ROOT"])
+            self.assertTrue((reference / ".git").is_dir())
+            self.assertEqual(subprocess.run(["git", "-C", str(reference), "rev-parse", "HEAD"],
+                                            stdout=subprocess.PIPE, check=True,
+                                            text=True).stdout.strip(), sha)
+            self.assertFalse(subprocess.run(["git", "-C", str(reference), "status", "--porcelain",
+                                            "--untracked-files=all"], stdout=subprocess.PIPE,
+                                           check=True, text=True).stdout.strip())
+            calls = sorted(p.name for p in cache.iterdir())
+            with patch.object(self.summary, "REFERENCE_REPO", str(origin)), \
+                    patch.object(self.summary, "pinned_reference_sha", return_value=sha):
+                self.summary.provision_reference(environ)
+            self.assertEqual(environ["NM_REFERENCE_ROOT"], str(reference))
+            self.assertEqual(sorted(p.name for p in cache.iterdir()), calls)
+
+    def test_provision_reference_installs_the_reference_npm_dependencies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            origin = Path(tmp) / "origin"
+            origin.mkdir()
+            subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True)
+            (origin / "package.json").write_text('{"name": "oracle", "version": "1.0.0"}\n')
+            subprocess.run(["git", "-C", str(origin), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(origin), "-c", "user.email=t@t", "-c",
+                            "user.name=t", "commit", "-q", "-m", "pin"], check=True)
+            sha = subprocess.run(["git", "-C", str(origin), "rev-parse", "HEAD"],
+                                 stdout=subprocess.PIPE, check=True, text=True).stdout.strip()
+            fake_npm = Path(tmp) / "npm"
+            fake_npm.write_text("#!/bin/sh\nprev=\nfor a in \"$@\"; do\n"
+                                "  if [ \"$prev\" = \"--prefix\" ]; then mkdir -p \"$a/node_modules\"; fi\n"
+                                "  prev=$a\ndone\nexit 0\n")
+            fake_npm.chmod(0o755)
+            recorded = []
+            real_run = subprocess.run
+
+            def recording_run(argv, **kwargs):
+                recorded.append(list(argv))
+                return real_run(argv, **kwargs)
+
+            with patch.object(self.summary, "REFERENCE_REPO", str(origin)), \
+                    patch.object(self.summary, "pinned_reference_sha", return_value=sha), \
+                    patch("shutil.which", return_value=str(fake_npm)), \
+                    patch.object(self.summary.subprocess, "run", side_effect=recording_run):
+                self.summary.provision_reference({"NM_PARITY_CACHE": str(Path(tmp) / "cache")})
+            npm_calls = [argv for argv in recorded if "ci" in argv and "--prefix" in argv]
+            self.assertEqual(len(npm_calls), 1)
+            self.assertIn("--ignore-scripts", npm_calls[0])
+            cache_reference = (Path(tmp) / "cache" / "noisemaker-for-unity-parity"
+                               / f"noisemaker-{sha}")
+            self.assertTrue((cache_reference / "node_modules").is_dir())
+
+    def test_provision_project_generates_the_project_on_demand(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "project"
+            environ = {}
+            recorded = []
+            with patch.object(self.summary.subprocess, "run",
+                              side_effect=lambda argv, **kwargs: recorded.append(argv)
+                              or subprocess.CompletedProcess(argv, 0)):
+                self.summary.provision_project(environ, target)
+            self.assertEqual(environ["UNITY_PROJECT"], str(target))
+            self.assertTrue(recorded)
+            argv = recorded[0]
+            self.assertEqual(Path(argv[-1]), target)
+            self.assertTrue(any(str(part).endswith("make-project.py") for part in argv))
+
+    def test_provision_unity_picks_the_newest_installed_editor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for version in ("6000.3.10f1", "6000.3.16f1"):
+                editor = Path(tmp) / "Unity" / "Hub" / "Editor" / version / \
+                    "Unity.app/Contents/MacOS" / "Unity"
+                editor.parent.mkdir(parents=True)
+                editor.write_text("#!/bin/sh\n")
+            pattern = str(Path(tmp) / "Unity" / "Hub" / "Editor" / "*" /
+                          "Unity.app/Contents/MacOS/Unity")
+            environ = {}
+            self.summary.provision_unity(environ, {sys.platform: [pattern]})
+            self.assertIn("6000.3.16f1", environ["UNITY"])
+            with self.assertRaises(ValueError):
+                self.summary.provision_unity({}, {sys.platform: [str(Path(tmp) / "missing" / "*")]})
+
+    def test_provision_interpreter_is_a_noop_when_numpy_is_importable(self):
+        with patch.object(self.summary.os, "execv", side_effect=AssertionError("must not re-exec")):
+            self.summary.provision_interpreter()
+
+    def test_comparator_packages_follow_the_scripts_test_pins(self):
+        text = (ROOT / "scripts/test").read_text()
+        numpy_version = re.search(r'^NUMPY_VERSION="([^"]+)"', text, re.M).group(1)
+        pillow_version = re.search(r'^PILLOW_VERSION="([^"]+)"', text, re.M).group(1)
+        self.assertEqual(self.summary.pinned_comparator_packages(),
+                         [f"numpy=={numpy_version}", f"pillow=={pillow_version}"])
+        self.assertTrue(all("=" in package for package in self.summary.pinned_comparator_packages()))
 
     def render_fixture(self, work):
         renderer = work / "renderer"

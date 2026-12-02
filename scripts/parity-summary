@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Render selected canonical corpus/name IDs and retain their parity evidence."""
 import argparse
+import glob
 import hashlib
 import importlib.util
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -20,6 +22,12 @@ ROOT = Path(__file__).resolve().parents[1]
 FIELDS = ("expected", "executed", "exact", "strict", "near", "defer", "skip", "fail", "missing")
 IMPORT_ATTEMPTS = 6
 IMPORT_BUDGET_DEFAULT = 100.0
+REFERENCE_REPO = "https://github.com/noisefactorllc/noisemaker.git"
+UNITY_GLOBS = {
+    "darwin": ["/Applications/Unity/Hub/Editor/*/Unity.app/Contents/MacOS/Unity"],
+    "linux": ["/opt/Unity/Hub/Editor/*/Editor/Unity"],
+    "win32": ["C:/Program Files/Unity/Hub/Editor/*/Editor/Unity.exe"],
+}
 
 
 @dataclass(frozen=True)
@@ -161,6 +169,125 @@ def select_cases(cases, requested):
 
 def git(root, *args):
     return subprocess.check_output(["git", "-C", str(root), *args], text=True).strip()
+
+
+def pinned_reference_sha():
+    match = re.search(r'^REFERENCE_SHA="([a-f0-9]{40})"$', (ROOT / "scripts/test").read_text(), re.M)
+    if not match:
+        raise ValueError("scripts/test does not pin REFERENCE_SHA")
+    return match[1]
+
+
+def provision_reference(environ=None):
+    """Point NM_REFERENCE_ROOT at a checkout of the pinned noisemaker oracle.
+
+    Only runs when the caller did not set NM_REFERENCE_ROOT: an explicit
+    reference stays authoritative and validate_authority still enforces the
+    pinned revision. Mirrors the fetch recipe in scripts/test: a shallow
+    fetch of the exact pinned SHA, staged and then moved into place.
+    """
+    environ = os.environ if environ is None else environ
+    if environ.get("NM_REFERENCE_ROOT"):
+        return
+    pin = pinned_reference_sha()
+    cache = Path(environ.get("NM_PARITY_CACHE", tempfile.gettempdir())) / "noisemaker-for-unity-parity"
+    reference = cache / f"noisemaker-{pin}"
+    cache.mkdir(parents=True, exist_ok=True)
+
+    def usable():
+        if not (reference / ".git").is_dir():
+            return False
+        try:
+            return (git(reference, "rev-parse", "HEAD") == pin
+                    and not git(reference, "status", "--porcelain", "--untracked-files=all"))
+        except subprocess.SubprocessError:
+            return False
+
+    if not usable():
+        staging = Path(tempfile.mkdtemp(prefix=".reference-staging.", dir=cache))
+        try:
+            subprocess.run(["git", "-C", str(staging), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(staging), "remote", "add", "origin", REFERENCE_REPO],
+                           check=True)
+            subprocess.run(["git", "-C", str(staging), "-c", "http.lowSpeedLimit=1000",
+                            "-c", "http.lowSpeedTime=60", "fetch", "-q", "--depth", "1",
+                            "origin", pin], check=True)
+            subprocess.run(["git", "-C", str(staging), "-c", "core.symlinks=false",
+                            "-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD"],
+                           check=True)
+            if git(staging, "rev-parse", "HEAD") != pin:
+                raise ValueError("reference checkout is not the pinned authority")
+        except (subprocess.SubprocessError, ValueError):
+            shutil.rmtree(staging, ignore_errors=True)
+            raise
+        shutil.rmtree(reference, ignore_errors=True)
+        staging.rename(reference)
+    if (reference / "package.json").is_file() and not (reference / "node_modules").is_dir():
+        npm = shutil.which("npm")
+        if npm is None:
+            raise ValueError("npm is required to prepare the reference oracle; "
+                             "put npm on PATH or set NM_REFERENCE_ROOT")
+        subprocess.run([npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund",
+                        "--prefix", str(reference)], check=True)
+    environ["NM_REFERENCE_ROOT"] = str(reference)
+    print(f"[parity-summary] reference noisemaker@{pin} at {reference}", flush=True)
+
+
+def provision_project(environ=None, target=None):
+    """Point UNITY_PROJECT at a generated parity project, creating it on demand."""
+    environ = os.environ if environ is None else environ
+    if environ.get("UNITY_PROJECT"):
+        return
+    project = ROOT / ".parity-unity" if target is None else Path(target)
+    subprocess.run([sys.executable, ROOT / "parity/make-project.py", str(project)], check=True)
+    environ["UNITY_PROJECT"] = str(project)
+    print(f"[parity-summary] unity project at {project}", flush=True)
+
+
+def provision_unity(environ=None, globs=None):
+    """Point UNITY at an installed Unity editor when the caller did not."""
+    environ = os.environ if environ is None else environ
+    if environ.get("UNITY"):
+        return
+    globs = UNITY_GLOBS if globs is None else globs
+    candidates = []
+    for pattern in globs.get(sys.platform, []):
+        candidates.extend(glob.glob(pattern))
+    if not candidates:
+        raise ValueError("no Unity editor found; set UNITY to the editor executable")
+    def version_key(path):
+        match = re.search(r"Unity/Hub/Editor/([^/\\]+)/", path)
+        return [int(part) for part in re.findall(r"\d+", match.group(1))] if match else []
+    environ["UNITY"] = max(candidates, key=version_key)
+
+
+def pinned_comparator_packages():
+    versions = {}
+    for name in ("NUMPY_VERSION", "PILLOW_VERSION"):
+        match = re.search(rf'^{name}="([^"]+)"$', (ROOT / "scripts/test").read_text(), re.M)
+        if not match:
+            raise ValueError(f"scripts/test does not pin {name}")
+        versions[name] = match[1]
+    return [f"numpy=={versions['NUMPY_VERSION']}", f"pillow=={versions['PILLOW_VERSION']}"]
+
+
+def provision_interpreter():
+    """Re-exec inside a venv with the comparator's pinned numpy and pillow when missing."""
+    try:
+        import numpy  # noqa: F401
+        import PIL    # noqa: F401
+        return
+    except ImportError:
+        pass
+    venv = ROOT / ".parity-venv"
+    python = venv / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+    if not python.is_file():
+        import venv as venv_module
+        venv_module.create(venv, with_pip=True)
+    subprocess.run([str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
+                    "--no-input", "--only-binary=:all:", *pinned_comparator_packages()],
+                   check=True)
+    os.execv(str(python), [str(python), str(Path(__file__).resolve()), *sys.argv[1:]])
 
 
 def validate_authority(root, reference):
@@ -437,6 +564,7 @@ def count_results(records):
 
 
 def main():
+    provision_interpreter()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cases", nargs="*", help="canonical corpus/name IDs; no IDs selects the complete catalog")
     args = parser.parse_args()
@@ -446,6 +574,9 @@ def main():
         selected = select_cases(universe, args.cases)
         records = [{"id": case.id, "name": case.name, "status": "missing", "executed": False,
                     "reason": "render did not execute"} for case in selected]
+        provision_reference()
+        provision_project()
+        provision_unity()
         reference = Path(os.environ["NM_REFERENCE_ROOT"]).resolve()
         project = Path(os.environ["UNITY_PROJECT"]).resolve()
         os.environ["NM_REFERENCE_ROOT"] = str(reference)
