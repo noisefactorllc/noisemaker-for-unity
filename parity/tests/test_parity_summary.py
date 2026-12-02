@@ -487,6 +487,15 @@ class ParitySummaryTests(unittest.TestCase):
                          [f"numpy=={numpy_version}", f"pillow=={pillow_version}"])
         self.assertTrue(all("=" in package for package in self.summary.pinned_comparator_packages()))
 
+    def test_candidate_interpreters_start_with_the_current_interpreter(self):
+        candidates = self.summary.candidate_interpreters()
+        self.assertEqual(candidates[0], sys.executable)
+        self.assertEqual(len(candidates), len(set(candidates)))
+
+    def test_venv_check_rejects_interpreters_without_the_pinned_versions(self):
+        self.assertFalse(self.summary.venv_has_comparator_packages(
+            sys.executable, ["numpy==0.0.0", "pillow==0.0.0"]))
+
     def render_fixture(self, work):
         renderer = work / "renderer"
         renderer.write_text(f"#!{sys.executable}\n" + '''

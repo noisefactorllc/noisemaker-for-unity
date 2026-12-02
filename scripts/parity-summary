@@ -271,6 +271,64 @@ def pinned_comparator_packages():
     return [f"numpy=={versions['NUMPY_VERSION']}", f"pillow=={versions['PILLOW_VERSION']}"]
 
 
+def candidate_interpreters():
+    """Interpreters to try for the comparator venv, current interpreter first."""
+    names = [sys.executable, "python3.13", "python3.12", "python3.11", "python3.10", "python3"]
+    seen, out = set(), []
+    for name in names:
+        if name and name not in seen:
+            seen.add(name)
+            out.append(name)
+    return out
+
+
+def install_comparator_packages(python, packages):
+    subprocess.run([str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
+                    "--no-input", "--only-binary=:all:", *packages], check=True)
+
+
+def bootstrap_venv_with_uv(venv, packages):
+    """Mirror scripts/test's uv fallback, bootstrapping uv itself when absent."""
+    uv = shutil.which("uv")
+    if not uv:
+        import tempfile
+        import venv as venv_module
+        boot = Path(tempfile.mkdtemp(prefix="parity-uv-")) / "venv"
+        venv_module.create(boot, with_pip=True)
+        pip = boot / ("Scripts/pip.exe" if sys.platform == "win32" else "bin/pip")
+        subprocess.run([str(pip), "install", "--quiet", "--disable-pip-version-check",
+                        "--no-input", "uv"], check=True)
+        uv = str(boot / ("Scripts/uv.exe" if sys.platform == "win32" else "bin/uv"))
+    for version in ("3.13", "3.12", "3.11"):
+        made = subprocess.run([uv, "venv", "--python", version, str(venv)],
+                              capture_output=True)
+        if made.returncode != 0:
+            continue
+        python = venv / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+        try:
+            installed = subprocess.run([uv, "pip", "install", "--python", str(python),
+                                        "--only-binary", ":all:", *packages],
+                                       capture_output=True)
+            if installed.returncode == 0:
+                return
+        except BaseException:
+            shutil.rmtree(venv, ignore_errors=True)
+            raise
+        shutil.rmtree(venv, ignore_errors=True)
+    raise ValueError("no interpreter can provide the comparator's pinned packages")
+
+
+def venv_has_comparator_packages(python, packages):
+    """True when the interpreter imports numpy and PIL at exactly the pinned versions."""
+    expected = {}
+    for package in packages:
+        name, _, version = package.partition("==")
+        expected[name] = version
+    check = ("import numpy, PIL, sys; sys.exit(0 if numpy.__version__ == %r and "
+             "PIL.__version__ == %r else 1)" % (expected["numpy"], expected["pillow"]))
+    return subprocess.run([str(python), "-c", check], capture_output=True).returncode == 0
+
+
 def provision_interpreter():
     """Re-exec inside a venv with the comparator's pinned numpy and pillow when missing."""
     try:
@@ -281,12 +339,26 @@ def provision_interpreter():
         pass
     venv = ROOT / ".parity-venv"
     python = venv / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
-    if not python.is_file():
-        import venv as venv_module
-        venv_module.create(venv, with_pip=True)
-    subprocess.run([str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
-                    "--no-input", "--only-binary=:all:", *pinned_comparator_packages()],
-                   check=True)
+    packages = pinned_comparator_packages()
+    if python.is_file():
+        # A partial or stale venv (interrupted provisioning, older pins) must
+        # never be re-executed: rebuild it instead of execv-looping on it.
+        if venv_has_comparator_packages(python, packages):
+            os.execv(str(python), [str(python), str(Path(__file__).resolve()), *sys.argv[1:]])
+        shutil.rmtree(venv, ignore_errors=True)
+    for candidate in candidate_interpreters():
+        shutil.rmtree(venv, ignore_errors=True)
+        try:
+            subprocess.run([candidate, "-m", "venv", "--copies", str(venv)], check=True)
+            install_comparator_packages(python, packages)
+            break
+        except Exception:
+            shutil.rmtree(venv, ignore_errors=True)
+        except BaseException:
+            shutil.rmtree(venv, ignore_errors=True)
+            raise
+    else:
+        bootstrap_venv_with_uv(venv, packages)
     os.execv(str(python), [str(python), str(Path(__file__).resolve()), *sys.argv[1:]])
 
 
