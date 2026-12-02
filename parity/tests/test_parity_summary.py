@@ -429,6 +429,31 @@ class ParitySummaryTests(unittest.TestCase):
                                             stdout=subprocess.PIPE, check=True,
                                             text=True).stdout.strip(), pin)
 
+    def test_provision_reference_uses_the_cached_pin_when_the_explicit_is_unusable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            origin = Path(tmp) / "origin"
+            origin.mkdir()
+            subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True)
+            (origin / "marker.txt").write_text("oracle\n")
+            subprocess.run(["git", "-C", str(origin), "add", "marker.txt"], check=True)
+            subprocess.run(["git", "-C", str(origin), "-c", "user.email=t@t", "-c",
+                            "user.name=t", "commit", "-q", "-m", "pin"], check=True)
+            pin = subprocess.run(["git", "-C", str(origin), "rev-parse", "HEAD"],
+                                 stdout=subprocess.PIPE, check=True, text=True).stdout.strip()
+            cache = Path(tmp) / "cache"
+            cached = cache / "noisemaker-for-unity-parity" / f"noisemaker-{pin}"
+            cached.mkdir(parents=True)
+            subprocess.run(["git", "clone", "-q", str(origin), str(cached)], check=True)
+            # An explicit checkout that exists but cannot serve the pin (here a
+            # plain directory) must not fail the run when the cache has the pin.
+            explicit = Path(tmp) / "unreadable-reference"
+            explicit.mkdir()
+            environ = {"NM_PARITY_CACHE": str(cache), "NM_REFERENCE_ROOT": str(explicit)}
+            with patch.object(self.summary, "REFERENCE_REPO", str(Path(tmp) / "unreachable")), \
+                    patch.object(self.summary, "pinned_reference_sha", return_value=pin):
+                self.summary.provision_reference(environ)
+            self.assertEqual(environ["NM_REFERENCE_ROOT"], str(cached))
+
     def test_provision_reference_replaces_from_the_explicit_objects_without_network(self):
         with tempfile.TemporaryDirectory() as tmp:
             origin = Path(tmp) / "origin"

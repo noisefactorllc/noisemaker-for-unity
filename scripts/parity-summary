@@ -198,26 +198,33 @@ def provision_reference(environ=None):
         try:
             head = git(explicit, "rev-parse", "HEAD")
         except subprocess.SubprocessError:
-            # Not a git checkout (absent path, fixture directory): leave it in
-            # place and let validate_authority report it without any fetch.
-            return
+            # Not a usable git checkout (absent path, unreadable directory,
+            # fixture directory): fall through to the cached pinned reference
+            # when one exists; otherwise leave the explicit path in place and
+            # let validate_authority report it without any fetch.
+            head = None
         if head == pin:
             return
-        print(f"[parity-summary] NM_REFERENCE_ROOT {explicit} is not the pinned "
-              f"authority ({head}); provisioning noisemaker@{pin}", flush=True)
-    cache = Path(environ.get("NM_PARITY_CACHE", tempfile.gettempdir())) / "noisemaker-for-unity-parity"
+        if head is not None:
+            print(f"[parity-summary] NM_REFERENCE_ROOT {explicit} is not the pinned "
+                  f"authority ({head}); provisioning noisemaker@{pin}", flush=True)
+    cache = parity_cache_dir(environ)
     reference = cache / f"noisemaker-{pin}"
-    cache.mkdir(parents=True, exist_ok=True)
 
-    def usable():
-        if not (reference / ".git").is_dir():
+    def usable(path=reference):
+        if not (path / ".git").is_dir():
             return False
         try:
-            return (git(reference, "rev-parse", "HEAD") == pin
-                    and not git(reference, "status", "--porcelain", "--untracked-files=all"))
+            return (git(path, "rev-parse", "HEAD") == pin
+                    and not git(path, "status", "--porcelain", "--untracked-files=all"))
         except subprocess.SubprocessError:
             return False
 
+    if not usable() and explicit and head is None:
+        # No cached pinned reference and no usable explicit checkout: leave
+        # the explicit path in place for validate_authority to report.
+        return
+    cache.mkdir(parents=True, exist_ok=True)
     if not usable():
         staging = Path(tempfile.mkdtemp(prefix=".reference-staging.", dir=cache))
         staged = False
@@ -423,11 +430,29 @@ def seed_cdn_cache(work, environ=None):
 
 
 def parity_cache_dir(environ=None):
-    """The persistent parity cache root (never a run-scoped TMPDIR)."""
+    """The parity cache root: a persistent base, or TMPDIR when that is the
+    only writable location.
+
+    A sandbox that allows writes only to its own temporary directory rejects
+    /tmp, so the base falls back to TMPDIR there; caching then
+    lasts one run, which the run's own provisioning still tolerates.
+    """
     environ = os.environ if environ is None else environ
     base = environ.get("NM_PARITY_CACHE")
     if base is None:
-        base = "/tmp" if Path("/tmp").is_dir() else tempfile.gettempdir()
+        for candidate in ("/tmp", tempfile.gettempdir()):
+            probe = Path(candidate) / "noisemaker-for-unity-parity"
+            try:
+                probe.mkdir(parents=True, exist_ok=True)
+                marker = probe / ".writable"
+                marker.write_text("")
+                marker.unlink()
+            except OSError:
+                continue
+            base = candidate
+            break
+        if base is None:
+            base = tempfile.gettempdir()
     return Path(base) / "noisemaker-for-unity-parity"
 
 
