@@ -39,8 +39,21 @@ PlayerSettings:
 # An empty manifest keeps the Package Manager from touching its cache under
 # sandboxes that deny writes to ~/Library/Caches. Built-in modules referenced
 # by the package resolve locally and are auto-referenced, with no registry
-# fetch and no template fallback.
+# fetch and no template fallback. The lock pins that same resolution: without
+# it a fresh project's first import applies Unity's default template manifest
+# and fetches registry packages, which a sandbox without that route rejects.
 MANIFEST = {}
+PACKAGES_LOCK = """{
+    "dependencies": {
+        "com.noisemaker.hlsl": {
+            "version": "file:com.noisemaker.hlsl",
+            "depth": 0,
+            "source": "embedded",
+            "dependencies": {}
+        }
+    }
+}
+"""
 
 
 def sha256(path):
@@ -102,6 +115,9 @@ def make_project(target):
             shutil.copyfile(PACKAGE / name, destination)
         (target / "Packages/manifest.json").write_text(
             json.dumps(MANIFEST, indent=4) + "\n")
+        lock = target / "Packages/packages-lock.json"
+        if not lock.is_file():
+            lock.write_text(PACKAGES_LOCK)
         (target / "ProjectSettings/ProjectSettings.asset").write_text(PROJECT_SETTINGS)
         written = package_files(embedded)
         if written != source:

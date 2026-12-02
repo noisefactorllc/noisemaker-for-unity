@@ -672,6 +672,38 @@ class ParitySummaryTests(unittest.TestCase):
             self.summary.seed_cdn_cache(empty, {"NM_PARITY_CACHE": str(Path(tmp) / "absent")})
             self.assertFalse((empty / "cdn-cache").exists())
 
+    def test_parity_cache_dir_defaults_to_a_persistent_tmp(self):
+        self.assertEqual(self.summary.parity_cache_dir({"NM_PARITY_CACHE": "/cache-base"}),
+                         Path("/cache-base/noisemaker-for-unity-parity"))
+        self.assertTrue(str(self.summary.parity_cache_dir({})).startswith("/tmp/"))
+
+    def test_provision_project_version_writes_the_editor_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "project"
+            (project / "ProjectSettings").mkdir(parents=True)
+            real_run = subprocess.run
+
+            def fake_run(argv, **kwargs):
+                self.assertEqual(argv[1], "-version")
+                return subprocess.CompletedProcess(argv, 0,
+                                                   stdout="6000.3.16f1 (a56f230f6470)\n",
+                                                   stderr="")
+
+            with patch.object(self.summary.subprocess, "run", side_effect=fake_run):
+                self.summary.provision_project_version(
+                    {"UNITY": "/editors/Unity", "UNITY_PROJECT": str(project)})
+            text = (project / "ProjectSettings/ProjectVersion.txt").read_text()
+            self.assertEqual(text, "m_EditorVersion: 6000.3.16f1\n"
+                                   "m_EditorVersionWithRevision: 6000.3.16f1 (a56f230f6470)\n")
+            # An existing version file is Unity's own state: leave it alone.
+            with patch.object(self.summary.subprocess, "run", side_effect=fake_run):
+                self.summary.provision_project_version(
+                    {"UNITY": "/editors/Unity", "UNITY_PROJECT": str(project)})
+            self.assertEqual(text, (project / "ProjectSettings/ProjectVersion.txt").read_text())
+            # Without an editor or a project there is nothing to mark.
+            self.summary.provision_project_version({"UNITY": "/editors/Unity"})
+            self.summary.provision_project_version({"UNITY_PROJECT": str(project)})
+
     def render_fixture(self, work):
         renderer = work / "renderer"
         renderer.write_text(f"#!{sys.executable}\n" + '''

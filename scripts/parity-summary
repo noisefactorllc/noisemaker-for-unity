@@ -311,6 +311,27 @@ def provision_unity(environ=None, globs=None):
     environ["UNITY"] = max(candidates, key=version_key)
 
 
+def provision_project_version(environ=None):
+    """Mark the generated project with the editor version that will import it.
+
+    Without ProjectSettings/ProjectVersion.txt a fresh project's first import
+    makes the package manager apply Unity's default template manifest and
+    fetch registry packages, which a sandbox without that route rejects.
+    """
+    environ = os.environ if environ is None else environ
+    unity, project = environ.get("UNITY"), environ.get("UNITY_PROJECT")
+    if not unity or not project:
+        return
+    reported = subprocess.run([unity, "-version"], capture_output=True, text=True,
+                              check=True).stdout.strip()
+    version = reported.split()[0]
+    revision = reported if "(" in reported else version
+    path = Path(project) / "ProjectSettings" / "ProjectVersion.txt"
+    if not path.is_file():
+        path.write_text(f"m_EditorVersion: {version}\n"
+                        f"m_EditorVersionWithRevision: {revision}\n")
+
+
 def browser_cache_candidates(home=None):
     """Playwright browser caches in the usual per-user locations."""
     home = Path.home() if home is None else Path(home)
@@ -341,13 +362,7 @@ def provision_browsers(environ=None, home=None):
 
 def cdn_cache_dir(environ=None):
     """Persistent cache for the viewer's CDN UI modules."""
-    environ = os.environ if environ is None else environ
-    base = environ.get("NM_PARITY_CACHE")
-    if base is None:
-        # A run-scoped TMPDIR disappears with the run, and the stored CDN
-        # bytes must survive into later runs, so default to /tmp.
-        base = "/tmp" if Path("/tmp").is_dir() else tempfile.gettempdir()
-    return Path(base) / "noisemaker-for-unity-parity" / "cdn"
+    return parity_cache_dir(environ) / "cdn"
 
 
 def provision_cdn_cache(environ=None, reference=None):
@@ -407,6 +422,15 @@ def seed_cdn_cache(work, environ=None):
         shutil.copytree(cache, Path(work) / "cdn-cache", dirs_exist_ok=True)
 
 
+def parity_cache_dir(environ=None):
+    """The persistent parity cache root (never a run-scoped TMPDIR)."""
+    environ = os.environ if environ is None else environ
+    base = environ.get("NM_PARITY_CACHE")
+    if base is None:
+        base = "/tmp" if Path("/tmp").is_dir() else tempfile.gettempdir()
+    return Path(base) / "noisemaker-for-unity-parity"
+
+
 def pinned_comparator_packages():
     versions = {}
     for name in ("NUMPY_VERSION", "PILLOW_VERSION"):
@@ -434,8 +458,16 @@ def install_comparator_packages(python, packages):
 
 
 def bootstrap_venv_with_uv(venv, packages):
-    """Mirror scripts/test's uv fallback, bootstrapping uv itself when absent."""
+    """Mirror scripts/test's uv fallback, bootstrapping uv itself when absent.
+
+    The uv binary, its managed interpreters and its wheel cache live in the
+    persistent parity cache: a run-scoped HOME and TMPDIR disappear between
+    runs, and a sandbox without a network route cannot reinstall them.
+    """
+    persistent = parity_cache_dir() / "uv"
     uv = shutil.which("uv")
+    if not uv and (persistent / "uv").is_file():
+        uv = str(persistent / "uv")
     if not uv:
         import tempfile
         import venv as venv_module
@@ -445,13 +477,15 @@ def bootstrap_venv_with_uv(venv, packages):
         subprocess.run([str(pip), "install", "--quiet", "--disable-pip-version-check",
                         "--no-input", "uv"], check=True)
         uv = str(boot / ("Scripts/uv.exe" if sys.platform == "win32" else "bin/uv"))
+        persistent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(uv, persistent / "uv")
     for version in ("3.13", "3.12", "3.11"):
-        # Keep the managed interpreter and the wheel cache inside the
-        # checkout: a run-scoped HOME disappears between runs, and a venv
-        # whose python symlinks into it dangles after that run ends.
+        # Keep the managed interpreter and the wheel cache in the persistent
+        # parity cache: they survive checkpoint restores of the checkout and
+        # let a network-broken run build the venv offline.
         env = dict(os.environ)
-        env["UV_PYTHON_INSTALL_DIR"] = str(ROOT / ".parity-uv-python")
-        env["UV_CACHE_DIR"] = str(ROOT / ".parity-uv-cache")
+        env["UV_PYTHON_INSTALL_DIR"] = str(persistent / "python")
+        env["UV_CACHE_DIR"] = str(persistent / "cache")
         made = subprocess.run([uv, "venv", "--python", version, str(venv)],
                               capture_output=True, env=env)
         if made.returncode != 0:
@@ -803,6 +837,7 @@ def main():
         provision_cdn_cache(reference=os.environ["NM_REFERENCE_ROOT"])
         provision_project()
         provision_unity()
+        provision_project_version()
         provision_browsers()
         reference = Path(os.environ["NM_REFERENCE_ROOT"]).resolve()
         project = Path(os.environ["UNITY_PROJECT"]).resolve()
