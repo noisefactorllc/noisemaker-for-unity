@@ -217,9 +217,22 @@
    "ssim_min": 0.9999937227,
    "max_exceeded_pixels": 4,
    "max_exceeded_channels": 8,
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 60,
+    "backend": "webgl2"
+   },
+   "authority": "fbfd91bafd522b2c0abd9de4baff8b091a97afd7",
+   "allowed_exceeded_pixels": [
+    [157, 209],
+    [157, 210],
+    [196, 212],
+    [197, 212]
+   ],
    "reviewed_golden_sha256": "c2226a1e9445fef91e8db94738b58a63d483df8b33ff4c87a655bebc3f4d6257",
    "reviewed_candidate_sha256": "59ed2b3b6db02fd5035b533f78a45ba26b41c5a8ed857bf8342c2652e559b0a8",
-   "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic; the WebGL2 golden of this chaotic 60-frame case is not byte-stable across browser and GPU builds, so the pixel and channel counts are pinned to the divergence measured against the current pinned authority's golden render; the four affected texels are single-texel particle-edge blends and the Metal candidate render is byte-identical across port revisions"
+   "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic; the WebGL2 golden of this chaotic 60-frame case is not byte-stable across browser and GPU builds (renders of two reference revisions matched byte for byte in one browser, while renders of the same pinned revision differed byte for byte across machines), so the pixel and channel counts are pinned to the divergence measured against the current pinned authority's golden render; the four affected texels are single-texel particle-edge blends (up to 88 of 255 on one channel at one edge texel), the native-size side-by-side captures show the same particle structure and placement, and the Metal candidate render is byte-identical across port revisions"
   },
   "points__flow__behavior__none": {
    "max_abs_diff": 115.0,

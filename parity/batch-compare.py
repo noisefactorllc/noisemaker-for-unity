@@ -33,6 +33,8 @@ OPTIONAL_EXCEPTION_FIELDS = {
     "mechanism",
     "reviewed_golden_sha256",
     "reviewed_candidate_sha256",
+    "protocol",
+    "authority",
 }
 
 
@@ -199,6 +201,25 @@ def load_exceptions(path, compared_names, global_ssim_min):
                 value = bounds[field]
                 if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
                     invalid(f"case {name!r} field {field} must be a lowercase SHA-256 string")
+
+        if "authority" in bounds:
+            value = bounds["authority"]
+            if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{40}([0-9a-f]{24})?", value):
+                invalid(f"case {name!r} authority must be a lowercase revision hash")
+
+        if "protocol" in bounds:
+            value = bounds["protocol"]
+            if not isinstance(value, dict) or set(value) != {"size", "time", "frames", "backend"}:
+                invalid(f"case {name!r} protocol must have exactly size, time, frames and backend")
+            if type(value["size"]) is not int or value["size"] <= 0:
+                invalid(f"case {name!r} protocol size must be a positive integer")
+            if isinstance(value["time"], bool) or not isinstance(value["time"], (int, float)) \
+                    or not math.isfinite(value["time"]) or value["time"] <= 0:
+                invalid(f"case {name!r} protocol time must be a positive finite number")
+            if type(value["frames"]) is not int or value["frames"] <= 0:
+                invalid(f"case {name!r} protocol frames must be a positive integer")
+            if not isinstance(value["backend"], str) or not value["backend"].strip():
+                invalid(f"case {name!r} protocol backend must be a nonempty string")
 
         if "allowed_exceeded_pixels" in bounds:
             coordinates = bounds["allowed_exceeded_pixels"]
