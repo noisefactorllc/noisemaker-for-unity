@@ -184,8 +184,11 @@ def provision_reference(environ=None):
     Mirrors the fetch recipe in scripts/test: a shallow fetch of the exact
     pinned SHA, staged and then moved into place. An explicit NM_REFERENCE_ROOT
     is honored only when it is the pinned revision: validate_authority requires
-    the pinned oracle, so any other checkout (or a non-git path) is replaced by
-    a fresh checkout of the pinned revision.
+    the pinned oracle, so any other checkout is replaced by a checkout of the
+    pinned revision, and a non-git path is left for validate_authority to
+    report. The replacement clones from the explicit checkout's own object
+    store when it already carries the pinned commit, and only reaches the
+    network when it does not.
     """
     environ = os.environ if environ is None else environ
     pin = pinned_reference_sha()
@@ -216,30 +219,65 @@ def provision_reference(environ=None):
 
     if not usable():
         staging = Path(tempfile.mkdtemp(prefix=".reference-staging.", dir=cache))
-        try:
-            subprocess.run(["git", "-C", str(staging), "init", "-q"], check=True)
-            subprocess.run(["git", "-C", str(staging), "remote", "add", "origin", REFERENCE_REPO],
-                           check=True)
-            subprocess.run(["git", "-C", str(staging), "-c", "http.lowSpeedLimit=1000",
-                            "-c", "http.lowSpeedTime=60", "fetch", "-q", "--depth", "1",
-                            "origin", pin], check=True)
-            subprocess.run(["git", "-C", str(staging), "-c", "core.symlinks=false",
-                            "-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD"],
-                           check=True)
-            if git(staging, "rev-parse", "HEAD") != pin:
-                raise ValueError("reference checkout is not the pinned authority")
-        except (subprocess.SubprocessError, ValueError):
+        staged = False
+        if explicit:
+            try:
+                git(explicit, "cat-file", "-e", f"{pin}^{{commit}}")
+            except subprocess.SubprocessError:
+                pass
+            else:
+                # The explicit checkout already carries the pinned commit: clone
+                # from it locally instead of reaching the network, which the
+                # run environment may not provide.
+                try:
+                    subprocess.run(["git", "clone", "-q", "--no-checkout", "--shared",
+                                    str(explicit), str(staging)], check=True)
+                    subprocess.run(["git", "-C", str(staging), "checkout", "-q",
+                                    "--detach", pin], check=True)
+                    staged = True
+                except subprocess.SubprocessError:
+                    shutil.rmtree(staging, ignore_errors=True)
+                    staging.mkdir()
+        if not staged:
+            try:
+                subprocess.run(["git", "-C", str(staging), "init", "-q"], check=True)
+                subprocess.run(["git", "-C", str(staging), "remote", "add", "origin", REFERENCE_REPO],
+                               check=True)
+                subprocess.run(["git", "-C", str(staging), "-c", "http.lowSpeedLimit=1000",
+                                "-c", "http.lowSpeedTime=60", "fetch", "-q", "--depth", "1",
+                                "origin", pin], check=True)
+                subprocess.run(["git", "-C", str(staging), "-c", "core.symlinks=false",
+                                "-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD"],
+                               check=True)
+            except (subprocess.SubprocessError, ValueError):
+                shutil.rmtree(staging, ignore_errors=True)
+                raise
+        if git(staging, "rev-parse", "HEAD") != pin:
             shutil.rmtree(staging, ignore_errors=True)
-            raise
+            raise ValueError("reference checkout is not the pinned authority")
         shutil.rmtree(reference, ignore_errors=True)
         staging.rename(reference)
     if (reference / "package.json").is_file() and not (reference / "node_modules").is_dir():
-        npm = shutil.which("npm")
-        if npm is None:
-            raise ValueError("npm is required to prepare the reference oracle; "
-                             "put npm on PATH or set NM_REFERENCE_ROOT")
-        subprocess.run([npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund",
-                        "--prefix", str(reference)], check=True)
+        explicit_modules = Path(explicit) / "node_modules" if explicit else None
+        explicit_lock = Path(explicit) / "package-lock.json" if explicit else None
+        pin_lock = reference / "package-lock.json"
+        if (explicit_modules is not None and explicit_modules.is_dir()
+                and explicit_lock is not None and explicit_lock.is_file()
+                and pin_lock.is_file()
+                and explicit_lock.read_bytes() == pin_lock.read_bytes()):
+            # The replaced checkout carries dependencies resolved from a
+            # lockfile byte-identical to the pinned oracle's: reuse them
+            # instead of invoking npm, which the run environment may not
+            # reach. A different lockfile means a different dependency
+            # tree, so the pinned oracle installs from its own lockfile.
+            shutil.copytree(explicit_modules, reference / "node_modules", symlinks=True)
+        else:
+            npm = shutil.which("npm")
+            if npm is None:
+                raise ValueError("npm is required to prepare the reference oracle; "
+                                 "put npm on PATH or set NM_REFERENCE_ROOT")
+            subprocess.run([npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+                           check=True, cwd=reference)
     environ["NM_REFERENCE_ROOT"] = str(reference)
     print(f"[parity-summary] reference noisemaker@{pin} at {reference}", flush=True)
 
@@ -270,6 +308,34 @@ def provision_unity(environ=None, globs=None):
         match = re.search(r"Unity/Hub/Editor/([^/\\]+)/", path)
         return [int(part) for part in re.findall(r"\d+", match.group(1))] if match else []
     environ["UNITY"] = max(candidates, key=version_key)
+
+
+def browser_cache_candidates(home=None):
+    """Playwright browser caches in the usual per-user locations."""
+    home = Path.home() if home is None else Path(home)
+    candidates = [home / "Library" / "Caches" / "ms-playwright",
+                  home / ".cache" / "ms-playwright"]
+    if sys.platform == "darwin":
+        candidates += [Path(path) for path
+                       in sorted(glob.glob("/Users/*/Library/Caches/ms-playwright"))]
+    if sys.platform.startswith("linux"):
+        # Touching /home on macOS hangs on the automounter, so only Linux
+        # looks for caches under other home directories.
+        candidates += [Path(path) for path
+                       in sorted(glob.glob("/home/*/.cache/ms-playwright"))]
+    return candidates
+
+
+def provision_browsers(environ=None, home=None):
+    """Point PLAYWRIGHT_BROWSERS_PATH at an installed browser cache."""
+    environ = os.environ if environ is None else environ
+    if environ.get("PLAYWRIGHT_BROWSERS_PATH"):
+        return
+    for candidate in browser_cache_candidates(home):
+        if candidate.is_dir() and any(path.name.startswith("chromium")
+                                      for path in candidate.iterdir()):
+            environ["PLAYWRIGHT_BROWSERS_PATH"] = str(candidate)
+            return
 
 
 def pinned_comparator_packages():
@@ -311,15 +377,21 @@ def bootstrap_venv_with_uv(venv, packages):
                         "--no-input", "uv"], check=True)
         uv = str(boot / ("Scripts/uv.exe" if sys.platform == "win32" else "bin/uv"))
     for version in ("3.13", "3.12", "3.11"):
+        # Keep the managed interpreter and the wheel cache inside the
+        # checkout: a run-scoped HOME disappears between runs, and a venv
+        # whose python symlinks into it dangles after that run ends.
+        env = dict(os.environ)
+        env["UV_PYTHON_INSTALL_DIR"] = str(ROOT / ".parity-uv-python")
+        env["UV_CACHE_DIR"] = str(ROOT / ".parity-uv-cache")
         made = subprocess.run([uv, "venv", "--python", version, str(venv)],
-                              capture_output=True)
+                              capture_output=True, env=env)
         if made.returncode != 0:
             continue
         python = venv / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
         try:
             installed = subprocess.run([uv, "pip", "install", "--python", str(python),
                                         "--only-binary", ":all:", *packages],
-                                       capture_output=True)
+                                       capture_output=True, env=env)
             if installed.returncode == 0:
                 return
         except BaseException:
@@ -660,6 +732,7 @@ def main():
         provision_reference()
         provision_project()
         provision_unity()
+        provision_browsers()
         reference = Path(os.environ["NM_REFERENCE_ROOT"]).resolve()
         project = Path(os.environ["UNITY_PROJECT"]).resolve()
         os.environ["NM_REFERENCE_ROOT"] = str(reference)

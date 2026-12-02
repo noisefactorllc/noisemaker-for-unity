@@ -32,6 +32,8 @@ parity/**/*.png
 
 # local comparator venv (created on demand by scripts/parity-summary)
 .parity-venv/
+.parity-uv-python/
+.parity-uv-cache/
 
 # generated parity sweep/corpus outputs (regenerable via export-graph / batch-golden)
 parity/corpus-out/

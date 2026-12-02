@@ -369,17 +369,28 @@ class ParitySummaryTests(unittest.TestCase):
 
     def test_provisioners_leave_explicit_environment_untouched(self):
         environ = {"NM_REFERENCE_ROOT": "/explicit/ref", "UNITY_PROJECT": "/explicit/project",
-                   "UNITY": "/explicit/unity"}
+                   "UNITY": "/explicit/unity",
+                   "PLAYWRIGHT_BROWSERS_PATH": "/explicit/browsers"}
         with patch.object(self.summary, "subprocess") as mocked, \
                 patch.object(self.summary, "git", return_value="a" * 40), \
                 patch.object(self.summary, "pinned_reference_sha", return_value="a" * 40):
-            for name in ("provision_reference", "provision_project", "provision_unity"):
+            for name in ("provision_reference", "provision_project", "provision_unity",
+                         "provision_browsers"):
                 getattr(self.summary, name)(dict(environ))
             mocked.run.assert_not_called()
             mocked.check_output.assert_not_called()
         self.assertEqual(environ["NM_REFERENCE_ROOT"], "/explicit/ref")
         self.assertEqual(environ["UNITY_PROJECT"], "/explicit/project")
         self.assertEqual(environ["UNITY"], "/explicit/unity")
+        self.assertEqual(environ["PLAYWRIGHT_BROWSERS_PATH"], "/explicit/browsers")
+
+    def test_provision_browsers_points_at_an_installed_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / "Library" / "Caches" / "ms-playwright"
+            (cache / "chromium_headless_shell-1243").mkdir(parents=True)
+            environ = {}
+            self.summary.provision_browsers(environ, home=tmp)
+            self.assertEqual(environ["PLAYWRIGHT_BROWSERS_PATH"], str(cache))
 
     def test_provision_reference_replaces_a_mismatched_explicit_reference(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -414,6 +425,34 @@ class ParitySummaryTests(unittest.TestCase):
                 self.summary.provision_reference(environ)
             reference = Path(environ["NM_REFERENCE_ROOT"])
             self.assertNotEqual(reference, other)
+            self.assertEqual(subprocess.run(["git", "-C", str(reference), "rev-parse", "HEAD"],
+                                            stdout=subprocess.PIPE, check=True,
+                                            text=True).stdout.strip(), pin)
+
+    def test_provision_reference_replaces_from_the_explicit_objects_without_network(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            origin = Path(tmp) / "origin"
+            origin.mkdir()
+            subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True)
+            (origin / "marker.txt").write_text("oracle\n")
+            subprocess.run(["git", "-C", str(origin), "add", "marker.txt"], check=True)
+            subprocess.run(["git", "-C", str(origin), "-c", "user.email=t@t", "-c",
+                            "user.name=t", "commit", "-q", "-m", "pin"], check=True)
+            pin = subprocess.run(["git", "-C", str(origin), "rev-parse", "HEAD"],
+                                 stdout=subprocess.PIPE, check=True, text=True).stdout.strip()
+            (origin / "stale.txt").write_text("stale\n")
+            subprocess.run(["git", "-C", str(origin), "add", "stale.txt"], check=True)
+            subprocess.run(["git", "-C", str(origin), "-c", "user.email=t@t", "-c",
+                            "user.name=t", "commit", "-q", "-m", "stale"], check=True)
+            explicit = Path(tmp) / "explicit"
+            subprocess.run(["git", "clone", "-q", str(origin), str(explicit)], check=True)
+            cache = Path(tmp) / "cache"
+            environ = {"NM_PARITY_CACHE": str(cache), "NM_REFERENCE_ROOT": str(explicit)}
+            with patch.object(self.summary, "REFERENCE_REPO", str(Path(tmp) / "unreachable")), \
+                    patch.object(self.summary, "pinned_reference_sha", return_value=pin):
+                self.summary.provision_reference(environ)
+            reference = Path(environ["NM_REFERENCE_ROOT"])
+            self.assertNotEqual(reference, explicit)
             self.assertEqual(subprocess.run(["git", "-C", str(reference), "rev-parse", "HEAD"],
                                             stdout=subprocess.PIPE, check=True,
                                             text=True).stdout.strip(), pin)
@@ -461,15 +500,13 @@ class ParitySummaryTests(unittest.TestCase):
             sha = subprocess.run(["git", "-C", str(origin), "rev-parse", "HEAD"],
                                  stdout=subprocess.PIPE, check=True, text=True).stdout.strip()
             fake_npm = Path(tmp) / "npm"
-            fake_npm.write_text("#!/bin/sh\nprev=\nfor a in \"$@\"; do\n"
-                                "  if [ \"$prev\" = \"--prefix\" ]; then mkdir -p \"$a/node_modules\"; fi\n"
-                                "  prev=$a\ndone\nexit 0\n")
+            fake_npm.write_text("#!/bin/sh\nmkdir -p node_modules\nexit 0\n")
             fake_npm.chmod(0o755)
             recorded = []
             real_run = subprocess.run
 
             def recording_run(argv, **kwargs):
-                recorded.append(list(argv))
+                recorded.append((list(argv), kwargs.get("cwd")))
                 return real_run(argv, **kwargs)
 
             with patch.object(self.summary, "REFERENCE_REPO", str(origin)), \
@@ -477,12 +514,61 @@ class ParitySummaryTests(unittest.TestCase):
                     patch("shutil.which", return_value=str(fake_npm)), \
                     patch.object(self.summary.subprocess, "run", side_effect=recording_run):
                 self.summary.provision_reference({"NM_PARITY_CACHE": str(Path(tmp) / "cache")})
-            npm_calls = [argv for argv in recorded if "ci" in argv and "--prefix" in argv]
+            npm_calls = [(argv, cwd) for argv, cwd in recorded
+                         if "ci" in argv and cwd is not None]
             self.assertEqual(len(npm_calls), 1)
-            self.assertIn("--ignore-scripts", npm_calls[0])
+            self.assertIn("--ignore-scripts", npm_calls[0][0])
             cache_reference = (Path(tmp) / "cache" / "noisemaker-for-unity-parity"
                                / f"noisemaker-{sha}")
+            self.assertEqual(Path(npm_calls[0][1]), cache_reference)
             self.assertTrue((cache_reference / "node_modules").is_dir())
+
+    def test_provision_reference_reuses_the_replaced_checkout_dependencies(self):
+        lock = ('{"name": "oracle", "version": "1.0.0", "lockfileVersion": 3, '
+                '"packages": {}}\n')
+        with tempfile.TemporaryDirectory() as tmp:
+            origin = Path(tmp) / "origin"
+            origin.mkdir()
+            subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True)
+            (origin / "package.json").write_text('{"name": "oracle", "version": "1.0.0"}\n')
+            (origin / "package-lock.json").write_text(lock)
+            subprocess.run(["git", "-C", str(origin), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(origin), "-c", "user.email=t@t", "-c",
+                            "user.name=t", "commit", "-q", "-m", "pin"], check=True)
+            sha = subprocess.run(["git", "-C", str(origin), "rev-parse", "HEAD"],
+                                 stdout=subprocess.PIPE, check=True, text=True).stdout.strip()
+            (origin / "stale.txt").write_text("stale\n")
+            subprocess.run(["git", "-C", str(origin), "add", "stale.txt"], check=True)
+            subprocess.run(["git", "-C", str(origin), "-c", "user.email=t@t", "-c",
+                            "user.name=t", "commit", "-q", "-m", "stale"], check=True)
+            explicit = Path(tmp) / "explicit"
+            subprocess.run(["git", "clone", "-q", str(origin), str(explicit)], check=True)
+            installed = explicit / "node_modules" / "harness"
+            installed.mkdir(parents=True)
+            (installed / "index.js").write_text("export {}\n")
+            with patch.object(self.summary, "REFERENCE_REPO", str(origin)), \
+                    patch.object(self.summary, "pinned_reference_sha", return_value=sha), \
+                    patch("shutil.which", return_value=None):
+                self.summary.provision_reference({"NM_PARITY_CACHE": str(Path(tmp) / "cache"),
+                                                  "NM_REFERENCE_ROOT": str(explicit)})
+            cache_reference = (Path(tmp) / "cache" / "noisemaker-for-unity-parity"
+                               / f"noisemaker-{sha}")
+            self.assertTrue((cache_reference / "node_modules" / "harness" / "index.js").is_file())
+            changed = explicit / "package-lock.json"
+            changed.write_text(lock.replace('"packages"', '"packages-v2"'))
+            subprocess.run(["git", "-C", str(explicit), "add", "package-lock.json"], check=True)
+            subprocess.run(["git", "-C", str(explicit), "-c", "user.email=t@t", "-c",
+                            "user.name=t", "commit", "-q", "-m", "different lock"], check=True)
+            with patch.object(self.summary, "REFERENCE_REPO", str(origin)), \
+                    patch.object(self.summary, "pinned_reference_sha", return_value=sha), \
+                    patch("shutil.which", return_value=None):
+                with self.assertRaises(ValueError):
+                    self.summary.provision_reference(
+                        {"NM_PARITY_CACHE": str(Path(tmp) / "other-cache"),
+                         "NM_REFERENCE_ROOT": str(explicit)})
+            fresh = (Path(tmp) / "other-cache" / "noisemaker-for-unity-parity"
+                     / f"noisemaker-{sha}")
+            self.assertFalse((fresh / "node_modules").exists())
 
     def test_provision_project_generates_the_project_on_demand(self):
         with tempfile.TemporaryDirectory() as tmp:
