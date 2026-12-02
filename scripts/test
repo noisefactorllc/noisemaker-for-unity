@@ -94,7 +94,7 @@ fi
 # rendered-pixel gate parity/upstream-cases-verify.sh pins its own capture
 # authority separately.
 REFERENCE_REPO="https://github.com/noisefactorllc/noisemaker.git"
-REFERENCE_SHA="fbfd91bafd522b2c0abd9de4baff8b091a97afd7"
+REFERENCE_SHA="fbe0ff3f41dc78cb8956fb2003f870f50a083fa9"
 
 DOTNET_SDK_VERSION="10.0.401"
 NUMPY_VERSION="2.4.6"
