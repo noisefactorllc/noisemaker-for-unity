@@ -18,8 +18,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FIELDS = ("expected", "executed", "exact", "strict", "near", "defer", "skip", "fail", "missing")
-IMPORT_ATTEMPTS = 4
-IMPORT_BUDGET_DEFAULT = 180.0
+IMPORT_ATTEMPTS = 6
+IMPORT_BUDGET_DEFAULT = 100.0
 
 
 @dataclass(frozen=True)
