@@ -16,6 +16,7 @@ import time
 from collections import defaultdict
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
+from urllib.parse import urljoin, urlparse
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -338,6 +339,74 @@ def provision_browsers(environ=None, home=None):
             return
 
 
+def cdn_cache_dir(environ=None):
+    """Persistent cache for the viewer's CDN UI modules."""
+    environ = os.environ if environ is None else environ
+    base = environ.get("NM_PARITY_CACHE")
+    if base is None:
+        # A run-scoped TMPDIR disappears with the run, and the stored CDN
+        # bytes must survive into later runs, so default to /tmp.
+        base = "/tmp" if Path("/tmp").is_dir() else tempfile.gettempdir()
+    return Path(base) / "noisemaker-for-unity-parity" / "cdn"
+
+
+def provision_cdn_cache(environ=None, reference=None):
+    """Store the viewer's CDN UI modules in the parity cache when possible.
+
+    The reference viewer page imports its UI modules from the CDN, and a
+    sandbox without outbound web access turns that import into a page
+    error. The renderer then serves those modules from a local cache. Keep
+    the CDN bytes in the parity cache, so one network-capable run warms
+    them for every later run. The module list is parsed transitively from
+    the pinned reference's own viewer pages: stylesheets import further
+    stylesheets, and modules import further modules.
+    """
+    environ = os.environ if environ is None else environ
+    if reference is None:
+        reference = Path(environ.get("NM_REFERENCE_ROOT", ""))
+    base = "https://handfish.noisefactor.io"
+    pending = set()
+    for page in ("demo/shaders/index.html", "demo/js/index.html"):
+        html = Path(reference) / page
+        if html.is_file():
+            pending.update(re.findall(base.replace(".", r"\.") + r'[^"\'\s\)]+',
+                                      html.read_text(errors="replace")))
+    cache = cdn_cache_dir(environ)
+    seen = set()
+    while pending:
+        url = pending.pop()
+        if url in seen:
+            continue
+        seen.add(url)
+        dest = cache / urlparse(url).path.lstrip("/")
+        if not dest.is_file():
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["curl", "-fsS", "--max-time", "60", url, "-o", str(dest)],
+                           capture_output=True)
+            if not dest.is_file():
+                if not any(dest.parent.iterdir()):
+                    dest.parent.rmdir()
+                continue
+        text = dest.read_text(errors="replace")
+        if dest.suffix == ".css":
+            refs = re.findall(r'@import\s+["\']([^"\']+)["\']|url\(\s*["\']?([^"\')\s]+)',
+                              text)
+            refs = [match for pair in refs for match in pair if match]
+        else:
+            refs = re.findall(r'(?:from|import)\s*\(?\s*["\'](\.{1,2}/[^"\']+)["\']', text)
+        for ref in refs:
+            resolved = urlparse(urljoin(url, ref))
+            if resolved.netloc == urlparse(base).netloc:
+                pending.add(resolved._replace(fragment="").geturl())
+
+
+def seed_cdn_cache(work, environ=None):
+    """Seed a run's viewer CDN cache from the persistent parity cache."""
+    cache = cdn_cache_dir(environ)
+    if cache.is_dir() and any(cache.iterdir()):
+        shutil.copytree(cache, Path(work) / "cdn-cache", dirs_exist_ok=True)
+
+
 def pinned_comparator_packages():
     versions = {}
     for name in ("NUMPY_VERSION", "PILLOW_VERSION"):
@@ -538,6 +607,7 @@ def comparator(root):
 
 def run_batch(root, cases, universe, work):
     work.mkdir(parents=True, exist_ok=False)
+    seed_cdn_cache(work)
     gold, cand = work / "golden", work / "candidate"
     gold.mkdir()
     cand.mkdir()
@@ -730,6 +800,7 @@ def main():
         records = [{"id": case.id, "name": case.name, "status": "missing", "executed": False,
                     "reason": "render did not execute"} for case in selected]
         provision_reference()
+        provision_cdn_cache(reference=os.environ["NM_REFERENCE_ROOT"])
         provision_project()
         provision_unity()
         provision_browsers()

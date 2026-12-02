@@ -621,6 +621,57 @@ class ParitySummaryTests(unittest.TestCase):
         self.assertFalse(self.summary.venv_has_comparator_packages(
             sys.executable, ["numpy==0.0.0", "pillow==0.0.0"]))
 
+    def test_provision_cdn_cache_fetches_the_reference_viewer_urls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reference = Path(tmp) / "reference"
+            (reference / "demo/shaders").mkdir(parents=True)
+            (reference / "demo/js").mkdir(parents=True)
+            (reference / "demo/shaders/index.html").write_text(
+                '<link href="https://handfish.noisefactor.io/0/styles/index.css">\n'
+                '<script src="https://handfish.noisefactor.io/0/handfish.esm.js"></script>\n')
+            (reference / "demo/js/index.html").write_text(
+                '<link href="https://handfish.noisefactor.io/0/styles/index.css">\n')
+            fetched = []
+            real_run = subprocess.run
+
+            def recording_run(argv, **kwargs):
+                fetched.append(list(argv))
+                dest = Path(argv[argv.index("-o") + 1])
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(b'@import "./tokens.css";\n'
+                                 if dest.name == "index.css" else b"bytes")
+                return real_run(["true"], **kwargs)
+
+            with patch.object(self.summary.subprocess, "run", side_effect=recording_run):
+                self.summary.provision_cdn_cache(
+                    {"NM_PARITY_CACHE": str(Path(tmp) / "cache")}, reference=reference)
+            paths = sorted(argv[argv.index("-o") + 1] for argv in fetched)
+            self.assertEqual(len(paths), 3)
+            cache = Path(tmp) / "cache" / "noisemaker-for-unity-parity" / "cdn"
+            self.assertTrue((cache / "0/styles/index.css").is_file())
+            self.assertTrue((cache / "0/styles/tokens.css").is_file())
+            self.assertTrue((cache / "0/handfish.esm.js").is_file())
+            # A second pass reuses the stored bytes and fetches nothing.
+            fetched.clear()
+            with patch.object(self.summary.subprocess, "run", side_effect=recording_run):
+                self.summary.provision_cdn_cache(
+                    {"NM_PARITY_CACHE": str(Path(tmp) / "cache")}, reference=reference)
+            self.assertEqual(fetched, [])
+
+    def test_seed_cdn_cache_copies_the_persistent_cache_into_the_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / "cache" / "noisemaker-for-unity-parity" / "cdn" / "0"
+            cache.mkdir(parents=True)
+            (cache / "styles.css").write_text("body {}\n")
+            work = Path(tmp) / "work"
+            work.mkdir()
+            self.summary.seed_cdn_cache(work, {"NM_PARITY_CACHE": str(Path(tmp) / "cache")})
+            self.assertEqual((work / "cdn-cache/0/styles.css").read_text(), "body {}\n")
+            empty = Path(tmp) / "empty-work"
+            empty.mkdir()
+            self.summary.seed_cdn_cache(empty, {"NM_PARITY_CACHE": str(Path(tmp) / "absent")})
+            self.assertFalse((empty / "cdn-cache").exists())
+
     def render_fixture(self, work):
         renderer = work / "renderer"
         renderer.write_text(f"#!{sys.executable}\n" + '''
