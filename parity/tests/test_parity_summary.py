@@ -1,3 +1,4 @@
+import dataclasses
 import importlib.machinery
 import importlib.util
 import json
@@ -106,19 +107,19 @@ class ParitySummaryTests(unittest.TestCase):
             self.assertEqual(near["status"], "defer")
             hashes = {"reviewed_golden_sha256": near["golden_sha256"],
                       "reviewed_candidate_sha256": near["candidate_sha256"]}
-            binding = {**hashes, "authority": "0" * 40,
-                       "protocol": {key: near["protocol"][key] for key in ("size", "time", "frames", "backend")},
+            protocol = {key: near["protocol"][key] for key in ("size", "time", "frames", "backend")}
+            binding = {**hashes, "authority": self.summary.pinned_reference_sha(), "protocol": protocol,
                        "allowed_exceeded_pixels": near["metrics"]["exceeded_pixel_coordinates"]}
             policy = work / "exceptions.json"
-            policy.write_text(json.dumps({"schema_version": 1, "cases": {"near": {
-                **json.loads(policy.read_text())["cases"]["near"], **binding}}}))
+            bound = {**json.loads(policy.read_text())["cases"]["near"], **binding}
             for label, recorded, expected in (
-                    ("matching", hashes, "near"), ("stale", {"reviewed_golden_sha256": "0" * 64}, "defer")):
+                    ("matching", {}, "near"),
+                    ("stale", {"reviewed_golden_sha256": "0" * 64}, "defer"),
+                    ("other-time", {"protocol": {**protocol, "time": protocol["time"] + 1}}, "defer"),
+                    ("other-frames", {"protocol": {**protocol, "frames": protocol["frames"] + 1}}, "defer"),
+                    ("other-authority", {"authority": "1" * 40}, "defer")):
                 with self.subTest(label=label), patch.dict(os.environ, env):
-                    if label == "stale":
-                        stale = dict(json.loads(policy.read_text())["cases"]["near"])
-                        stale.update(recorded)
-                        policy.write_text(json.dumps({"schema_version": 1, "cases": {"near": stale}}))
+                    policy.write_text(json.dumps({"schema_version": 1, "cases": {"near": {**bound, **recorded}}}))
                     batch = self.summary.run_batch(ROOT, cases, cases, work / label)
                     reviewed = next(record for record in batch if record["name"] == "near")
                     self.assertEqual(reviewed["status"], expected)
@@ -127,6 +128,14 @@ class ParitySummaryTests(unittest.TestCase):
                     counts = self.summary.count_results(batch)
                     self.assertEqual(counts["defer"], 0 if expected == "near" else 1)
                     self.assertEqual(counts["near"], 1 if expected == "near" else 0)
+            # The entry records only size, time, frames and backend, so every
+            # other protocol field must keep its default for the verdict to hold.
+            near_case = next(case for case in cases if case.name == "near")
+            self.assertTrue(self.summary.reviewed_binding_holds(bound, near_case.protocol, binding["authority"]))
+            for field, value in (("mesh", "sphere.obj"), ("tile_x", 256), ("full_width", 512), ("render_scale", 2)):
+                with self.subTest(unrecorded=field):
+                    self.assertFalse(self.summary.reviewed_binding_holds(
+                        bound, dataclasses.replace(near_case.protocol, **{field: value}), binding["authority"]))
 
     def test_import_budget_kills_a_slow_import_and_banks_the_library(self):
         with tempfile.TemporaryDirectory() as tmp:

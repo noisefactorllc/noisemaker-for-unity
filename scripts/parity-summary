@@ -664,7 +664,21 @@ def comparator(root):
     return module
 
 
-def run_batch(root, cases, universe, work):
+def reviewed_binding_holds(bounds, protocol, authority):
+    """A reviewed near verdict holds only for the authority and protocol it records.
+
+    The entry records each protocol field that differs from the default; a
+    field it leaves out must have its default value in this run.
+    """
+    recorded, actual, default = bounds.get("protocol"), asdict(protocol), asdict(Protocol())
+    if bounds.get("authority") != authority or not isinstance(recorded, dict) or not set(recorded) <= set(actual):
+        return False
+    return all(recorded[key] == value if key in recorded else value == default[key]
+               for key, value in actual.items())
+
+
+def run_batch(root, cases, universe, work, authority=None):
+    authority = pinned_reference_sha() if authority is None else authority
     work.mkdir(parents=True, exist_ok=False)
     seed_cdn_cache(work)
     gold, cand = work / "golden", work / "candidate"
@@ -785,11 +799,13 @@ def run_batch(root, cases, universe, work):
         bounds = policy.get(case.name) or {}
         if (cls == "ALLOWED_NEAR" and status == "defer"
                 and bounds.get("reviewed_golden_sha256") == golden_sha
-                and bounds.get("reviewed_candidate_sha256") == candidate_sha):
-            # The retained independent review examined these exact captures;
-            # byte-identity transfers its same verdict. Any render, protocol
-            # or reference change breaks the hash and returns the case to
-            # defer, so an unreviewed NEAR case still never passes.
+                and bounds.get("reviewed_candidate_sha256") == candidate_sha
+                and reviewed_binding_holds(bounds, case.protocol, authority)):
+            # The retained independent review examined these exact captures
+            # under this capture protocol and pinned authority; byte-identity
+            # transfers its same verdict. Any render change breaks a hash, and
+            # any protocol or authority change breaks the binding, so the case
+            # returns to defer and an unreviewed NEAR case still never passes.
             status = "near"
             visual_verdict = "same"
         explained_failure = any(row["cls"] not in ("PASS", "ALLOWED_NEAR") for row in results.values())
@@ -894,7 +910,7 @@ def main():
         for number, cases in enumerate(groups.values(), 1):
             print(f"render batch {number}/{len(groups)}: {len(cases)} requested cases", flush=True)
             try:
-                batch = run_batch(ROOT, cases, universe, evidence / f"batch-{number:03d}")
+                batch = run_batch(ROOT, cases, universe, evidence / f"batch-{number:03d}", authority)
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
                 batch = [{"id": case.id, "name": case.name, "status": "fail", "executed": False,
                           "reason": str(exc)} for case in cases]
