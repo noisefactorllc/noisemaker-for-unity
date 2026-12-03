@@ -207,6 +207,25 @@
    "ssim_min": 0.9999475919,
    "max_exceeded_pixels": 10,
    "max_exceeded_channels": 26,
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 60,
+    "backend": "webgl2"
+   },
+   "authority": "fbe0ff3f41dc78cb8956fb2003f870f50a083fa9",
+   "allowed_exceeded_pixels": [
+    [108, 0],
+    [108, 1],
+    [146, 6],
+    [146, 7],
+    [151, 41],
+    [249, 92],
+    [250, 92],
+    [247, 96],
+    [179, 184],
+    [180, 184]
+   ],
    "reviewed_golden_sha256": "ee9f4908e0b8dc5d063af963902e4fcf8aaca394ab1235b4d4c28bffe1678832",
    "reviewed_candidate_sha256": "651b750fd9974a1cb16738145dde09170b76f7738827e039a0a552d251223045",
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the first measured state divergence sits in the flow update beyond the differing Perlin texels; the quantize case renders bit-exact and small-angle probes measure first-update agent positions at or near bit-exact, so the seeds are sub-ULP float32 differences in angle-dependent arithmetic that the warm frames amplify; both engines are self-deterministic"

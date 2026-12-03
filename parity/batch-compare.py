@@ -36,6 +36,16 @@ OPTIONAL_EXCEPTION_FIELDS = {
     "protocol",
     "authority",
 }
+# A reviewed near verdict passes its case without a fresh visual review, so
+# its entry records what that review examined: both captures, the capture
+# protocol, the authority, and the exact pixels over tolerance.
+REVIEWED_VERDICT_FIELDS = {
+    "reviewed_golden_sha256",
+    "reviewed_candidate_sha256",
+    "protocol",
+    "authority",
+    "allowed_exceeded_pixels",
+}
 
 
 def load_rgba(path):
@@ -235,6 +245,11 @@ def load_exceptions(path, compared_names, global_ssim_min):
                 if key in seen:
                     invalid(f"case {name!r} coordinates must be unique")
                 seen.add(key)
+
+        if fields & {"reviewed_golden_sha256", "reviewed_candidate_sha256"}:
+            unbound = REVIEWED_VERDICT_FIELDS - fields
+            if unbound:
+                invalid(f"case {name!r} has a reviewed near verdict without: {', '.join(sorted(unbound))}")
 
         validated[name] = bounds
 

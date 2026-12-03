@@ -106,9 +106,12 @@ class ParitySummaryTests(unittest.TestCase):
             self.assertEqual(near["status"], "defer")
             hashes = {"reviewed_golden_sha256": near["golden_sha256"],
                       "reviewed_candidate_sha256": near["candidate_sha256"]}
+            binding = {**hashes, "authority": "0" * 40,
+                       "protocol": {key: near["protocol"][key] for key in ("size", "time", "frames", "backend")},
+                       "allowed_exceeded_pixels": near["metrics"]["exceeded_pixel_coordinates"]}
             policy = work / "exceptions.json"
             policy.write_text(json.dumps({"schema_version": 1, "cases": {"near": {
-                **json.loads(policy.read_text())["cases"]["near"], **hashes}}}))
+                **json.loads(policy.read_text())["cases"]["near"], **binding}}}))
             for label, recorded, expected in (
                     ("matching", hashes, "near"), ("stale", {"reviewed_golden_sha256": "0" * 64}, "defer")):
                 with self.subTest(label=label), patch.dict(os.environ, env):

@@ -1,4 +1,6 @@
 import copy
+import importlib.machinery
+import importlib.util
 import json
 import subprocess
 import sys
@@ -256,6 +258,14 @@ def run_compare(gold, cand, report, *extra):
     return completed, data
 
 
+REVIEWED_BINDING = {
+    "reviewed_golden_sha256": "a" * 64,
+    "reviewed_candidate_sha256": "b" * 64,
+    "protocol": {"size": 16, "time": 0.25, "frames": 1, "backend": "webgl2"},
+    "authority": "c" * 40,
+}
+
+
 def exception_document(case_name="sample", **overrides):
     bounds = {
         "max_abs_diff": 2,
@@ -370,6 +380,38 @@ class BatchCompareContractTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assert_single_result(data, "ALLOWED_NEAR")
         self.assertEqual(data["counts"], {"ALLOWED_NEAR": 1})
+
+    def test_reviewed_near_verdict_needs_its_whole_binding(self):
+        self.write_pair([(3, 4, (129, 127, 127, 255))])
+        bound = self.write_exception(exception_document(**REVIEWED_BINDING), "bound.json")
+        completed, data = self.compare("--exceptions", str(bound))
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assert_single_result(data, "ALLOWED_NEAR")
+        for field in sorted({*REVIEWED_BINDING, "allowed_exceeded_pixels"}):
+            with self.subTest(missing=field):
+                document = exception_document(**REVIEWED_BINDING)
+                document["cases"]["sample"].pop(field)
+                path = self.write_exception(document, f"unbound-{field}.json")
+                completed, data = self.compare("--exceptions", str(path))
+                self.assertEqual(completed.returncode, 2)
+                self.assertIsNone(data)
+                self.assertIn("reviewed near verdict without", completed.stderr)
+                self.assertIn(field, completed.stderr)
+
+    def test_committed_reviewed_near_verdicts_carry_their_binding(self):
+        loader = importlib.machinery.SourceFileLoader("unity_batch_compare", str(SCRIPT))
+        module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+        loader.exec_module(module)
+        reviewed = 0
+        for path in sorted((ROOT / "parity" / "programs").rglob("*exceptions*.json")):
+            cases = json.loads(path.read_text())["cases"]
+            if not any("reviewed_golden_sha256" in bounds or "reviewed_candidate_sha256" in bounds
+                       for bounds in cases.values()):
+                continue
+            with self.subTest(path=path.relative_to(ROOT).as_posix()):
+                validated = module.load_exceptions(path, set(cases), 0.0)
+                reviewed += sum("reviewed_golden_sha256" in bounds for bounds in validated.values())
+        self.assertGreater(reviewed, 0)
 
     def test_exception_rejects_duplicate_json_keys(self):
         self.write_pair([(3, 4, (129, 127, 127, 255))])
