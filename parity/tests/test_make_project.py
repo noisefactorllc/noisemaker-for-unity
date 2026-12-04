@@ -119,6 +119,29 @@ class MakeProjectTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.module.make_project(first)
 
+    def test_records_the_importing_editor_version_when_unity_is_set(self):
+        self.setUp_temp()
+        stub = self.tmp / "unity-stub"
+        stub.write_text("#!/bin/sh\necho '6000.3.16f1 (a56f230f6470)'\n")
+        stub.chmod(0o755)
+        with mock.patch.dict(os.environ, {"UNITY": str(stub)}):
+            first = self.generate("versioned")
+            second = self.generate("versioned-2")
+        text = (first / "ProjectSettings/ProjectVersion.txt").read_text()
+        self.assertIn("m_EditorVersion: 6000.3.16f1", text)
+        self.assertIn("m_EditorVersionWithRevision: 6000.3.16f1 (a56f230f6470)", text)
+        self.assertEqual((first / "ProjectSettings/ProjectVersion.txt").read_bytes(),
+                         (second / "ProjectSettings/ProjectVersion.txt").read_bytes())
+
+    def test_records_no_editor_version_and_no_registry_manifest_without_unity(self):
+        self.setUp_temp()
+        environment = dict(os.environ)
+        environment.pop("UNITY", None)
+        with mock.patch.dict(os.environ, environment, clear=True):
+            target = self.generate("unversioned")
+        self.assertFalse((target / "ProjectSettings/ProjectVersion.txt").exists())
+        self.assertEqual(json.loads((target / "Packages/manifest.json").read_text()), {})
+
     def test_licensing_client_setup_is_guarded_and_sanitized(self):
         self.setUp_temp()
         spawned = []
