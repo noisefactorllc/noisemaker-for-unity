@@ -30919,7 +30919,7 @@
    "authority": "fbe0ff3f41dc78cb8956fb2003f870f50a083fa9",
    "reviewed_golden_sha256": "cd2d7da20e78a74786ff423de6df2ba649d4ead8b29cc7b105cb2b7bd1ab5d6e",
    "reviewed_candidate_sha256": "a2be614f2d693469c20ae2aa8c727d0d5a3366c45341ed178a6675aeaccf9092",
-   "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.461 vs port-vs-webgl2 0.801); both engines are self-deterministic; the pixel and channel counts are pinned to the divergence measured against the current pinned authority's golden render; the recorded bounds predate a change to the reference's Perlin GLSL asset, and a controlled single-asset substitution on the pinned runtime reproduces the recorded counts exactly with the earlier Perlin bytes (the first Perlin field differs in seven components by up to 0.00048828125, which retargets the first wrapped stencil lookup of 21 agents, and the 60-frame chaotic transport amplifies the displacement); the Metal candidate render is byte-identical across port revisions and the native-size side-by-side captures show the same flow structure and density"
+   "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.461 vs port-vs-webgl2 0.801); both engines are self-deterministic"
   },
   "points__lenia__depositAmount__mid": {
    "max_abs_diff": 253.0,
