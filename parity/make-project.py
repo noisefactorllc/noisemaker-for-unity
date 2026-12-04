@@ -71,15 +71,6 @@ def package_files(package):
 
 
 def editor_version_text():
-    """ProjectVersion.txt body for the $UNITY editor, or None when unknown.
-
-    Without this file, a project's first import makes the package manager
-    apply Unity's default template manifest and fetch registry packages
-    through the run's network route; that fetch alone outlasts a bounded
-    engine command. provision_project_version in scripts/parity-summary
-    guards its own import path; every other importer of a generated project
-    needs the same protection at generation time.
-    """
     unity = os.environ.get("UNITY")
     if not unity:
         return None
@@ -97,7 +88,6 @@ def editor_version_text():
 
 
 def record_editor_version(target):
-    """Write ProjectVersion.txt when absent and the importing editor is known."""
     path = Path(target) / "ProjectSettings/ProjectVersion.txt"
     if path.is_file():
         return
