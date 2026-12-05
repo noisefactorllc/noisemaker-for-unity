@@ -6,11 +6,13 @@ byte-exact, within 1 per 8-bit channel (2 in the 3D corpora), or within its meas
 case-specific NEAR bound. Use it as a standalone renderer that writes a `RenderTexture`,
 or drop single-pass effects into Shader Graph as Custom Function nodes.
 
-> **Status:** the ported effect catalog — including `synth/scope` and `synth/spectrum` with
-> no audio input in the upstream case gate — is pixel-graded against the pinned reference
-> authority on Unity 6000.3.16f1 / macOS Metal. Windows and Linux editors and the
-> live-display color pipeline are not verified yet. See the repository README's
-> *Verification* section for the gates.
+> **Status:** the last passing whole-port rendered parity run covered source
+> `7c76687256193c14c5c36c2c74b66e70af9604b5` with reference authority
+> `32d8d3e6a6dbb3dee2dfbcc8d31bd1c52342eca3`. The current `main` code baseline
+> `cc2fe42935904de50a11e6a4496fb50a08f79090` with pinned authority
+> `0c96a71abdf2808309865741390d8dec71b87ba4` has not had a whole-port
+> rendered parity run. Windows and Linux editors and the live-display color
+> pipeline are also unverified. See the repository README's *Verification* section.
 
 > This README is for **integrators** (using the package). Contributors porting shaders
 > should read `../../PORTING-GUIDE.md`, `../../ARCHITECTURE.md`, and `../../parity/` —
