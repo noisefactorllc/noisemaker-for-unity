@@ -100,6 +100,13 @@ namespace Noisemaker.Hlsl.Compiler
         private bool _ownsVolumeSize;
         private bool _inheritsUpstreamStateSize;
         private HashSet<string> _ownedTextures;
+        private sealed class VolumeSource { public string Param; public UniformValue Value; }
+        private sealed class VolumeRead { public string Surface; public VolumeSource Writer; }
+        private readonly Dictionary<string, VolumeSource> _writtenVolumes = new Dictionary<string, VolumeSource>();
+        private readonly Dictionary<string, VolumeRead> _readVolumes = new Dictionary<string, VolumeRead>();
+        private readonly Dictionary<string, string> _exportedTextures = new Dictionary<string, string>();
+        private string _currentVolumeSizeParam;
+        private string _stepVolumeSizeParam;
 
         public static string ElementStateKey(string identity, string op)
         {
@@ -129,6 +136,8 @@ namespace Noisemaker.Hlsl.Compiler
             for (int planIndex = 0; planIndex < _plans.Count; planIndex++)
                 ExpandPlan(_plans[planIndex], planIndex);
 
+            ResolveVolumeHandoffs();
+
             if (_render != null) _result.RenderSurface = _render;
             else if (_lastWrittenSurface != null) _result.RenderSurface = _lastWrittenSurface;
             else
@@ -145,6 +154,9 @@ namespace Noisemaker.Hlsl.Compiler
             SurfaceRef lastInlineWriteTarget = null;
             var pipelineUniforms = new OrderedMap<string, UniformValue>();
             string chainScopeId = "chain_" + planIndex;
+            string volumeSizeParam = "volumeSize_" + chainScopeId;
+            _currentVolumeSizeParam = volumeSizeParam;
+            _stepVolumeSizeParam = volumeSizeParam;
             // A particle pipeline is scoped to its chain (begins with pointsEmit here).
             _currentParticlePipelineId = null;
             _currentParticleHeightTex = null;
@@ -190,6 +202,15 @@ namespace Noisemaker.Hlsl.Compiler
                         SurfaceRef s = geo.Surface;
                         _currentInputGeo = s.Kind == "geo" ? "global_" + s.Name : s.Name;
                     }
+                    if (_currentInput3d != null)
+                    {
+                        _writtenVolumes.TryGetValue(_currentInput3d, out VolumeSource volume);
+                        _currentVolumeSizeParam = volumeSizeParam;
+                        _readVolumes[_currentVolumeSizeParam] = new VolumeRead { Surface = _currentInput3d, Writer = volume };
+                        UniformValue volVal = (volume != null && volume.Value != null) ? volume.Value : UniformValue.Of(64.0);
+                        pipelineUniforms.Add("volumeSize", volVal);
+                        pipelineUniforms.Add(_currentVolumeSizeParam, volVal);
+                    }
                     string nodeId3 = "node_" + step.Temp;
                     if (_currentInput3d != null) _textureMap[nodeId3 + "_out3d"] = _currentInput3d;
                     if (_currentInputGeo != null) _textureMap[nodeId3 + "_outGeo"] = _currentInputGeo;
@@ -206,13 +227,16 @@ namespace Noisemaker.Hlsl.Compiler
                     if (tex3d != null && tex3d.Kind == ArgKind.Surface && tex3d.Surface.Name != "none" && _currentInput3d != null)
                     {
                         string targetVol = "global_" + tex3d.Surface.Name;
+                        _exportedTextures[targetVol] = _currentInput3d;
                         // reference 0ed489ec: an exported global_<vol> surface never got a
                         // TextureSpec registered here before — copy the source volume's spec so
                         // the target actually allocates (was previously left for some OTHER path
                         // to register it, which doesn't happen for every chain, e.g.
                         // reactionDiffusion3d -> write3d(vol0)).
                         if (_result.TextureSpecs.ContainsKey(_currentInput3d))
-                            _result.TextureSpecs.Add(targetVol, _result.TextureSpecs[_currentInput3d]);
+                            _result.TextureSpecs.Add(targetVol, CloneTextureSpec(_result.TextureSpecs[_currentInput3d]));
+                        if (pipelineUniforms.TryGetValue("volumeSize", out UniformValue volVal) && volVal != null)
+                            _writtenVolumes[targetVol] = new VolumeSource { Param = _currentVolumeSizeParam, Value = volVal };
                         if (_currentInput3d != targetVol)
                         {
                             var blit = NewBlit(nodeIdW3 + "_write3d_vol_blit", _currentInput3d, targetVol, nodeIdW3, step.Temp);
@@ -223,8 +247,9 @@ namespace Noisemaker.Hlsl.Compiler
                     if (geo != null && geo.Kind == ArgKind.Surface && geo.Surface.Name != "none" && _currentInputGeo != null)
                     {
                         string targetGeo = "global_" + geo.Surface.Name;
+                        _exportedTextures[targetGeo] = _currentInputGeo;
                         if (_result.TextureSpecs.ContainsKey(_currentInputGeo))
-                            _result.TextureSpecs.Add(targetGeo, _result.TextureSpecs[_currentInputGeo]);
+                            _result.TextureSpecs.Add(targetGeo, CloneTextureSpec(_result.TextureSpecs[_currentInputGeo]));
                         if (_currentInputGeo != targetGeo)
                         {
                             var blit = NewBlit(nodeIdW3 + "_write3d_geo_blit", _currentInputGeo, targetGeo, nodeIdW3, step.Temp);
@@ -360,6 +385,14 @@ namespace Noisemaker.Hlsl.Compiler
                 bool declaresVolumeSize = effectDef.Globals != null && effectDef.Globals.Kind == JsonKind.Object && effectDef.Globals.Has("volumeSize");
                 _inheritsUpstreamVolumeSize = declaresVolumeSize && _currentInput3d != null && !step.InlineStarter && pipelineUniforms.ContainsKey("volumeSize");
                 _ownsVolumeSize = declaresVolumeSize && !_inheritsUpstreamVolumeSize;
+                _stepVolumeSizeParam = _currentVolumeSizeParam;
+                if (_ownsVolumeSize)
+                {
+                    _stepVolumeSizeParam = _stateKey != null
+                        ? ("volumeSize_" + _stateKey)
+                        : ClaimSizeParam(volumeSizeParam, true);
+                    _currentVolumeSizeParam = _stepVolumeSizeParam;
+                }
                 _inheritsUpstreamStateSize = !_legacy1x && _currentParticlePipelineId != null && !createsParticleTextures && pipelineUniforms.ContainsKey("stateSize");
 
                 if (createsParticleTextures)
@@ -968,7 +1001,7 @@ namespace Noisemaker.Hlsl.Compiler
                         if ((type == "float" || type == "int") && !hasChoices)
                             pass.UniformSpecs.Add(uniform, new UniformSpec
                             {
-                                Type = type,
+                                Type = _legacy1x ? null : type,
                                 Min = NumOr(def, "min", 0),
                                 Max = NumOr(def, "max", 100)
                             });
@@ -1038,6 +1071,31 @@ namespace Noisemaker.Hlsl.Compiler
                                 {
                                     UniformValue val = ResolveDefaultUniform(gdef, gd);
                                     if (val != null) pass.Uniforms.Add(uniformName, val);
+                                }
+                            }
+                        }
+                        // Propagate discrete-int UniformSpec onto pass-aliased uniforms so
+                        // automation resolves with the canonical global's int range/rounding.
+                        if (globalRef != null && !pass.UniformSpecs.ContainsKey(uniformName) &&
+                            effectDef.Globals != null && effectDef.Globals.Kind == JsonKind.Object)
+                        {
+                            JsonValue gdef = effectDef.Globals.Get(globalRef);
+                            if (gdef != null && gdef.Kind == JsonKind.Object && StrOf(gdef, "type") == "int")
+                            {
+                                bool hasChoices = gdef.Has("choices") && gdef.Get("choices").Kind == JsonKind.Object;
+                                bool isCond = conditionalUniforms.Contains(uniformName) || conditionalUniforms.Contains(globalRef);
+                                if (!_legacy1x || isCond)
+                                {
+                                    bool hasRange = gdef.Get("min") != null && gdef.Get("min").Kind == JsonKind.Number
+                                                 && gdef.Get("max") != null && gdef.Get("max").Kind == JsonKind.Number;
+                                    pass.UniformSpecs.Add(uniformName, new UniformSpec
+                                    {
+                                        Type = "int",
+                                        LegacyRound = hasChoices && isCond,
+                                        HasRange = hasRange || !hasChoices,
+                                        Min = hasRange ? gdef.Get("min").AsNumber : (hasChoices ? 0 : NumOr(gdef, "min", 0)),
+                                        Max = hasRange ? gdef.Get("max").AsNumber : (hasChoices ? 0 : NumOr(gdef, "max", 100))
+                                    });
                                 }
                             }
                         }
@@ -1724,12 +1782,18 @@ namespace Noisemaker.Hlsl.Compiler
             if (d == null) return null;
             if (d.Kind == DimKind.Param && d.Param != null)
             {
+                if (d.Param == "volumeSize")
+                {
+                    string scopedVol = _stepVolumeSizeParam ?? ("volumeSize_" + scopeSuffix);
+                    if (!d.Inherit) scopedParamMap.Add("volumeSize", scopedVol);
+                    return Dim.FromParam(scopedVol, d.ParamDefault, d.Multiply, d.Power, d.DefaultValue, d.Inherit);
+                }
                 bool inheritsEmitterStateSize = d.Param == "stateSize" && _currentParticlePipelineId != null &&
                                                 !_createsParticleTextures && texName != null &&
                                                 (_legacy1x ? !texName.StartsWith("global_") : true);
                 string dimensionScope = inheritsEmitterStateSize ? _currentParticlePipelineId : scopeSuffix;
                 string scoped = d.Param + "_" + dimensionScope;
-                if (!inheritsEmitterStateSize && d.Param != "volumeSize" && chainSizeParam != null)
+                if (!inheritsEmitterStateSize && chainSizeParam != null)
                     scoped = chainSizeParam(scoped, d.Inherit);
                 // An inherited dimension reads the scope's value and never writes
                 // this effect's own value over it (2.x also preserves emitter stateSize;
@@ -1745,6 +1809,100 @@ namespace Noisemaker.Hlsl.Compiler
                 return Dim.FromScreenDivide(scoped, d.DefaultValue);
             }
             return d;
+        }
+
+        private static TextureSpec CloneTextureSpec(TextureSpec s)
+        {
+            if (s == null) return null;
+            return new TextureSpec
+            {
+                Width = s.Width,
+                Height = s.Height,
+                Depth = s.Depth,
+                Is3D = s.Is3D,
+                Format = s.Format,
+                Filter = s.Filter,
+                Mipmaps = s.Mipmaps,
+                Persistent = s.Persistent
+            };
+        }
+
+        private static Dim RewriteVolumeDim(Dim d, Dictionary<string, VolumeSource> resolvedVolumes)
+        {
+            if (d == null || d.Kind != DimKind.Param || d.Param == null) return d;
+            if (resolvedVolumes.TryGetValue(d.Param, out VolumeSource src))
+                return Dim.FromParam(src.Param, d.ParamDefault, d.Multiply, d.Power, d.DefaultValue, d.Inherit);
+            return d;
+        }
+
+        private VolumeSource ResolveVolumeSource(string param, HashSet<string> visited)
+        {
+            if (param == null || !visited.Add(param)) return null;
+            _readVolumes.TryGetValue(param, out VolumeRead read);
+            VolumeSource writer = read != null ? read.Writer : null;
+            if (writer == null && read != null && read.Surface != null)
+                _writtenVolumes.TryGetValue(read.Surface, out writer);
+            if (writer == null || writer.Param == param) return null;
+            return ResolveVolumeSource(writer.Param, visited) ?? writer;
+        }
+
+        private TextureSpec ResolveExportedTextureSpec(string id, HashSet<string> visited)
+        {
+            if (!visited.Add(id))
+                return _result.TextureSpecs.TryGetValue(id, out TextureSpec existing) ? existing : null;
+            if (!_exportedTextures.TryGetValue(id, out string source) || string.IsNullOrEmpty(source) || source == id)
+                return _result.TextureSpecs.TryGetValue(id, out TextureSpec own) ? own : null;
+            TextureSpec spec = ResolveExportedTextureSpec(source, visited);
+            if (spec != null)
+                _result.TextureSpecs.Add(id, CloneTextureSpec(spec));
+            return _result.TextureSpecs.TryGetValue(id, out TextureSpec resolved) ? resolved : null;
+        }
+
+        private void ResolveVolumeHandoffs()
+        {
+            if (_readVolumes.Count == 0 && _exportedTextures.Count == 0) return;
+
+            var resolvedVolumes = new Dictionary<string, VolumeSource>();
+            foreach (string param in _readVolumes.Keys)
+            {
+                VolumeSource src = ResolveVolumeSource(param, new HashSet<string>());
+                if (src != null) resolvedVolumes[param] = src;
+            }
+
+            foreach (string id in _exportedTextures.Keys)
+                ResolveExportedTextureSpec(id, new HashSet<string>());
+
+            if (resolvedVolumes.Count == 0) return;
+
+            foreach (var kv in _result.TextureSpecs)
+            {
+                TextureSpec spec = kv.Value;
+                if (spec == null) continue;
+                spec.Width = RewriteVolumeDim(spec.Width, resolvedVolumes);
+                spec.Height = RewriteVolumeDim(spec.Height, resolvedVolumes);
+                spec.Depth = RewriteVolumeDim(spec.Depth, resolvedVolumes);
+            }
+
+            foreach (Pass pass in _result.Passes)
+            {
+                pass.ViewportX = RewriteVolumeDim(pass.ViewportX, resolvedVolumes);
+                pass.ViewportY = RewriteVolumeDim(pass.ViewportY, resolvedVolumes);
+                pass.ViewportWidth = RewriteVolumeDim(pass.ViewportWidth, resolvedVolumes);
+                pass.ViewportHeight = RewriteVolumeDim(pass.ViewportHeight, resolvedVolumes);
+
+                foreach (var kv in resolvedVolumes)
+                {
+                    if (!pass.Uniforms.ContainsKey(kv.Key)) continue;
+                    pass.Uniforms.Remove(kv.Key);
+                    pass.Uniforms.Add(kv.Value.Param, kv.Value.Value);
+                    pass.Uniforms.Add("volumeSize", kv.Value.Value);
+                    if (pass.ScopedParams != null &&
+                        pass.ScopedParams.TryGetValue("volumeSize", out string sp) && sp == kv.Key)
+                    {
+                        pass.ScopedParams.Add("volumeSize", kv.Value.Param);
+                    }
+                }
+            }
         }
 
         private static bool HasAny(JsonValue obj)

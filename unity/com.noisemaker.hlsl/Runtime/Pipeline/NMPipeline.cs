@@ -734,8 +734,18 @@ namespace Noisemaker.Hlsl
         private static bool DimRefs(Dim d, string name)
         {
             if (d == null) return false;
-            if (d.Kind == DimKind.Param) return d.Param == name;
-            if (d.Kind == DimKind.ScreenDivide) return d.ScreenDivide == name;
+            string p = d.Kind == DimKind.Param ? d.Param
+                : (d.Kind == DimKind.ScreenDivide ? d.ScreenDivide : null);
+            if (p == null) return false;
+            if (p == name) return true;
+            if (name.IndexOf("_node_", System.StringComparison.Ordinal) < 0 &&
+                name.IndexOf("_chain_", System.StringComparison.Ordinal) < 0 &&
+                name.IndexOf("_id_", System.StringComparison.Ordinal) < 0)
+            {
+                return p.StartsWith(name + "_node_", System.StringComparison.Ordinal) ||
+                    p.StartsWith(name + "_chain_", System.StringComparison.Ordinal) ||
+                    p.StartsWith(name + "_id_", System.StringComparison.Ordinal);
+            }
             return false;
         }
 

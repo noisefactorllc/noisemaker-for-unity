@@ -3190,12 +3190,15 @@ namespace CompilerContractTests
                 "{\"name\":\"intOsc\",\"namespace\":\"synth\",\"func\":\"intOsc\"," +
                 "\"globals\":{\"speed\":{\"type\":\"int\",\"default\":1,\"min\":-5,\"max\":5,\"uniform\":\"speed\"}," +
                 "\"mode\":{\"type\":\"int\",\"default\":0,\"uniform\":\"mode\",\"choices\":{\"a\":0,\"b\":1}}}," +
-                "\"passes\":[{\"program\":\"main\",\"inputs\":{},\"outputs\":{\"fragColor\":\"outputTex\"}}]}"));
+                "\"passes\":[{\"program\":\"main\",\"inputs\":{},\"outputs\":{\"fragColor\":\"outputTex\"},\"uniforms\":{\"aliasedSpeed\":\"speed\"}}]}"));
             var u2 = Expander.Expand(Validator.Validate(Parser.Parse(Lexer.Lex("search synth\nintOsc(speed: -1.5).write(o0)\nrender(o0)"), regU), regU), regU);
             Check(u2.Passes[0].Uniforms["speed"].Number == -1.0, "2.x int speed -1.5 rounds to -1");
             Check(u2.Passes[0].UniformSpecs["speed"].Type == "int", "2.x uniformSpecs.speed carries type int");
+            Check(u2.Passes[0].UniformSpecs.ContainsKey("aliasedSpeed") && u2.Passes[0].UniformSpecs["aliasedSpeed"].Type == "int", "2.x uniformSpecs propagates int type onto pass-aliased uniforms");
             Check(u2.Passes[0].UniformSpecs.ContainsKey("mode") && u2.Passes[0].UniformSpecs["mode"].Type == "int", "2.x uniformSpecs includes int choices");
             var u1 = Expander.Expand(Validator.Validate(Parser.Parse(Lexer.Lex("search synth\nshaders 1\nintOsc(speed: 1).write(o0)\nrender(o0)"), regU), regU), regU);
+            Check(u1.Passes[0].UniformSpecs["speed"].Type == null, "shaders 1 omits type on non-choice int uniformSpecs");
+            Check(!u1.Passes[0].UniformSpecs.ContainsKey("aliasedSpeed"), "shaders 1 omits non-conditional pass-aliased int uniformSpecs");
             Check(!u1.Passes[0].UniformSpecs.ContainsKey("mode"), "shaders 1 omits non-conditional int choices from uniformSpecs");
             // Automation scaling rounds int UniformSpec using Math.round semantics (-2.5 -> -2, 2.5 -> 3)
             var oscNegHalf = JsonValue.Parse("{\"type\":\"Oscillator\",\"oscType\":0,\"min\":0.25,\"max\":0.25,\"speed\":0,\"offset\":0,\"seed\":1}");
@@ -3203,6 +3206,40 @@ namespace CompilerContractTests
             var intRange = new UniformSpec { Type = "int", HasRange = true, Min = -5, Max = 5 };
             Check(Automation.Evaluate(oscNegHalf, 0.0, intRange) == -2.0, "Automation int spec rounds -2.5 to -2");
             Check(Automation.Evaluate(oscPosHalf, 0.0, intRange) == 3.0, "Automation int spec rounds 2.5 to 3");
+            Check(Math.Abs(Automation.Evaluate(oscPosHalf, 0.0, u1.Passes[0].UniformSpecs["speed"]) - 2.5) < 1e-9, "shaders 1 untyped uniformSpec does not round fractional automation");
+
+            // 11. _id_-keyed volumeSize scoping and write3d/read3d handoff
+            var regVol = new EffectRegistry();
+            regVol.Register(JsonValue.Parse(
+                "{\"name\":\"volGen\",\"namespace\":\"synth3d\",\"func\":\"volGen\"," +
+                "\"textures\":{\"volumeCache\":{\"width\":{\"param\":\"volumeSize\",\"default\":64},\"height\":{\"param\":\"volumeSize\",\"power\":2,\"default\":4096},\"format\":\"rgba16f\"}}," +
+                "\"globals\":{\"volumeSize\":{\"type\":\"int\",\"default\":64,\"uniform\":\"volumeSize\"}}," +
+                "\"outputTex3d\":\"volumeCache\"," +
+                "\"passes\":[{\"program\":\"main\",\"inputs\":{},\"outputs\":{\"fragColor\":\"volumeCache\"},\"viewport\":{\"width\":{\"param\":\"volumeSize\",\"default\":64},\"height\":{\"param\":\"volumeSize\",\"power\":2,\"default\":4096}}}]}"));
+            regVol.Register(JsonValue.Parse(
+                "{\"name\":\"volView\",\"namespace\":\"render\",\"func\":\"volView\"," +
+                "\"globals\":{\"volumeSize\":{\"type\":\"int\",\"default\":64,\"uniform\":\"volumeSize\"}}," +
+                "\"passes\":[{\"program\":\"main\",\"inputs\":{\"volumeCache\":\"inputTex3d\"},\"outputs\":{\"fragColor\":\"outputTex\"}}]}"));
+            var volRes = Expander.Expand(Validator.Validate(Parser.Parse(Lexer.Lex(
+                "search synth3d, render\n" +
+                "volGen(_id: \"volA\", volumeSize: 32).write3d(vol0, none)\n" +
+                "read3d(vol0, none).volView().write(o0)\n" +
+                "render(o0)"), regVol), regVol), regVol);
+            const string expectedVolKey = "volumeSize_id_volA@synth3d.volGen";
+            Check(volRes.TextureSpecs["id_volA@synth3d.volGen_volumeCache"].Width.Param == expectedVolKey, "_id_ keyed volume texture width uses volumeSize_<stateKey>");
+            Check(volRes.TextureSpecs["global_vol0"].Width.Param == expectedVolKey, "write3d exported global_vol0 preserves _id_ volumeSize param");
+            Check(volRes.Passes[0].ViewportWidth.Param == expectedVolKey, "_id_ keyed volume viewport uses volumeSize_<stateKey>");
+            Pass viewPass = volRes.Passes.Find(p => p.EffectKey == "render.volView");
+            Check(viewPass != null && viewPass.Uniforms.ContainsKey(expectedVolKey) && viewPass.Uniforms[expectedVolKey].Number == 32.0, "read3d hands off _id_ volumeSize param and value");
+            Check(viewPass != null && viewPass.Uniforms.ContainsKey("volumeSize") && viewPass.Uniforms["volumeSize"].Number == 32.0, "read3d hands off numeric volumeSize=32");
+            // Forward-referenced read3d (before write3d) resolves the producer's _id_ volumeSize too.
+            var volFwd = Expander.Expand(Validator.Validate(Parser.Parse(Lexer.Lex(
+                "search synth3d, render\n" +
+                "read3d(vol0, none).volView().write(o0)\n" +
+                "volGen(_id: \"volA\", volumeSize: 32).write3d(vol0, none)\n" +
+                "render(o0)"), regVol), regVol), regVol);
+            Pass fwdViewPass = volFwd.Passes.Find(p => p.EffectKey == "render.volView");
+            Check(fwdViewPass != null && fwdViewPass.Uniforms.ContainsKey(expectedVolKey) && fwdViewPass.Uniforms[expectedVolKey].Number == 32.0, "forward-referenced read3d resolves _id_ volumeSize param and value");
 
             // 10. 2.x emitter stateSize preservation across downstream particle behaviors vs shaders 1 legacy overwrite
             var regSt = new EffectRegistry();
