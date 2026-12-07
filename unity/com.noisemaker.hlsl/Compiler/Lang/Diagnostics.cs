@@ -99,7 +99,7 @@ namespace Noisemaker.Hlsl.Compiler
                 { "S007", new Entry("Deprecated parameter alias", DiagnosticSeverity.Warning, "semantic") },
                 { "S008", new Entry("Deprecated effect", DiagnosticSeverity.Warning, "semantic") },
                 { "S009", new Entry("Too many positional arguments", DiagnosticSeverity.Error, "semantic") },
-                { "S010", new Entry("Duplicate _id", DiagnosticSeverity.Error, "semantic") },
+                { "S010", new Entry("Duplicate _id", DiagnosticSeverity.Warning, "semantic") },
                 { "S011", new Entry("_id in reused let value", DiagnosticSeverity.Error, "semantic") },
                 { "S016", new Entry("Invalid integer parameter", DiagnosticSeverity.Error, "semantic") },
                 { "R001", new Entry("Runtime error", DiagnosticSeverity.Error, "runtime") },

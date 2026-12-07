@@ -239,8 +239,8 @@ async function loadInstance (defPath) {
       if (parsed.format !== 'noisemaker-portable-effect') {
         throw new Error(`Unsupported portable effect format '${parsed.format}'`)
       }
-      if (parsed.version !== 1 && parsed.version !== 2) {
-        throw new Error(`Unsupported portable effect version '${parsed.version}'`)
+      if (parsed.version !== 2) {
+        throw new Error(`Unsupported portable effect version '${parsed.version}' (supported: 2)`)
       }
     }
     return parsed

@@ -43,11 +43,34 @@ namespace Noisemaker.Hlsl.Compiler
     {
         // Compile DSL source into a RenderGraph. Throws DslSyntaxError on lex/parse errors,
         // CompileException on validator error-diagnostics or expansion errors (reference/02 §1.2).
-        public static RenderGraph Compile(string dsl, EffectRegistry reg, ParserOptions options = null)
+        public static RenderGraph Compile(
+            string dsl,
+            EffectRegistry reg,
+            ParserOptions options = null,
+            Legacy1xStore legacyStore = null)
         {
             List<Token> tokens = Lexer.Lex(dsl);
             ProgramNode ast = Parser.Parse(tokens, reg, options);
-            ValidateResult validated = Validator.Validate(ast, reg);
+
+            EffectRegistry activeReg = reg;
+            if (ast.Shaders != null)
+            {
+                Legacy1xStore store = legacyStore ?? Legacy1xStore.TryLoadForEffectsDirectory(reg?.SourceDirectory);
+                if (store != null)
+                {
+                    try
+                    {
+                        Legacy1xEdition edition = store.ResolveEdition(ast.Shaders.Value);
+                        activeReg = edition.Registry;
+                    }
+                    catch (InvalidOperationException ex)
+                    {
+                        throw new CompileException("ERR_UNSUPPORTED_SHADERS_EDITION", null, new List<string> { ex.Message });
+                    }
+                }
+            }
+
+            ValidateResult validated = Validator.Validate(ast, activeReg);
 
             // reference compiler.js: error-severity diagnostics abort compilation.
             var errors = new List<Diagnostic>();
@@ -56,7 +79,7 @@ namespace Noisemaker.Hlsl.Compiler
             if (errors.Count > 0)
                 throw new CompileException("ERR_COMPILATION_FAILED", validated.Diagnostics, null);
 
-            ExpandResult expanded = Expander.Expand(validated, reg);
+            ExpandResult expanded = Expander.Expand(validated, activeReg);
             if (expanded.Errors.Count > 0)
                 throw new CompileException("ERR_EXPANSION_FAILED", null, expanded.Errors);
 
@@ -66,6 +89,7 @@ namespace Noisemaker.Hlsl.Compiler
             {
                 Id = HashSource(dsl),
                 Source = dsl,
+                Shaders = validated.Shaders,
                 RenderSurface = expanded.RenderSurface,
                 Passes = expanded.Passes,
                 Programs = expanded.Programs,
@@ -160,6 +184,10 @@ namespace Noisemaker.Hlsl.Compiler
             sb.Append('{');
             WriteString(sb, "id", g.Id); sb.Append(',');
             WriteString(sb, "source", g.Source); sb.Append(',');
+            if (!string.IsNullOrEmpty(g.Shaders))
+            {
+                WriteString(sb, "shaders", g.Shaders); sb.Append(',');
+            }
             WriteKey(sb, "renderSurface"); WriteJsonString(sb, g.RenderSurface); sb.Append(',');
 
             WriteKey(sb, "passes"); sb.Append('[');

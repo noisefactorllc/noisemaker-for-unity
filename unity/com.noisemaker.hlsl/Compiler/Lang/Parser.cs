@@ -252,7 +252,7 @@ namespace Noisemaker.Hlsl.Compiler
             if (_programSearchOrder == null)
                 throw ParserErrorAt("P014", "'shaders' directive must follow the search directive", t);
             Token first = Peek();
-            if (first.Type != TokenType.NUMBER)
+            if (first.Type != TokenType.NUMBER || first.Line != t.Line)
                 throw ParserErrorAt("P014", "Expected a 1.x version (1, 1.0, or 1.0.353) after shaders", first);
             string version = Advance().Lexeme;
             Token prev = first;
@@ -263,7 +263,8 @@ namespace Noisemaker.Hlsl.Compiler
                 version += prev.Lexeme;
             }
             Token trailing = Peek();
-            if (trailing.Type != TokenType.EOF && trailing.Type != TokenType.SEMICOLON && trailing.Line == prev.Line)
+            if (trailing.Type != TokenType.EOF && trailing.Type != TokenType.SEMICOLON &&
+                trailing.Type != TokenType.COMMENT && trailing.Line == prev.Line)
                 throw ParserErrorAt("P014", "Unexpected token after shaders version", trailing);
             if (!ShadersVersionRe.IsMatch(version) || !Shaders1xRe.IsMatch(version))
                 throw ParserErrorAt("P014", "The shaders version '" + version + "' must be a 1.x version (1, 1.0, or 1.0.353)", first);

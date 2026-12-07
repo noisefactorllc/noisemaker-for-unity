@@ -26,6 +26,7 @@ namespace Noisemaker.Hlsl
         public MidiState MidiState { get; set; }
         public AudioState AudioState { get; set; }
         public double WallTimeMilliseconds { get; set; }
+        public bool Legacy1x { get; set; }
 
         // METAL RESERVED-WORD remap. Unity's HLSL->Metal cross-compiler does NOT mangle
         // a uniform whose name is a Metal Shading Language keyword: e.g. a reference
@@ -192,7 +193,7 @@ namespace Noisemaker.Hlsl
             if (pass.UniformSpecs != null)
                 pass.UniformSpecs.TryGetValue(canonicalName, out spec);
             double value = Automation.Evaluate(cfg, normalizedTime, spec,
-                MidiState, AudioState, WallTimeMilliseconds);
+                MidiState, AudioState, WallTimeMilliseconds, Legacy1x);
             mpb.SetFloat(safeName, (float)value);
         }
     }

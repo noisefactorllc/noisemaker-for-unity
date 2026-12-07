@@ -101,7 +101,7 @@ namespace Noisemaker.Hlsl
             _store = new TextureStore();
             _surfaces = new SurfaceManager(_store);
             _registry = new NMShaderRegistry();
-            _binder = new UniformBinder();
+            _binder = new UniformBinder { Legacy1x = graph != null && graph.IsLegacy1x };
             _backend = new NMRenderBackend(_registry, this, _binder);
             _meshData = new NMMeshData(_store, _surfaces);
             _sinkManager = new NMSinkManager(ReportSinkError);
@@ -941,7 +941,8 @@ namespace Noisemaker.Hlsl
         private int ResolveRepeatCount(Pass pass, float normalizedTime)
         {
             return Automation.ResolveRepeatCount(pass, normalizedTime, UniformLookup,
-                _binder.MidiState, _binder.AudioState, _binder.WallTimeMilliseconds);
+                _binder.MidiState, _binder.AudioState, _binder.WallTimeMilliseconds,
+                _binder.Legacy1x);
         }
 
         // ---- ITextureResolver ---------------------------------------------

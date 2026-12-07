@@ -72,10 +72,12 @@ namespace Noisemaker.Hlsl
 
         public static double Evaluate(JsonValue config, double normalizedTime,
             UniformSpec consumerRange = null, MidiState midiState = null,
-            AudioState audioState = null, double? wallTimeMilliseconds = null)
+            AudioState audioState = null, double? wallTimeMilliseconds = null,
+            bool legacy1x = false)
         {
             return Evaluate(config, normalizedTime, consumerRange, midiState, audioState,
-                wallTimeMilliseconds ?? CurrentMilliseconds(), 0, new HashSet<JsonValue>());
+                wallTimeMilliseconds ?? CurrentMilliseconds(), 0, new HashSet<JsonValue>(),
+                legacy1x);
         }
 
         public static AudioInputRequirements GetAudioInputRequirements(
@@ -99,7 +101,7 @@ namespace Noisemaker.Hlsl
 
         internal static int ResolveRepeatCount(Pass pass, double normalizedTime,
             Func<string, double?> uniformLookup, MidiState midiState,
-            AudioState audioState, double wallTimeMilliseconds)
+            AudioState audioState, double wallTimeMilliseconds, bool legacy1x = false)
         {
             Repeat repeat = pass != null ? pass.Repeat : null;
             if (repeat == null) return 1;
@@ -119,7 +121,7 @@ namespace Noisemaker.Hlsl
                         UniformSpec range = null;
                         pass.UniformSpecs.TryGetValue(repeat.UniformName, out range);
                         value = Evaluate(uniform.Object, normalizedTime, range,
-                            midiState, audioState, wallTimeMilliseconds);
+                            midiState, audioState, wallTimeMilliseconds, legacy1x);
                     }
                 }
             }
@@ -142,10 +144,11 @@ namespace Noisemaker.Hlsl
 
         private static double Evaluate(JsonValue config, double normalizedTime,
             UniformSpec range, MidiState midiState, AudioState audioState,
-            double wallTimeMilliseconds, int depth, HashSet<JsonValue> stack)
+            double wallTimeMilliseconds, int depth, HashSet<JsonValue> stack,
+            bool legacy1x = false)
         {
             if (!IsAutomation(config) || depth > MaxDepth || stack.Contains(config))
-                return Scale(0, range);
+                return Scale(0, range, legacy1x);
             stack.Add(config);
             double value;
             try
@@ -181,7 +184,7 @@ namespace Noisemaker.Hlsl
             {
                 stack.Remove(config);
             }
-            return Scale(value, range);
+            return Scale(value, range, legacy1x);
         }
 
         private static double EvaluateOscillator(JsonValue config, double time,
@@ -418,19 +421,25 @@ namespace Noisemaker.Hlsl
                 IsAutomation(config.Get("sensitivity"));
         }
 
-        private static double Scale(double value, UniformSpec range)
+        private static double Scale(double value, UniformSpec range, bool legacy1x = false)
         {
             double scaled = range == null || !range.HasRange || !IsFinite(range.Min) || !IsFinite(range.Max)
                 ? value : range.Min + value * (range.Max - range.Min);
-            if (range != null && range.Type == "int" && IsFinite(scaled))
+            if (range != null && range.Type == "int")
             {
-                double rounded = Noisemaker.Hlsl.Compiler.DiscreteInt.JsRound(scaled);
-                if (range.HasRange && IsFinite(range.Min) && IsFinite(range.Max))
+                if (legacy1x)
                 {
-                    if (rounded < range.Min) rounded = range.Min;
-                    if (rounded > range.Max) rounded = range.Max;
+                    return range.LegacyRound && IsFinite(scaled)
+                        ? Noisemaker.Hlsl.Compiler.DiscreteInt.JsRound(scaled)
+                        : scaled;
                 }
-                return rounded == 0.0 ? 0.0 : rounded;
+                double? minV = range.HasRange && IsFinite(range.Min) ? (double?)range.Min : null;
+                double? maxV = range.HasRange && IsFinite(range.Max) ? (double?)range.Max : null;
+                var coerced = Noisemaker.Hlsl.Compiler.DiscreteInt.Coerce(scaled, minV, maxV);
+                if (!coerced.Ok)
+                    throw new ArgumentOutOfRangeException(nameof(value),
+                        "Automation value for integer parameter must be finite and within |round(value)| < 2^24");
+                return coerced.Value;
             }
             return scaled;
         }

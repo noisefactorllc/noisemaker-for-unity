@@ -24,7 +24,16 @@ namespace Noisemaker.Hlsl.Compiler.Graph
     {
         public string Id { get; set; }
         public string Source { get; set; }
+        public string Shaders { get; set; }         // null on 2.x; "1", "1.0", "1.0.353" under shaders 1*
         public string RenderSurface { get; set; }   // null when no surface is presented
+
+        public static bool IsLegacy1xEdition(string shaders)
+        {
+            if (string.IsNullOrEmpty(shaders)) return false;
+            return shaders == "1" || shaders.StartsWith("1.", System.StringComparison.Ordinal);
+        }
+
+        public bool IsLegacy1x => IsLegacy1xEdition(Shaders);
 
         public List<Pass> Passes { get; set; } = new List<Pass>();
 

@@ -703,8 +703,8 @@ namespace CompilerContractTests
                 (source: "search synth\nnoise(xScale: 4).write(o0)", argument: "xScale", expectsAlias: false),
                 (source: "search synth\nnoise(xScale: 4, scaleX: 8).write(o0)", argument: "xScale", expectsAlias: false),
                 (source: "search synth, mixer\nnoise().write(o0)\nread(o0).blendMode(mixAmt: 4).write(o1)", argument: "mixAmt", expectsAlias: false),
-                (source: "search points, synth, render\nsolid().write(o1)\nperlin().pointsEmit().flow(fieldTex: read(o1)).pointsRender().write(o0)\nrender(o0)", argument: "fieldTex", expectsAlias: true),
-                (source: "search points, synth, render\nsolid().write(o1)\nperlin().pointsEmit().flow(fieldTex: read(o1), heightTex: read(o1)).pointsRender().write(o0)\nrender(o0)", argument: "fieldTex", expectsAlias: true),
+                (source: "search points, synth, render\nnoise().write(o1)\nperlin().pointsEmit().flow(fieldTex: read(o1)).pointsRender().write(o0)\nrender(o0)", argument: "fieldTex", expectsAlias: true),
+                (source: "search points, synth, render\nnoise().write(o1)\nperlin().pointsEmit().flow(fieldTex: read(o1), heightTex: read(o1)).pointsRender().write(o0)\nrender(o0)", argument: "fieldTex", expectsAlias: true),
                 (source: "search points, synth, render\nsolid().write(o1)\nperlin().pointsEmit().dla(fieldTex: read(o1)).pointsRender().write(o0)\nrender(o0)", argument: "fieldTex", expectsAlias: true),
                 (source: "search points, synth, render\nsolid().write(o1)\nperlin().pointsEmit().physarum(fieldTex: read(o1)).pointsRender().write(o0)\nrender(o0)", argument: "fieldTex", expectsAlias: true),
             };
@@ -3099,10 +3099,10 @@ namespace CompilerContractTests
             var vS016 = Validator.Validate(Parser.Parse(Lexer.Lex("search synth\ngenA(loopOffset: 16777216).write(o0)\nrender(o0)"), reg), reg);
             Check(vS016.Diagnostics.Count == 1 && vS016.Diagnostics[0].Code == "S016" && vS016.Plans[0].Chain[0].Args.Get("loopOffset").Number == 300.0, "int 2^24 emits S016");
 
-            // 3. shaders pragma (3 precisions + contextual + P014 failures)
-            foreach (string ver in new[] { "1", "1.5", "1.0.353" })
+            // 3. shaders pragma (3 precisions + trailing comment + contextual + P014 failures + real bundled Legacy1xStore)
+            foreach (string ver in new[] { "1", "1.0", "1.0.353" })
             {
-                var p = Parser.Parse(Lexer.Lex("search synth\nshaders " + ver + "\ngenA().write(o0)\nrender(o0)"), reg);
+                var p = Parser.Parse(Lexer.Lex("search synth\nshaders " + ver + " // pinned\ngenA().write(o0)\nrender(o0)"), reg);
                 var v = Validator.Validate(p, reg);
                 Check(p.Shaders != null && p.Shaders.Value == ver && v.Shaders == ver && v.Diagnostics.Count == 0, "shaders pragma " + ver);
             }
@@ -3110,6 +3110,7 @@ namespace CompilerContractTests
             Check(pCtx.Shaders == null, "contextual shaders variable");
             foreach (string bad in new[] {
                 "shaders 1\nsearch synth\ngenA().write(o0)",
+                "search synth\nshaders\n1\ngenA().write(o0)",
                 "search synth\nshaders 2.0\ngenA().write(o0)",
                 "search synth\nshaders 01\ngenA().write(o0)",
                 "search synth\nshaders 1\nshaders 1.5\ngenA().write(o0)"
@@ -3121,15 +3122,49 @@ namespace CompilerContractTests
                 Check(code == "P014", "invalid shaders pragma rejected with P014: " + bad.Replace("\n", "\\n"));
             }
 
-            // 4. _id: validation, duplicates (S010), let reuse (S011), value-position read(_id:) (S001), keying
-            var vId = Validator.Validate(Parser.Parse(Lexer.Lex(
-                "search synth, filter\ngenA(_id: \"a1\").filtB(_id: \"a1\").write(o0, _id: \"w0\")\nread(o0, _id: \"r0\").write(o1)\nrender(o1)"), reg), reg);
-            Check(vId.Diagnostics.Count == 1 && vId.Diagnostics[0].Code == "S010", "duplicate _id emits S010");
+            // Real immutable Legacy1xStore editions (isolated from rolling Effects/)
+            string bundledEffectsDir = Path.Combine(Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects");
+            var bundledReg = EffectRegistry.LoadFromDirectory(bundledEffectsDir);
+            var legacyStore = Legacy1xStore.TryLoadForEffectsDirectory(bundledEffectsDir);
+            Check(legacyStore != null, "bundled Legacy1xStore loads from package Legacy1x/");
+            if (legacyStore != null)
+            {
+                var ed1 = legacyStore.ResolveEdition("1");
+                var ed10 = legacyStore.ResolveEdition("1.0");
+                var ed10353 = legacyStore.ResolveEdition("1.0.353");
+                Check(ed1.Version == "1.5.48" && ed10.Version == "1.0.359" && ed10353.Version == "1.0.353",
+                    "Legacy1xStore maps 1 -> 1.5.48, 1.0 -> 1.0.359, 1.0.353 -> 1.0.353");
+                Check(ed1.Revision != ed10.Revision && ed10.Revision != ed10353.Revision,
+                    "Legacy1xStore editions carry distinct git revisions");
+                Check(ed1.ContentDigest != ed10.ContentDigest && ed10.ContentDigest != ed10353.ContentDigest,
+                    "Legacy1xStore editions carry distinct content digests");
+                Check(ed10.Shaders["render/renderLandscape3d:landscape.glsl"] != ed10353.Shaders["render/renderLandscape3d:landscape.glsl"],
+                    "Legacy1xStore bundles distinct authentic 1.x shader sources per edition");
+
+                var compiled10 = DslCompiler.Compile("search synth, synth3d, render\nshaders 1.0\nnoise(seed: 1).write(o1)\nheightmap3d(heightTex: read(o1)).renderLandscape3d().write(o0)\nrender(o0)", bundledReg);
+                var compiled10353 = DslCompiler.Compile("search synth, synth3d, render\nshaders 1.0.353\nnoise(seed: 1).write(o1)\nheightmap3d(heightTex: read(o1)).renderLandscape3d().write(o0)\nrender(o0)", bundledReg);
+                Check(compiled10.Shaders == "1.0" && compiled10.IsLegacy1x, "DslCompiler records shaders=1.0 on RenderGraph");
+                Check(compiled10353.Shaders == "1.0.353" && compiled10353.IsLegacy1x, "DslCompiler records shaders=1.0.353 on RenderGraph");
+                var reloaded = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(compiled10));
+                Check(reloaded.Shaders == "1.0" && reloaded.IsLegacy1x, "GraphLoader round-trips graph.shaders");
+
+                bool rejectedUnbundled = false;
+                try { DslCompiler.Compile("search synth\nshaders 1.0.999\nsolid().write(o0)\nrender(o0)", bundledReg); }
+                catch (CompileException ex) { rejectedUnbundled = ex.Message == "ERR_UNSUPPORTED_SHADERS_EDITION"; }
+                Check(rejectedUnbundled, "unbundled shaders 1.0.999 fails closed in DslCompiler.Compile");
+            }
+
+            // 4. _id: validation, duplicates (S010 warning + compiles with positional fallback), let reuse (S011), value-position read(_id:) (S001), keying
+            string dupIdDsl = "search synth, filter\ngenA(_id: \"a1\").filtB(_id: \"a1\").write(o0, _id: \"w0\")\nread(o0, _id: \"r0\").write(o1)\nrender(o1)";
+            var vId = Validator.Validate(Parser.Parse(Lexer.Lex(dupIdDsl), reg), reg);
+            Check(vId.Diagnostics.Count == 1 && vId.Diagnostics[0].Code == "S010" && vId.Diagnostics[0].Severity == DiagnosticSeverity.Warning,
+                "duplicate _id emits S010 warning");
             Check(!vId.Plans[0].Chain[0].IdDuplicate && vId.Plans[0].Chain[1].IdDuplicate, "first keeps _id, second marked IdDuplicate");
-            var eId = Expander.Expand(vId, reg);
+            var compiledDupId = DslCompiler.Compile(dupIdDsl, reg);
             string expectedKey = Expander.ElementStateKey("a1", "synth.genA");
-            Check(eId.TextureSpecs.ContainsKey("global_scratch_" + expectedKey), "_id keys private global texture");
-            Check(eId.Passes[0].StateId == expectedKey && !eId.Passes[0].Uniforms.ContainsKey("_id"), "StateId set and _id excluded from uniforms");
+            Check(compiledDupId.Textures.ContainsKey("global_scratch_" + expectedKey), "_id keys private global texture through DslCompiler.Compile");
+            Check(compiledDupId.Passes[0].StateId == expectedKey && !compiledDupId.Passes[0].Uniforms.ContainsKey("_id"), "StateId set and _id excluded from uniforms");
+            Check(compiledDupId.Passes[1].StateId == null, "duplicate _id falls back to positional keying through DslCompiler.Compile");
 
             var vLetId = Validator.Validate(Parser.Parse(Lexer.Lex("search synth\nlet k = \"badVar\"\ngenA(_id: k).write(o0)\nrender(o0)"), reg), reg);
             Check(vLetId.Diagnostics.Count > 0 && vLetId.Diagnostics[0].Code == "S001", "variable-sourced _id emits S001");
@@ -3171,7 +3206,7 @@ namespace CompilerContractTests
             Check(behPasses[1].Inputs["heightTex"] == "none" && behPasses[1].Uniforms["fieldActive"].Number == 0.0, "behA[1] overrides heightTex: none");
             Check(behPasses[2].Inputs["heightTex"] == "global_o1" && behPasses[2].Uniforms["fieldActive"].Number == 1.0, "behA[2] still inherits heightTex without leak");
 
-            // 8. Portable Effect v1/v2 admission + object-keyed passes + fail-closed checks
+            // 8. Portable Effect v2 admission + object-keyed passes + legacy version tolerance + fail-closed checks
             var regP = new EffectRegistry();
             regP.Register(JsonValue.Parse(
                 "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"name\":\"p2\",\"namespace\":\"synth\",\"func\":\"p2\"," +
@@ -3179,12 +3214,19 @@ namespace CompilerContractTests
             var p2 = regP.GetEffect("synth.p2");
             Check(p2 != null && p2.Passes.Kind == JsonKind.Array && p2.Passes.AsArray.Count == 1 && p2.Passes.AsArray[0].Get("name").AsString == "main",
                 "Portable Effect v2 object-keyed passes normalized");
+            regP.Register(JsonValue.Parse(
+                "{\"name\":\"legacyV9\",\"namespace\":\"synth\",\"func\":\"legacyV9\",\"version\":9,\"globals\":{},\"passes\":[]}"));
+            Check(regP.GetEffect("synth.legacyV9") != null, "legacy definition without format ignores version field");
+            bool rejectedV1 = false;
+            try { regP.Register(JsonValue.Parse("{\"format\":\"noisemaker-portable-effect\",\"version\":1,\"name\":\"p1\",\"namespace\":\"synth\",\"func\":\"p1\",\"passes\":[]}")); }
+            catch (InvalidOperationException) { rejectedV1 = true; }
+            Check(rejectedV1, "Portable Effect v1 rejected fail-closed");
             bool rejectedV3 = false;
             try { regP.Register(JsonValue.Parse("{\"format\":\"noisemaker-portable-effect\",\"version\":3,\"name\":\"p3\",\"namespace\":\"synth\",\"func\":\"p3\",\"passes\":[]}")); }
             catch (InvalidOperationException) { rejectedV3 = true; }
             Check(rejectedV3, "Portable Effect v3 rejected fail-closed");
 
-            // 9. 2.x uniformSpecs typing & runtime automation int rounding
+            // 9. uniformSpecs typing in every edition & edition-aware runtime automation int rounding
             var regU = new EffectRegistry();
             regU.Register(JsonValue.Parse(
                 "{\"name\":\"intOsc\",\"namespace\":\"synth\",\"func\":\"intOsc\"," +
@@ -3197,16 +3239,29 @@ namespace CompilerContractTests
             Check(u2.Passes[0].UniformSpecs.ContainsKey("aliasedSpeed") && u2.Passes[0].UniformSpecs["aliasedSpeed"].Type == "int", "2.x uniformSpecs propagates int type onto pass-aliased uniforms");
             Check(u2.Passes[0].UniformSpecs.ContainsKey("mode") && u2.Passes[0].UniformSpecs["mode"].Type == "int", "2.x uniformSpecs includes int choices");
             var u1 = Expander.Expand(Validator.Validate(Parser.Parse(Lexer.Lex("search synth\nshaders 1\nintOsc(speed: 1).write(o0)\nrender(o0)"), regU), regU), regU);
-            Check(u1.Passes[0].UniformSpecs["speed"].Type == null, "shaders 1 omits type on non-choice int uniformSpecs");
-            Check(!u1.Passes[0].UniformSpecs.ContainsKey("aliasedSpeed"), "shaders 1 omits non-conditional pass-aliased int uniformSpecs");
-            Check(!u1.Passes[0].UniformSpecs.ContainsKey("mode"), "shaders 1 omits non-conditional int choices from uniformSpecs");
-            // Automation scaling rounds int UniformSpec using Math.round semantics (-2.5 -> -2, 2.5 -> 3)
+            Check(u1.Passes[0].UniformSpecs["speed"].Type == "int", "shaders 1 preserves type int on uniformSpecs (runtime decides rounding)");
+            Check(u1.Passes[0].UniformSpecs.ContainsKey("aliasedSpeed") && u1.Passes[0].UniformSpecs["aliasedSpeed"].Type == "int", "shaders 1 propagates pass-aliased int uniformSpecs");
+            Check(u1.Passes[0].UniformSpecs.ContainsKey("mode") && u1.Passes[0].UniformSpecs["mode"].Type == "int", "shaders 1 preserves int choices in uniformSpecs");
+            // Automation scaling: 2.x rounds int UniformSpec using Math.round semantics and refuses >= 2^24;
+            // shaders 1 leaves non-LegacyRound int specs unrounded and rounds LegacyRound selectors.
             var oscNegHalf = JsonValue.Parse("{\"type\":\"Oscillator\",\"oscType\":0,\"min\":0.25,\"max\":0.25,\"speed\":0,\"offset\":0,\"seed\":1}");
             var oscPosHalf = JsonValue.Parse("{\"type\":\"Oscillator\",\"oscType\":0,\"min\":0.75,\"max\":0.75,\"speed\":0,\"offset\":0,\"seed\":1}");
             var intRange = new UniformSpec { Type = "int", HasRange = true, Min = -5, Max = 5 };
-            Check(Automation.Evaluate(oscNegHalf, 0.0, intRange) == -2.0, "Automation int spec rounds -2.5 to -2");
-            Check(Automation.Evaluate(oscPosHalf, 0.0, intRange) == 3.0, "Automation int spec rounds 2.5 to 3");
-            Check(Math.Abs(Automation.Evaluate(oscPosHalf, 0.0, u1.Passes[0].UniformSpecs["speed"]) - 2.5) < 1e-9, "shaders 1 untyped uniformSpec does not round fractional automation");
+            Check(Automation.Evaluate(oscNegHalf, 0.0, intRange) == -2.0, "Automation 2.x int spec rounds -2.5 to -2");
+            Check(Automation.Evaluate(oscPosHalf, 0.0, intRange) == 3.0, "Automation 2.x int spec rounds 2.5 to 3");
+            Check(Math.Abs(Automation.Evaluate(oscPosHalf, 0.0, u1.Passes[0].UniformSpecs["speed"], legacy1x: true) - 2.5) < 1e-9,
+                "shaders 1 non-LegacyRound int spec does not round fractional automation");
+            var legacyRoundSpec = new UniformSpec { Type = "int", LegacyRound = true, HasRange = true, Min = -5, Max = 5 };
+            Check(Automation.Evaluate(oscPosHalf, 0.0, legacyRoundSpec, legacy1x: true) == 3.0,
+                "shaders 1 LegacyRound int spec rounds fractional automation");
+            bool threwHugeInt = false;
+            try
+            {
+                var hugeSpec = new UniformSpec { Type = "int", HasRange = true, Min = 16777216, Max = 16777216 };
+                Automation.Evaluate(oscPosHalf, 0.0, hugeSpec, legacy1x: false);
+            }
+            catch (ArgumentOutOfRangeException) { threwHugeInt = true; }
+            Check(threwHugeInt, "Automation 2.x int spec refuses |round(x)| >= 2^24");
 
             // 11. _id_-keyed volumeSize scoping and write3d/read3d handoff
             var regVol = new EffectRegistry();

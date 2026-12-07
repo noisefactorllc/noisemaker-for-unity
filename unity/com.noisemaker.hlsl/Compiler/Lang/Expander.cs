@@ -1001,26 +1001,23 @@ namespace Noisemaker.Hlsl.Compiler
                         if ((type == "float" || type == "int") && !hasChoices)
                             pass.UniformSpecs.Add(uniform, new UniformSpec
                             {
-                                Type = _legacy1x ? null : type,
+                                Type = type,
                                 Min = NumOr(def, "min", 0),
                                 Max = NumOr(def, "max", 100)
                             });
                         else if (type == "int" && hasChoices)
                         {
                             bool isConditional = conditionalUniforms.Contains(uniform);
-                            if (!_legacy1x || isConditional)
+                            bool hasRange = def.Get("min") != null && def.Get("min").Kind == JsonKind.Number
+                                         && def.Get("max") != null && def.Get("max").Kind == JsonKind.Number;
+                            pass.UniformSpecs.Add(uniform, new UniformSpec
                             {
-                                bool hasRange = def.Get("min") != null && def.Get("min").Kind == JsonKind.Number
-                                             && def.Get("max") != null && def.Get("max").Kind == JsonKind.Number;
-                                pass.UniformSpecs.Add(uniform, new UniformSpec
-                                {
-                                    Type = "int",
-                                    LegacyRound = isConditional,
-                                    HasRange = hasRange,
-                                    Min = hasRange ? def.Get("min").AsNumber : 0,
-                                    Max = hasRange ? def.Get("max").AsNumber : 0
-                                });
-                            }
+                                Type = "int",
+                                LegacyRound = isConditional,
+                                HasRange = hasRange,
+                                Min = hasRange ? def.Get("min").AsNumber : 0,
+                                Max = hasRange ? def.Get("max").AsNumber : 0
+                            });
                         }
                     }
 
@@ -1084,19 +1081,16 @@ namespace Noisemaker.Hlsl.Compiler
                             {
                                 bool hasChoices = gdef.Has("choices") && gdef.Get("choices").Kind == JsonKind.Object;
                                 bool isCond = conditionalUniforms.Contains(uniformName) || conditionalUniforms.Contains(globalRef);
-                                if (!_legacy1x || isCond)
+                                bool hasRange = gdef.Get("min") != null && gdef.Get("min").Kind == JsonKind.Number
+                                             && gdef.Get("max") != null && gdef.Get("max").Kind == JsonKind.Number;
+                                pass.UniformSpecs.Add(uniformName, new UniformSpec
                                 {
-                                    bool hasRange = gdef.Get("min") != null && gdef.Get("min").Kind == JsonKind.Number
-                                                 && gdef.Get("max") != null && gdef.Get("max").Kind == JsonKind.Number;
-                                    pass.UniformSpecs.Add(uniformName, new UniformSpec
-                                    {
-                                        Type = "int",
-                                        LegacyRound = hasChoices && isCond,
-                                        HasRange = hasRange || !hasChoices,
-                                        Min = hasRange ? gdef.Get("min").AsNumber : (hasChoices ? 0 : NumOr(gdef, "min", 0)),
-                                        Max = hasRange ? gdef.Get("max").AsNumber : (hasChoices ? 0 : NumOr(gdef, "max", 100))
-                                    });
-                                }
+                                    Type = "int",
+                                    LegacyRound = hasChoices && isCond,
+                                    HasRange = hasRange || !hasChoices,
+                                    Min = hasRange ? gdef.Get("min").AsNumber : (hasChoices ? 0 : NumOr(gdef, "min", 0)),
+                                    Max = hasRange ? gdef.Get("max").AsNumber : (hasChoices ? 0 : NumOr(gdef, "max", 100))
+                                });
                             }
                         }
                     }

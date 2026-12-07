@@ -179,11 +179,13 @@ namespace Noisemaker.Hlsl.Compiler
 
         // --- loading --------------------------------------------------------
 
+        public string SourceDirectory { get; private set; }
+
         // Load every Effects/<ns>/<effect>.json under a root directory and register it.
         // TODO(verify): no Unity here — exercise once the JSON definitions are shipped.
         public static EffectRegistry LoadFromDirectory(string effectsRoot)
         {
-            var reg = new EffectRegistry();
+            var reg = new EffectRegistry { SourceDirectory = effectsRoot };
             if (!Directory.Exists(effectsRoot)) return reg;
             string[] files = Directory.GetFiles(effectsRoot, "*.json", SearchOption.AllDirectories);
             Array.Sort(files, StringComparer.Ordinal); // deterministic registration order
@@ -359,14 +361,10 @@ namespace Noisemaker.Hlsl.Compiler
             {
                 if (fmt.Kind != JsonKind.String || fmt.AsString != "noisemaker-portable-effect")
                     throw new InvalidOperationException("Unsupported portable effect format: expected 'noisemaker-portable-effect'");
-                if (ver == null || ver.Kind != JsonKind.Number || (ver.AsNumber != 1.0 && ver.AsNumber != 2.0))
-                    throw new InvalidOperationException("Unsupported portable effect version: expected 1 or 2");
+                if (ver == null || ver.Kind != JsonKind.Number || ver.AsNumber != 2.0)
+                    throw new InvalidOperationException("Unsupported portable effect version: expected 2");
             }
-            else if (ver != null)
-            {
-                if (ver.Kind != JsonKind.Number || (ver.AsNumber != 1.0 && ver.AsNumber != 2.0))
-                    throw new InvalidOperationException("Unsupported portable effect version: expected 1 or 2");
-            }
+            // Legacy non-portable definitions omit `format` and remain accepted regardless of `version`.
             JsonValue cg = def.Get("cooperatingGroups");
             if (cg != null && cg.Kind != JsonKind.Null)
             {
