@@ -1011,7 +1011,7 @@ namespace Noisemaker.Hlsl.Compiler
                     // Always remove the old key.
                     kw.Remove(oldName);
                     // Always produce a warning.
-                    PushDiag("S007", call, $"param '{oldName}' is deprecated, use '{newName}' instead. Aliases will be removed on 2027-06-01.");
+                    PushDiag("S007", call, $"param '{oldName}' is deprecated, use '{newName}' instead. Aliases will be removed on 2028-06-01.");
                 }
             }
 
