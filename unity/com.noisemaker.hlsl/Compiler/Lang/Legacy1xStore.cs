@@ -1,13 +1,15 @@
 // Legacy1xStore.cs — isolated immutable store for bundled legacy 1.x shader editions.
 //
 // Reads only unity/com.noisemaker.hlsl/Legacy1x/{editions.json,catalog.json,shaders.json}
-// (never rolling Effects/ or Shaders/) and constructs an isolated EffectRegistry per
-// resolved 1.x release so `shaders 1`, `shaders 1.0`, and `shaders 1.0.353` compile
-// against authentic 1.x definitions and shader sources without mutating 2.x state.
+// (never rolling Effects/ or Shaders/Effects/) and constructs an isolated EffectRegistry
+// plus edition-specific native Unity shader asset mapping ("Noisemaker/Legacy1x/...") per
+// resolved 1.x release so `shaders 1`, `shaders 1.0`, and `shaders 1.0.353` compile and
+// resolve against authentic immutable 1.x definitions and native HLSL shader assets.
 
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using Noisemaker.Hlsl.Compiler.Graph;
 
 namespace Noisemaker.Hlsl.Compiler
@@ -20,6 +22,7 @@ namespace Noisemaker.Hlsl.Compiler
         public string ContentDigest { get; }
         public EffectRegistry Registry { get; }
         public IReadOnlyDictionary<string, string> Shaders { get; }
+        public IReadOnlyDictionary<string, string> ShaderAssets { get; }
 
         internal Legacy1xEdition(
             string version,
@@ -27,7 +30,8 @@ namespace Noisemaker.Hlsl.Compiler
             string revision,
             string contentDigest,
             EffectRegistry registry,
-            Dictionary<string, string> shaders)
+            Dictionary<string, string> shaders,
+            Dictionary<string, string> shaderAssets)
         {
             Version = version;
             Tag = tag;
@@ -35,11 +39,35 @@ namespace Noisemaker.Hlsl.Compiler
             ContentDigest = contentDigest;
             Registry = registry;
             Shaders = shaders;
+            ShaderAssets = shaderAssets;
+        }
+
+        public bool TryGetShaderAssetName(string ns, string func, out string shaderAssetName)
+        {
+            shaderAssetName = null;
+            if (string.IsNullOrEmpty(ns) || string.IsNullOrEmpty(func)) return false;
+            return ShaderAssets.TryGetValue(ns + "/" + func, out shaderAssetName);
+        }
+
+        public string ResolveShaderAssetName(Pass pass)
+        {
+            if (pass == null)
+                throw new ArgumentNullException(nameof(pass));
+            if (pass.PassType == PassType.Blit || pass.Func == "blit")
+                return "Noisemaker/Blit";
+            if (TryGetShaderAssetName(pass.Namespace, pass.Func, out string shaderName))
+                return shaderName;
+            throw new InvalidOperationException(
+                "ERR_MISSING_LEGACY_SHADER: bundled 1.x edition '" + Version +
+                "' has no native shader asset for '" + pass.Namespace + "/" + pass.Func + "'");
         }
     }
 
     public sealed class Legacy1xStore
     {
+        public const string RollingShaderPrefix = "Noisemaker/";
+        public const string BlitShaderName = "Noisemaker/Blit";
+
         private readonly Dictionary<string, string> _lineMap =
             new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, Legacy1xEdition> _editions =
@@ -117,8 +145,20 @@ namespace Noisemaker.Hlsl.Compiler
                         }
                     }
 
+                    var shaderAssets = new Dictionary<string, string>(StringComparer.Ordinal);
+                    JsonValue assetsMap = rec.Get("shaderAssets");
+                    if (assetsMap != null && assetsMap.Kind == JsonKind.Object)
+                    {
+                        foreach (var akv in assetsMap.AsObject)
+                        {
+                            string assetName = akv.Value?.AsString;
+                            if (!string.IsNullOrEmpty(assetName))
+                                shaderAssets[akv.Key] = assetName;
+                        }
+                    }
+
                     store._editions[version] = new Legacy1xEdition(
-                        version, tag, revision, contentDigest, reg, shaders);
+                        version, tag, revision, contentDigest, reg, shaders, shaderAssets);
                 }
             }
 
@@ -137,6 +177,66 @@ namespace Noisemaker.Hlsl.Compiler
             string legacyRoot = Path.Combine(packageRoot, "Legacy1x");
             if (!Directory.Exists(legacyRoot)) return null;
             return LoadFromDirectory(legacyRoot);
+        }
+
+        // Probe standard Unity package roots (Packages/com.noisemaker.hlsl/Legacy1x and
+        // ancestor directories of the loaded assembly) when a runtime caller passes only a
+        // deserialized RenderGraph without an EffectRegistry.
+        public static Legacy1xStore TryLoadDefaultPackageStore()
+        {
+            var candidates = new List<string>
+            {
+                Path.Combine("Packages", "com.noisemaker.hlsl", "Legacy1x"),
+                Path.Combine("unity", "com.noisemaker.hlsl", "Legacy1x"),
+            };
+            string asmLoc = null;
+            try { asmLoc = Assembly.GetExecutingAssembly().Location; }
+            catch { asmLoc = null; }
+            if (!string.IsNullOrEmpty(asmLoc))
+            {
+                string dir = Path.GetDirectoryName(asmLoc);
+                for (int i = 0; i < 6 && !string.IsNullOrEmpty(dir); i++)
+                {
+                    candidates.Add(Path.Combine(dir, "Legacy1x"));
+                    candidates.Add(Path.Combine(dir, "unity", "com.noisemaker.hlsl", "Legacy1x"));
+                    candidates.Add(Path.Combine(dir, "Packages", "com.noisemaker.hlsl", "Legacy1x"));
+                    dir = Path.GetDirectoryName(dir);
+                }
+            }
+            foreach (string candidate in candidates)
+            {
+                if (!string.IsNullOrEmpty(candidate) && File.Exists(Path.Combine(candidate, "editions.json")))
+                    return LoadFromDirectory(candidate);
+            }
+            return null;
+        }
+
+        // Resolve the Unity Shader.name for a pass under the active edition (or rolling 2.x).
+        // Never falls back to rolling "Noisemaker/<ns>/<func>" when an edition is requested.
+        public static string ShaderNameForPass(Pass pass, Legacy1xEdition legacyEdition = null, string shadersEdition = null)
+        {
+            if (pass == null)
+                throw new ArgumentNullException(nameof(pass));
+            if (pass.PassType == PassType.Blit || pass.Func == "blit")
+                return BlitShaderName;
+            if (!string.IsNullOrEmpty(shadersEdition) || legacyEdition != null)
+            {
+                if (legacyEdition == null)
+                    throw new InvalidOperationException(
+                        "ERR_UNSUPPORTED_SHADERS_EDITION: legacy shader edition '" + shadersEdition +
+                        "' requires a resolved Legacy1xEdition supply");
+                return legacyEdition.ResolveShaderAssetName(pass);
+            }
+            return RollingShaderPrefix + pass.Namespace + "/" + pass.Func;
+        }
+
+        // Edition-qualified cache key so 1.x editions and rolling 2.x never share cache entries.
+        public static string ShaderCacheKey(Pass pass, Legacy1xEdition legacyEdition = null, string shadersEdition = null)
+        {
+            string editionKey = legacyEdition != null
+                ? legacyEdition.Version
+                : (!string.IsNullOrEmpty(shadersEdition) ? shadersEdition : "2.x");
+            return editionKey + "|" + ShaderNameForPass(pass, legacyEdition, shadersEdition);
         }
 
         public string ResolveEditionVersion(string requested)

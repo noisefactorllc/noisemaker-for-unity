@@ -94,13 +94,13 @@ namespace Noisemaker.Hlsl
         private int _maxTextureSize;
         private bool _disposed;
 
-        public NMPipeline(RenderGraph graph, EffectRegistry effectRegistry = null)
+        public NMPipeline(RenderGraph graph, EffectRegistry effectRegistry = null, Legacy1xStore legacyStore = null)
         {
             Graph = graph;
             _effectRegistry = effectRegistry;
             _store = new TextureStore();
             _surfaces = new SurfaceManager(_store);
-            _registry = new NMShaderRegistry();
+            _registry = NMShaderRegistry.ForGraph(graph, effectRegistry, legacyStore);
             _binder = new UniformBinder { Legacy1x = graph != null && graph.IsLegacy1x };
             _backend = new NMRenderBackend(_registry, this, _binder);
             _meshData = new NMMeshData(_store, _surfaces);
@@ -400,7 +400,7 @@ namespace Noisemaker.Hlsl
             var seen = new HashSet<string>();
             foreach (Pass pass in Graph.Passes)
             {
-                string name = NMShaderRegistry.ShaderNameForPass(pass);
+                string name = _registry.ResolveShaderName(pass);
                 if (!seen.Add(name)) continue;
                 Shader sh = _registry.ResolveShader(pass);
                 if (sh == null)

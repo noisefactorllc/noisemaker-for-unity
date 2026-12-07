@@ -33,6 +33,7 @@ namespace Noisemaker.Hlsl.Compiler.Graph
                 Id = GetString(root, "id"),
                 Source = GetString(root, "source"),
                 Shaders = GetString(root, "shaders"),
+                ShadersEdition = GetString(root, "shadersEdition"),
                 RenderSurface = GetString(root, "renderSurface")
             };
 

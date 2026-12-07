@@ -53,20 +53,29 @@ namespace Noisemaker.Hlsl.Compiler
             ProgramNode ast = Parser.Parse(tokens, reg, options);
 
             EffectRegistry activeReg = reg;
+            string resolvedEdition = null;
             if (ast.Shaders != null)
             {
                 Legacy1xStore store = legacyStore ?? Legacy1xStore.TryLoadForEffectsDirectory(reg?.SourceDirectory);
-                if (store != null)
+                if (store == null)
                 {
-                    try
-                    {
-                        Legacy1xEdition edition = store.ResolveEdition(ast.Shaders.Value);
-                        activeReg = edition.Registry;
-                    }
-                    catch (InvalidOperationException ex)
-                    {
-                        throw new CompileException("ERR_UNSUPPORTED_SHADERS_EDITION", null, new List<string> { ex.Message });
-                    }
+                    throw new CompileException(
+                        "ERR_UNSUPPORTED_SHADERS_EDITION",
+                        null,
+                        new List<string>
+                        {
+                            "Legacy 1.x edition store is unavailable for shaders '" + ast.Shaders.Value + "'."
+                        });
+                }
+                try
+                {
+                    Legacy1xEdition edition = store.ResolveEdition(ast.Shaders.Value);
+                    activeReg = edition.Registry;
+                    resolvedEdition = edition.Version;
+                }
+                catch (InvalidOperationException ex)
+                {
+                    throw new CompileException("ERR_UNSUPPORTED_SHADERS_EDITION", null, new List<string> { ex.Message });
                 }
             }
 
@@ -90,6 +99,7 @@ namespace Noisemaker.Hlsl.Compiler
                 Id = HashSource(dsl),
                 Source = dsl,
                 Shaders = validated.Shaders,
+                ShadersEdition = resolvedEdition,
                 RenderSurface = expanded.RenderSurface,
                 Passes = expanded.Passes,
                 Programs = expanded.Programs,
@@ -187,6 +197,10 @@ namespace Noisemaker.Hlsl.Compiler
             if (!string.IsNullOrEmpty(g.Shaders))
             {
                 WriteString(sb, "shaders", g.Shaders); sb.Append(',');
+            }
+            if (!string.IsNullOrEmpty(g.ShadersEdition))
+            {
+                WriteString(sb, "shadersEdition", g.ShadersEdition); sb.Append(',');
             }
             WriteKey(sb, "renderSurface"); WriteJsonString(sb, g.RenderSurface); sb.Append(',');
 

@@ -97,7 +97,7 @@ namespace Noisemaker.Hlsl
             if (mat == null)
             {
                 Debug.LogError("[Noisemaker] No shader for pass '" + pass.Id +
-                    "' (" + NMShaderRegistry.ShaderNameForPass(pass) + ")");
+                    "' (" + _registry.ResolveShaderName(pass) + ")");
                 return;
             }
             int passIndex = _registry.ResolvePassIndex(pass);

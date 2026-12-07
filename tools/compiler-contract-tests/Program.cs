@@ -3141,17 +3141,57 @@ namespace CompilerContractTests
                 Check(ed10.Shaders["render/renderLandscape3d:landscape.glsl"] != ed10353.Shaders["render/renderLandscape3d:landscape.glsl"],
                     "Legacy1xStore bundles distinct authentic 1.x shader sources per edition");
 
+                var compiled1 = DslCompiler.Compile("search synth, synth3d, render\nshaders 1\nnoise(seed: 1).write(o1)\nheightmap3d(heightTex: read(o1)).renderLandscape3d().write(o0)\nrender(o0)", bundledReg);
                 var compiled10 = DslCompiler.Compile("search synth, synth3d, render\nshaders 1.0\nnoise(seed: 1).write(o1)\nheightmap3d(heightTex: read(o1)).renderLandscape3d().write(o0)\nrender(o0)", bundledReg);
                 var compiled10353 = DslCompiler.Compile("search synth, synth3d, render\nshaders 1.0.353\nnoise(seed: 1).write(o1)\nheightmap3d(heightTex: read(o1)).renderLandscape3d().write(o0)\nrender(o0)", bundledReg);
-                Check(compiled10.Shaders == "1.0" && compiled10.IsLegacy1x, "DslCompiler records shaders=1.0 on RenderGraph");
-                Check(compiled10353.Shaders == "1.0.353" && compiled10353.IsLegacy1x, "DslCompiler records shaders=1.0.353 on RenderGraph");
+                Check(compiled1.Shaders == "1" && compiled1.ShadersEdition == "1.5.48" && compiled1.IsLegacy1x, "DslCompiler records shaders=1 and shadersEdition=1.5.48 on RenderGraph");
+                Check(compiled10.Shaders == "1.0" && compiled10.ShadersEdition == "1.0.359" && compiled10.IsLegacy1x, "DslCompiler records shaders=1.0 and shadersEdition=1.0.359 on RenderGraph");
+                Check(compiled10353.Shaders == "1.0.353" && compiled10353.ShadersEdition == "1.0.353" && compiled10353.IsLegacy1x, "DslCompiler records shaders=1.0.353 and shadersEdition=1.0.353 on RenderGraph");
                 var reloaded = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(compiled10));
-                Check(reloaded.Shaders == "1.0" && reloaded.IsLegacy1x, "GraphLoader round-trips graph.shaders");
+                Check(reloaded.Shaders == "1.0" && reloaded.ShadersEdition == "1.0.359" && reloaded.IsLegacy1x, "GraphLoader round-trips graph.shaders and graph.shadersEdition");
 
+                // Edition-aware native Unity shader asset selection & cache identity (never falls back to rolling)
+                var landscapePass1 = compiled1.Passes.Find(p => p.Func == "renderLandscape3d");
+                var landscapePass10 = compiled10.Passes.Find(p => p.Func == "renderLandscape3d");
+                var landscapePass353 = compiled10353.Passes.Find(p => p.Func == "renderLandscape3d");
+                var hmPass10 = compiled10.Passes.Find(p => p.Func == "heightmap3d");
+                var hmPass353 = compiled10353.Passes.Find(p => p.Func == "heightmap3d");
+                string sh1 = Legacy1xStore.ShaderNameForPass(landscapePass1, ed1, ed1.Version);
+                string sh10 = Legacy1xStore.ShaderNameForPass(landscapePass10, ed10, ed10.Version);
+                string sh353 = Legacy1xStore.ShaderNameForPass(landscapePass353, ed10353, ed10353.Version);
+                string sh2x = Legacy1xStore.ShaderNameForPass(landscapePass10, null, null);
+                Check(sh1 == "Noisemaker/Legacy1x/1.5.48/render/renderLandscape3d", "1.5.48 resolves dedicated native HLSL asset for renderLandscape3d");
+                Check(sh10 == "Noisemaker/Legacy1x/common/render/renderLandscape3d", "1.0.359 resolves frozen common native HLSL asset for renderLandscape3d");
+                Check(sh353 == "Noisemaker/Legacy1x/1.0.353/render/renderLandscape3d", "1.0.353 resolves dedicated native HLSL asset for renderLandscape3d");
+                Check(sh2x == "Noisemaker/render/renderLandscape3d" && sh2x != sh1 && sh2x != sh10 && sh2x != sh353,
+                    "2.x rolling shader name is isolated from all 1.x native shader assets");
+                Check(Legacy1xStore.ShaderNameForPass(hmPass10, ed10, ed10.Version) != Legacy1xStore.ShaderNameForPass(hmPass353, ed10353, ed10353.Version),
+                    "1.0.359 and 1.0.353 resolve distinct native HLSL assets for heightmap3d");
+                Check(Legacy1xStore.ShaderCacheKey(landscapePass1, ed1, ed1.Version) != Legacy1xStore.ShaderCacheKey(landscapePass10, ed10, ed10.Version)
+                    && Legacy1xStore.ShaderCacheKey(landscapePass10, ed10, ed10.Version) != Legacy1xStore.ShaderCacheKey(landscapePass353, ed10353, ed10353.Version)
+                    && Legacy1xStore.ShaderCacheKey(landscapePass10, ed10, ed10.Version) != Legacy1xStore.ShaderCacheKey(landscapePass10, null, null),
+                    "Shader cache keys are edition-qualified and never alias across editions");
+
+                // Fail closed when edition supply or native asset is missing
                 bool rejectedUnbundled = false;
                 try { DslCompiler.Compile("search synth\nshaders 1.0.999\nsolid().write(o0)\nrender(o0)", bundledReg); }
                 catch (CompileException ex) { rejectedUnbundled = ex.Message == "ERR_UNSUPPORTED_SHADERS_EDITION"; }
                 Check(rejectedUnbundled, "unbundled shaders 1.0.999 fails closed in DslCompiler.Compile");
+
+                bool rejectedNoStore = false;
+                try { DslCompiler.Compile("search synth\nshaders 1\ngenA().write(o0)\nrender(o0)", reg); }
+                catch (CompileException ex) { rejectedNoStore = ex.Message == "ERR_UNSUPPORTED_SHADERS_EDITION"; }
+                Check(rejectedNoStore, "in-memory EffectRegistry without Legacy1xStore fails closed on shaders 1 instead of using rolling reg");
+
+                bool rejectedNullEdition = false;
+                try { Legacy1xStore.ShaderNameForPass(landscapePass10, null, "1.0.359"); }
+                catch (InvalidOperationException ex) { rejectedNullEdition = ex.Message.Contains("ERR_UNSUPPORTED_SHADERS_EDITION"); }
+                Check(rejectedNullEdition, "ShaderNameForPass fails closed when shadersEdition is set without resolved Legacy1xEdition");
+
+                bool rejectedMissingAsset = false;
+                try { Legacy1xStore.ShaderNameForPass(new Pass { PassType = PassType.Effect, Namespace = "synth", Func = "notIn1x" }, ed10, ed10.Version); }
+                catch (InvalidOperationException ex) { rejectedMissingAsset = ex.Message.Contains("ERR_MISSING_LEGACY_SHADER"); }
+                Check(rejectedMissingAsset, "ShaderNameForPass fails closed when legacy edition lacks a native shader asset");
             }
 
             // 4. _id: validation, duplicates (S010 warning + compiles with positional fallback), let reuse (S011), value-position read(_id:) (S001), keying

@@ -1,0 +1,159 @@
+#ifndef NM_FOCUSBLUR_INCLUDED
+#define NM_FOCUSBLUR_INCLUDED
+
+// =============================================================================
+// FocusBlur.hlsl — mixer/focusBlur, ported PIXEL-IDENTICALLY from the canonical
+// WGSL:  shaders/effects/mixer/focusBlur/wgsl/focusBlur.wgsl
+//
+// Focus blur (depth of field) mixer shader.
+// Reconstructs a faux depth buffer from luminance to drive circle-of-confusion
+// Gaussian blurs. One render pass (definition.js passes.length == 1,
+// program "focusBlur").
+//
+// PORTING-GUIDE notes:
+//  * getLuminosity / computeBlurFactor / applyFocusBlurAB / applyFocusBlurBA are
+//    this effect's OWN helpers — ported VERBATIM inline (golden rule 2).
+//  * depthSource: WGSL `depthSource: i32` uniform. definition.js types it `int`
+//    with choices sourceA=0 / sourceB=1. Declared as `int depthSource`.
+//  * uv: WGSL line 89 — `let dims = vec2f(textureDimensions(inputTex, 0));` then
+//    `let uv = position.xy / dims`. The same `uv` (derived from inputTex's own
+//    size) drives all samples in both branches. We follow this literally.
+//  * nm_mod not fmod — but there is no modulo in this effect, so n/a.
+//  * No PRNG, no atan2, no select — no bit hazards.
+//  * Linear, clamp-to-edge, non-sRGB samplers (H7).
+// =============================================================================
+
+#include "../../Include/NMFullscreen.hlsl"
+
+// ---- Per-effect named uniforms (definition.js globals[*].uniform) -----------
+int   depthSource;    // globals.depthSource.uniform "depthSource", default 1
+float focalDistance;  // globals.focalDistance.uniform "focalDistance", default 50
+float aperture;       // globals.aperture.uniform "aperture", default 4
+float sampleBias;     // globals.sampleBias.uniform "sampleBias", default 12 (max CoC radius in px)
+
+// -----------------------------------------------------------------------------
+// getLuminosity — ported VERBATIM from focusBlur.wgsl
+// WGSL: return dot(color, vec3f(0.2126, 0.7152, 0.0722));
+// -----------------------------------------------------------------------------
+float getLuminosity(float3 color)
+{
+    return dot(color, float3(0.2126, 0.7152, 0.0722));
+}
+
+// -----------------------------------------------------------------------------
+// computeBlurFactor — ported VERBATIM from focusBlur.wgsl
+// WGSL:
+//   let focalPlane = focalDistance * 0.01;
+//   let blur = abs(depth - focalPlane) * aperture;
+//   return clamp(blur, 0.0, 1.0);
+// -----------------------------------------------------------------------------
+float computeBlurFactor(float depth)
+{
+    float focalPlane = focalDistance * 0.01;
+    float blur = abs(depth - focalPlane) * aperture;
+    return clamp(blur, 0.0, 1.0);
+}
+
+// -----------------------------------------------------------------------------
+// applyFocusBlurAB — ported VERBATIM from focusBlur.wgsl
+// depthSource==0: use inputTex (A) as depth map, blur tex (B)
+// 64-sample golden-angle spiral disk; flat (un-weighted) CoC averaging.
+// -----------------------------------------------------------------------------
+float4 applyFocusBlurAB(float2 st, float2 uv, float2 resolutionDims,
+    float2 fullRes, float2 tileOff,
+    Texture2D inputTex_, SamplerState sampler_inputTex_,
+    Texture2D tex_, SamplerState sampler_tex_)
+{
+    float4 depthSample = inputTex_.Sample(sampler_inputTex_, st);
+    float depth = getLuminosity(depthSample.rgb);
+
+    float blurRadius = computeBlurFactor(depth) * sampleBias;
+
+    float4 color = float4(0.0, 0.0, 0.0, 0.0);
+    const float GOLDEN = 2.399963;
+
+    // GLSL: taps sample ((uv + offset) * fullResolution - tileOffset) / textureSize(sceneTex).
+    uint sw, sh;
+    tex_.GetDimensions(sw, sh);
+    float2 sceneDims = float2(sw, sh);
+
+    for (int i = 0; i < 64; i = i + 1)
+    {
+        float r = sqrt((float)i / 64.0);
+        float theta = (float)i * GOLDEN;
+        float2 offset = float2(cos(theta), sin(theta)) * r * blurRadius / resolutionDims;
+        color = color + tex_.Sample(sampler_tex_, ((uv + offset) * fullRes - tileOff) / sceneDims);
+    }
+
+    return color / 64.0;
+}
+
+// -----------------------------------------------------------------------------
+// applyFocusBlurBA — ported VERBATIM from focusBlur.wgsl
+// depthSource==1: use tex (B) as depth map, blur inputTex (A)
+// 64-sample golden-angle spiral disk; flat (un-weighted) CoC averaging.
+// -----------------------------------------------------------------------------
+float4 applyFocusBlurBA(float2 st, float2 uv, float2 resolutionDims,
+    float2 fullRes, float2 tileOff,
+    Texture2D inputTex_, SamplerState sampler_inputTex_,
+    Texture2D tex_, SamplerState sampler_tex_)
+{
+    float4 depthSample = tex_.Sample(sampler_tex_, st);
+    float depth = getLuminosity(depthSample.rgb);
+
+    float blurRadius = computeBlurFactor(depth) * sampleBias;
+
+    float4 color = float4(0.0, 0.0, 0.0, 0.0);
+    const float GOLDEN = 2.399963;
+
+    // GLSL: taps sample ((uv + offset) * fullResolution - tileOffset) / textureSize(sceneTex).
+    uint sw, sh;
+    inputTex_.GetDimensions(sw, sh);
+    float2 sceneDims = float2(sw, sh);
+
+    for (int i = 0; i < 64; i = i + 1)
+    {
+        float r = sqrt((float)i / 64.0);
+        float theta = (float)i * GOLDEN;
+        float2 offset = float2(cos(theta), sin(theta)) * r * blurRadius / resolutionDims;
+        color = color + inputTex_.Sample(sampler_inputTex_, ((uv + offset) * fullRes - tileOff) / sceneDims);
+    }
+
+    return color / 64.0;
+}
+
+// -----------------------------------------------------------------------------
+// nm_focusBlur — core per-pixel evaluation, ported VERBATIM from focusBlur.wgsl
+// main() lines 88-108.
+// Takes already-computed uv and dims, plus both sampled inputs for alpha.
+// -----------------------------------------------------------------------------
+float4 nm_focusBlur(float2 st, float2 uv, float2 dims, float2 fullRes, float2 tileOff,
+    Texture2D inputTex_, SamplerState sampler_inputTex_,
+    Texture2D tex_, SamplerState sampler_tex_)
+{
+    float4 color;
+
+    // depthSource: 0 = use inputTex (A) as depth map, blur tex (B)
+    //              1 = use tex (B) as depth map, blur inputTex (A)
+    if (depthSource == 0)
+    {
+        color = applyFocusBlurAB(st, uv, dims, fullRes, tileOff,
+            inputTex_, sampler_inputTex_,
+            tex_, sampler_tex_);
+    }
+    else
+    {
+        color = applyFocusBlurBA(st, uv, dims, fullRes, tileOff,
+            inputTex_, sampler_inputTex_,
+            tex_, sampler_tex_);
+    }
+
+    // Preserve maximum alpha from both sources (tile-local, as the GLSL)
+    float alpha1 = inputTex_.Sample(sampler_inputTex_, st).a;
+    float alpha2 = tex_.Sample(sampler_tex_, st).a;
+    color.a = max(alpha1, alpha2);
+
+    return color;
+}
+
+#endif // NM_FOCUSBLUR_INCLUDED

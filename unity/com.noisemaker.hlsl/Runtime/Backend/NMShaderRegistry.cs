@@ -23,6 +23,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Noisemaker.Hlsl.Compiler;
 using Noisemaker.Hlsl.Compiler.Graph;
 using PassType = Noisemaker.Hlsl.Compiler.Graph.PassType; // disambiguate vs UnityEngine.Rendering.PassType
 
@@ -36,15 +37,52 @@ namespace Noisemaker.Hlsl
         // e.g.  Tags { "NMProg" = "blurH" }  on the first pass.
         public const string ProgTag = "NMProg";
 
+        private readonly string _shadersEdition;
+        private readonly Legacy1xEdition _legacyEdition;
+
+        // Edition-qualified cache keys (Legacy1xStore.ShaderCacheKey) prevent
+        // rolling 2.x and bundled 1.x editions from aliasing shaders or materials.
         private readonly Dictionary<string, Shader> _shaders =
-            new Dictionary<string, Shader>();
-        // key = shaderName + "" + progName  ->  pass index
+            new Dictionary<string, Shader>(System.StringComparer.Ordinal);
+        // key = edition + "|" + shaderName + "|" + progName  ->  pass index
         private readonly Dictionary<string, int> _passIndex =
-            new Dictionary<string, int>();
-        // Reusable Material per shader and, for synth/noise, per type keyword.
+            new Dictionary<string, int>(System.StringComparer.Ordinal);
+        // Reusable Material per edition + shader and, for synth/noise, per type keyword.
         // Distinct materials preserve variants across deferred CommandBuffer draws.
         private readonly Dictionary<string, Material> _materials =
-            new Dictionary<string, Material>();
+            new Dictionary<string, Material>(System.StringComparer.Ordinal);
+
+        public string ShadersEdition => _shadersEdition;
+
+        public NMShaderRegistry(string shadersEdition = null, Legacy1xEdition legacyEdition = null)
+        {
+            if (!string.IsNullOrEmpty(shadersEdition) && legacyEdition == null)
+                throw new System.InvalidOperationException(
+                    "ERR_UNSUPPORTED_SHADERS_EDITION: legacy shader edition '" + shadersEdition +
+                    "' requires a resolved Legacy1xEdition supply");
+            _shadersEdition = legacyEdition != null ? legacyEdition.Version : shadersEdition;
+            _legacyEdition = legacyEdition;
+        }
+
+        public static NMShaderRegistry ForGraph(
+            RenderGraph graph,
+            EffectRegistry effectRegistry = null,
+            Legacy1xStore legacyStore = null)
+        {
+            if (graph == null || !graph.IsLegacy1x)
+                return new NMShaderRegistry();
+
+            string requested = !string.IsNullOrEmpty(graph.ShadersEdition) ? graph.ShadersEdition : graph.Shaders;
+            Legacy1xStore store = legacyStore
+                ?? Legacy1xStore.TryLoadForEffectsDirectory(effectRegistry?.SourceDirectory)
+                ?? Legacy1xStore.TryLoadDefaultPackageStore();
+            if (store == null)
+                throw new System.InvalidOperationException(
+                    "ERR_UNSUPPORTED_SHADERS_EDITION: legacy 1.x store is unavailable for shaders edition '" +
+                    requested + "'");
+            Legacy1xEdition edition = store.ResolveEdition(requested);
+            return new NMShaderRegistry(edition.Version, edition);
+        }
 
         // The shader-pass selector (program basename) for a graph Pass. Normally
         // pass.ProgName, but blend state is fixed-function/baked in the .shader in this
@@ -78,12 +116,22 @@ namespace Noisemaker.Hlsl
         }
 
         // Shader name for a pass. Blit passes share the single blit shader.
-        public static string ShaderNameForPass(Pass pass)
+        public static string ShaderNameForPass(Pass pass, Legacy1xEdition legacyEdition = null, string shadersEdition = null)
         {
-            if (pass.PassType == PassType.Blit ||
-                (pass.Func != null && pass.Func == "blit"))
-                return BlitShaderName;
-            return ShaderPrefix + pass.Namespace + "/" + pass.Func;
+            return Legacy1xStore.ShaderNameForPass(pass, legacyEdition, shadersEdition);
+        }
+
+        // Instance shader name using this registry's active edition (never falls back to rolling
+        // "Noisemaker/<ns>/<func>" when an edition is active).
+        public string ResolveShaderName(Pass pass)
+        {
+            return Legacy1xStore.ShaderNameForPass(pass, _legacyEdition, _shadersEdition);
+        }
+
+        // Edition-qualified cache key for a pass.
+        public string ResolveCacheKey(Pass pass)
+        {
+            return Legacy1xStore.ShaderCacheKey(pass, _legacyEdition, _shadersEdition);
         }
 
         // Optional external name->Shader resolver, checked BEFORE Shader.Find.
@@ -94,22 +142,23 @@ namespace Noisemaker.Hlsl
         public static System.Func<string, Shader> ExternalResolver;
 
         // Resolve (and cache) the Shader for a pass. Returns null if not found
-        // (the pipeline logs a clear error).
+        // (the pipeline logs a clear error / throws in ValidatePrograms).
         public Shader ResolveShader(Pass pass)
         {
-            string name = ShaderNameForPass(pass);
+            string name = ResolveShaderName(pass);
+            string cacheKey = ResolveCacheKey(pass);
             Shader sh;
-            if (_shaders.TryGetValue(name, out sh)) return sh;
+            if (_shaders.TryGetValue(cacheKey, out sh)) return sh;
             sh = ExternalResolver != null ? ExternalResolver(name) : null;
             if (sh == null) sh = Shader.Find(name);
-            _shaders[name] = sh; // cache even nulls to avoid repeated Find
+            _shaders[cacheKey] = sh; // cache even nulls to avoid repeated Find
             return sh;
         }
 
-        // Reusable Material wrapping the pass's shader. Built once per shader.
+        // Reusable Material wrapping the pass's shader. Built once per edition+shader.
         public Material ResolveMaterial(Pass pass)
         {
-            string name = ShaderNameForPass(pass);
+            string cacheKey = ResolveCacheKey(pass);
             int noiseType = -1;
             if (pass.Namespace == "synth" && pass.Func == "noise")
             {
@@ -117,7 +166,7 @@ namespace Noisemaker.Hlsl
                 if (noiseType < 0 || (noiseType > 6 && noiseType != 10 && noiseType != 11))
                     noiseType = -1;
             }
-            string materialKey = noiseType >= 0 ? name + "|type=" + noiseType : name;
+            string materialKey = noiseType >= 0 ? cacheKey + "|type=" + noiseType : cacheKey;
             Material m;
             if (_materials.TryGetValue(materialKey, out m) && m != null) return m;
             Shader sh = ResolveShader(pass);
@@ -137,7 +186,7 @@ namespace Noisemaker.Hlsl
             Material mat = ResolveMaterial(pass);
             if (mat == null) return 0;
 
-            string key = mat.shader.name + "|" + prog;
+            string key = ResolveCacheKey(pass) + "|" + prog;
             int idx;
             if (_passIndex.TryGetValue(key, out idx)) return idx;
 
