@@ -166,6 +166,10 @@ namespace Noisemaker.Hlsl.Compiler
         // null when the call used positional args; an ordered map when keyword args.
         public OrderedKwargs Kwargs { get; set; }
         public int? ColorSplatLimit { get; set; }
+        // True when a `let` merge produced keyword/positional arguments that
+        // were not written mixed at either side; positionals then bind by
+        // slot index (reference/02 §6 binding loop).
+        public bool PositionalsByIndex { get; set; }
         public NamespaceOverride Namespace { get; set; }   // from `from(...)`; else null
     }
 

@@ -654,9 +654,10 @@ namespace Noisemaker.Hlsl.Compiler
             Expect(TokenType.LPAREN, "Expect '('");
             var args = new List<Node>();
             OrderedKwargs kwargs = null;
-            bool keyword = false;
-            bool positional = false;
-            bool allowMixed = nameToken.Lexeme == "midi" || nameToken.Lexeme == "audio";
+            // Positional and keyword arguments may interleave in every call
+            // (reference lifted the mix restriction in 57f5084d). Positional
+            // arguments bind to unfilled parameter slots at argument
+            // resolution (Validator.ResolveArgs), not by slot index.
             SkipComments();
             if (Peek().Type != TokenType.RPAREN)
             {
@@ -664,24 +665,11 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     if (Peek().Type == TokenType.IDENT && TokenAt(_current + 1)?.Type == TokenType.COLON)
                     {
-                        bool elementId = Peek().Lexeme == "_id";
-                        if (positional && !allowMixed && !elementId)
-                        {
-                            Token t = Peek();
-                            throw ParserErrorAt("P007", "Cannot mix positional and keyword arguments", t);
-                        }
-                        if (!elementId) keyword = true;
                         if (kwargs == null) kwargs = new OrderedKwargs();
                         ParseKwarg(kwargs);
                     }
                     else
                     {
-                        if (keyword && !allowMixed)
-                        {
-                            Token t = Peek();
-                            throw ParserErrorAt("P007", "Cannot mix positional and keyword arguments", t);
-                        }
-                        positional = true;
                         args.Add(ParseArg());
                     }
                     SkipComments();
@@ -804,22 +792,30 @@ namespace Noisemaker.Hlsl.Compiler
 
         private Node TransformOsc(CallNode call, Token nameToken)
         {
-            string[] order = { "type", "min", "max", "speed", "offset", "seed" };
             if (call.Kwargs != null)
                 foreach (string key in call.Kwargs.Keys)
                     if (!OscKwargKeys.Contains(key))
                         throw ParserErrorAt("P003", "osc() unknown parameter '" + key + "'", nameToken, suffix: ". Valid: type, min, max, speed, offset, seed");
 
-            Node Resolve(int i, Node dflt) { return ResolveParam(call, order[i], i, dflt); }
-            Node typeNode = Resolve(0, MemberOf("oscKind", "sine"));
+            // Positionals are dense — a keyword does not occupy a slot in
+            // Args — so they are consumed with their own cursor against the
+            // parameters a keyword has not filled (reference/01 §7).
+            int posCursor = 0;
+            Node Resolve(string name, Node dflt)
+            {
+                if (call.Kwargs != null && call.Kwargs.Has(name)) return call.Kwargs.Get(name);
+                if (posCursor < call.Args.Count) return call.Args[posCursor++];
+                return dflt;
+            }
+            Node typeNode = Resolve("type", MemberOf("oscKind", "sine"));
             return new OscillatorNode
             {
                 OscType = typeNode,
-                Min = Resolve(1, Num(0)),
-                Max = Resolve(2, Num(1)),
-                Speed = Resolve(3, Num(1)),
-                Offset = Resolve(4, Num(0)),
-                Seed = Resolve(5, Num(1)),
+                Min = Resolve("min", Num(0)),
+                Max = Resolve("max", Num(1)),
+                Speed = Resolve("speed", Num(1)),
+                Offset = Resolve("offset", Num(0)),
+                Seed = Resolve("seed", Num(1)),
                 LocLine = nameToken.Line, LocCol = nameToken.Col
             };
         }
@@ -943,14 +939,6 @@ namespace Noisemaker.Hlsl.Compiler
                 Id = call.Kwargs?.Get("id"),
                 LocLine = nameToken.Line, LocCol = nameToken.Col
             };
-        }
-
-        // kwarg if present, else positional by index, else default (reference/01 §7).
-        private static Node ResolveParam(CallNode call, string name, int index, Node dflt)
-        {
-            if (call.Kwargs != null && call.Kwargs.Has(name)) return call.Kwargs.Get(name);
-            if (index < call.Args.Count) return call.Args[index];
-            return dflt;
         }
 
         private static NumberNode Num(double v) { return new NumberNode { Value = v }; }

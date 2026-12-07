@@ -382,7 +382,7 @@ namespace Noisemaker.Hlsl.Compiler
 
         private CallNode CloneCall(CallNode call)
         {
-            var c = new CallNode { Name = call.Name, Namespace = call.Namespace, ColorSplatLimit = call.ColorSplatLimit };
+            var c = new CallNode { Name = call.Name, Namespace = call.Namespace, ColorSplatLimit = call.ColorSplatLimit, PositionalsByIndex = call.PositionalsByIndex };
             foreach (Node a in call.Args) c.Args.Add(Clone(a));
             if (call.Kwargs != null)
             {
@@ -463,7 +463,7 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     if (e is CallNode call)
                     {
-                        var mapped = CopyCallLocation(new CallNode { Name = call.Name, Namespace = call.Namespace, ColorSplatLimit = call.ColorSplatLimit }, call);
+                        var mapped = CopyCallLocation(new CallNode { Name = call.Name, Namespace = call.Namespace, ColorSplatLimit = call.ColorSplatLimit, PositionalsByIndex = call.PositionalsByIndex }, call);
                         foreach (Node a in call.Args) mapped.Args.Add(Substitute(a, resolving));
                         if (call.Kwargs != null)
                         {
@@ -479,7 +479,7 @@ namespace Noisemaker.Hlsl.Compiler
             }
             if (node is CallNode cn)
             {
-                var mapped = CopyCallLocation(new CallNode { Name = cn.Name, Namespace = cn.Namespace, ColorSplatLimit = cn.ColorSplatLimit }, cn);
+                var mapped = CopyCallLocation(new CallNode { Name = cn.Name, Namespace = cn.Namespace, ColorSplatLimit = cn.ColorSplatLimit, PositionalsByIndex = cn.PositionalsByIndex }, cn);
                 foreach (Node a in cn.Args) mapped.Args.Add(Substitute(a, resolving));
                 if (cn.Kwargs != null)
                 {
@@ -513,6 +513,15 @@ namespace Noisemaker.Hlsl.Compiler
             return target;
         }
 
+        // A call written with both positional and keyword arguments. A call
+        // merged from a `let` (ResolveCall) has both too, but is not written
+        // this way (reference/02 §2.8).
+        private static bool IsWrittenMixed(CallNode call)
+        {
+            if (call == null || call.PositionalsByIndex) return false;
+            return call.Args != null && call.Args.Count > 0 && call.Kwargs != null && call.Kwargs.Count > 0;
+        }
+
         // variable substitution & partial application (reference/02 §2.8).
         private Node ResolveCall(CallNode call)
         {
@@ -521,7 +530,7 @@ namespace Noisemaker.Hlsl.Compiler
                 if (val is IdentNode vi)
                     return CopyCallLocation(new CallNode {
                         Name = vi.Name, Args = call.Args, Kwargs = call.Kwargs, Namespace = call.Namespace,
-                        ColorSplatLimit = call.ColorSplatLimit
+                        ColorSplatLimit = call.ColorSplatLimit, PositionalsByIndex = call.PositionalsByIndex
                     }, call);
                 if (val is CallNode vc)
                 {
@@ -539,12 +548,16 @@ namespace Noisemaker.Hlsl.Compiler
                         foreach (string k in call.Kwargs.Keys) mergedKw.Set(k, call.Kwargs.Get(k)); // call-site wins
                     }
                     var merged = new CallNode { Name = vc.Name, Args = mergedArgs, Kwargs = mergedKw };
-                    if (mergedKw != null && mergedArgs.Count > 0)
+                    // Keywords and positionals that meet only through this
+                    // merge are not a call in the mixed form: neither part is
+                    // written that way, so the positionals bind by index.
+                    if (mergedKw != null && mergedArgs.Count > 0 && !IsWrittenMixed(vc) && !IsWrittenMixed(call))
                     {
                         bool hasBoundKeyword = false;
                         if (vc.Kwargs != null)
                             foreach (string key in vc.Kwargs.Keys)
                                 if (key != "_skip" && key != "_id") { hasBoundKeyword = true; break; }
+                        merged.PositionalsByIndex = true;
                         merged.ColorSplatLimit = hasBoundKeyword
                             ? vc.ColorSplatLimit ?? vc.Args.Count : mergedArgs.Count;
                     }
@@ -911,17 +924,46 @@ namespace Noisemaker.Hlsl.Compiler
                 }
             }
 
+            // Positional arguments are consumed in source order against the
+            // slots a keyword has not already filled. `call.Args` holds only
+            // the positionals (the parser routes keywords into `kw`), so it
+            // must be walked with its own cursor rather than indexed by slot
+            // — otherwise the first keyword shifts every later positional
+            // and the trailing one falls off the end (reference/02 §6).
+            int posCursor = 0;
+            // A call not written in the mixed form binds each positional
+            // to the slot at its own index instead: a call with no
+            // keyword, or one whose keywords and positionals met through
+            // a `let`. There a positional whose slot a keyword holds binds
+            // to nothing.
+            bool byIndex = kw == null || call.PositionalsByIndex;
+            // Members a positional hex colour has claimed but not yet
+            // reached, by component. See the splat branch below.
             double[] splatValues = null;
             int splatStart = -1;
             int splatLimit = call.ColorSplatLimit ?? int.MaxValue;
             for (int i = 0; i < specArgs.Count; i++)
             {
                 ParamDef def = specArgs[i];
+                if (byIndex) posCursor = i;
                 bool named = kw != null && kw.Has(def.Name);
-                if (i < call.Args.Count && i < splatLimit && def.Type != "color" &&
+                // A single positional hex colour claims a whole r/g/b
+                // triple, and a keyword overrides its own member of it.
+                // Detected at the 'r' slot whether or not a keyword has
+                // filled that slot: gating the detection on `!named`
+                // stood the splat down for `tint(#804020, r: 0.25)`, so the
+                // Color fell into the 'g' float slot, defaulted g AND b and
+                // reported a bogus S002 about 'g'.
+                //
+                // In a call bound by index the colour stands in the places
+                // of r, g and b, so the next slot takes the fourth
+                // positional.
+                if (posCursor < splatLimit && def.Type != "color" &&
                     def.Name == "r" && i + 2 < specArgs.Count && specArgs[i + 1].Name == "g" &&
-                    specArgs[i + 2].Name == "b" && Substitute(call.Args[i]) is ColorNode color)
+                    specArgs[i + 2].Name == "b" && posCursor < call.Args.Count &&
+                    Substitute(call.Args[posCursor]) is ColorNode color)
                 {
+                    posCursor++;
                     splatValues = color.Value;
                     splatStart = i;
                 }
@@ -930,7 +972,12 @@ namespace Noisemaker.Hlsl.Compiler
                     args.Set(def.Name, ArgValue.Of(splatValues[i - splatStart]));
                     continue;
                 }
-                Node node = named ? kw.Get(def.Name) : (i < call.Args.Count ? call.Args[i] : null);
+                Node node = named ? kw.Get(def.Name) : null;
+                if (!named && posCursor < call.Args.Count)
+                {
+                    node = call.Args[posCursor];
+                    posCursor++;
+                }
                 node = Substitute(node);
                 string argKey = def.Name;
                 if (named) seen.Add(def.Name);
@@ -1009,9 +1056,14 @@ namespace Noisemaker.Hlsl.Compiler
                 foreach (string key in kw.Keys)
                     if (!seen.Contains(key))
                         PushDiag("S001", kw.Get(key), "Unknown argument '" + key + "' for " + call.Name + "()");
-            if (call.Args.Count > specArgs.Count)
+            // Positionals left over after every slot is filled correspond to
+            // no parameter. They bind to nothing, and the call renders
+            // without them. That is a warning, not an error: a program
+            // that passes them compiled before this was reported.
+            if (byIndex) posCursor = specArgs.Count;
+            if (posCursor < call.Args.Count)
             {
-                PushDiag("S009", call.Args[specArgs.Count],
+                PushDiag("S009", call.Args[posCursor],
                     $"Too many positional arguments for {call.Name}(): '{call.Name}' takes {specArgs.Count}");
             }
         }

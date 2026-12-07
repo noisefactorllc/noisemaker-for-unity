@@ -17,7 +17,7 @@ namespace CompilerContractTests
             TestMidiSelector();
             TestAudioSelector();
             TestInvalidSelectors();
-            TestOrdinaryCallStillRejectsMixedArguments();
+            TestOrdinaryCallMixedArguments();
             TestStableElementIds();
             TestLetBoundColorOverrides();
             TestChainArgumentRejectsRead();
@@ -353,12 +353,56 @@ namespace CompilerContractTests
             catch (DslSyntaxError error) { Check(false, "comments inside arguments: " + error.Message); }
         }
 
-        private static void TestOrdinaryCallStillRejectsMixedArguments()
+        private static void TestOrdinaryCallMixedArguments()
         {
-            bool threw = false;
-            try { ParseExpression("noise(1, scaleY: 2)"); }
-            catch (DslSyntaxError) { threw = true; }
-            Check(threw, "ordinary calls reject mixed positional and keyword arguments");
+            // The pinned reference accepts mixed positional and keyword
+            // arguments in every call and binds positionals to unfilled
+            // parameter slots (reference lifted the mix restriction in
+            // 57f5084d).
+            var call = ParseExpression("noise(1, scaleY: 2)") as CallNode;
+            Check(call != null && call.Args.Count == 1 && call.Kwargs != null && call.Kwargs.Has("scaleY"),
+                "ordinary calls accept mixed positional and keyword arguments");
+
+            var osc1 = (OscillatorNode)ParseExpression("osc(type: oscKind.sine, 0.2, 0.8)");
+            Check(osc1.OscType is MemberNode mt1 && mt1.Path[1] == "sine" &&
+                ((NumberNode)osc1.Min).Value == 0.2 && ((NumberNode)osc1.Max).Value == 0.8,
+                "osc type keyword keeps positionals dense");
+            var osc2 = (OscillatorNode)ParseExpression("osc(0.2, 0.8, type: oscKind.sine)");
+            Check(osc2.OscType is MemberNode mt2 && mt2.Path[1] == "sine" &&
+                ((NumberNode)osc2.Min).Value == 0.2 && ((NumberNode)osc2.Max).Value == 0.8,
+                "osc trailing type keyword keeps positionals dense");
+            var osc3 = (OscillatorNode)ParseExpression("osc(oscKind.saw, 0.1, 0.9, speed: 2)");
+            Check(osc3.OscType is MemberNode mt3 && mt3.Path[1] == "saw" &&
+                ((NumberNode)osc3.Min).Value == 0.1 && ((NumberNode)osc3.Max).Value == 0.9 &&
+                ((NumberNode)osc3.Speed).Value == 2,
+                "osc mid keywords keep positionals dense");
+
+            // Effect arguments bind positionals to unfilled parameter slots.
+            var registry = ProbeRegistry();
+            registry.Register(JsonValue.Parse(
+                "{\"name\":\"Range Probe\",\"namespace\":\"synth\"," +
+                "\"func\":\"rangeProbe\",\"starter\":true,\"globals\":{" +
+                "\"low\":{\"type\":\"float\",\"default\":0,\"uniform\":\"low\",\"min\":0,\"max\":1}," +
+                "\"high\":{\"type\":\"float\",\"default\":1,\"uniform\":\"high\",\"min\":0,\"max\":1}}," +
+                "\"passes\":[{\"name\":\"render\",\"program\":\"rangeProbe\",\"inputs\":{}," +
+                "\"outputs\":{\"fragColor\":\"outputTex\"}}],\"textures\":{}}"));
+            var result = Validator.Validate(Parser.Parse(Lexer.Lex(
+                "search synth\nrangeProbe(0.25, high: 0.75).write(o0)"), registry), registry);
+            Check(result.Diagnostics.Count == 0 && result.Plans[0].Chain[0].Args.Get("low")?.Number == 0.25 &&
+                result.Plans[0].Chain[0].Args.Get("high")?.Number == 0.75,
+                "a keyword leaves earlier positionals on their own slots");
+            result = Validator.Validate(Parser.Parse(Lexer.Lex(
+                "search synth\nrangeProbe(high: 0.75, 0.25).write(o0)"), registry), registry);
+            Check(result.Diagnostics.Count == 0 && result.Plans[0].Chain[0].Args.Get("low")?.Number == 0.25 &&
+                result.Plans[0].Chain[0].Args.Get("high")?.Number == 0.75,
+                "positionals after a keyword fill the next unfilled slots");
+
+            // A positional whose slot a keyword holds binds to nothing and warns.
+            var excess = Validator.Validate(Parser.Parse(Lexer.Lex(
+                "search synth\nautomationProbe(17, amount: 91).write(o0)"), registry), registry);
+            Check(excess.Diagnostics.Exists(d => d.Code == "S009" && d.Severity == DiagnosticSeverity.Warning) &&
+                excess.Plans[0].Chain[0].Args.Get("amount")?.Number == 91,
+                "a keyword-held slot leaves its positional unbound with a warning");
         }
 
         private static void TestStableElementIds()
@@ -2042,9 +2086,7 @@ namespace CompilerContractTests
                 ("from namespace not an identifier", "search synth\nlet x = from(1, diagProbe())", "'from' namespace argument must be an identifier at line 2 col 9", 2, 9),
                 ("from second argument not a call", "search synth\nlet x = from(synth, 1)", "'from' second argument must be a call expression at line 2 col 9", 2, 9),
                 ("inline namespace", "search synth\nnd.noise()", "Inline namespace syntax 'nd.noise()' is not allowed. Use 'search nd' at the start of the program instead, at line 2 col 1", 2, 1),
-                ("positional then keyword", "search synth\ndiagProbe(1, x: 2)", "Cannot mix positional and keyword arguments at line 2 col 14", 2, 14),
-                ("keyword then positional", "search synth\ndiagProbe(x: 1, 2)", "Cannot mix positional and keyword arguments at line 2 col 17", 2, 17),
-                ("CRLF tab and UTF-16", "// 😀\r\nsearch synth\r\n\tdiagProbe(1, x: 2)", "Cannot mix positional and keyword arguments at line 3 col 15", 3, 15),
+                ("CRLF tab and UTF-16", "// 😀\r\nsearch synth\r\n\tnd.noise()", "Inline namespace syntax 'nd.noise()' is not allowed. Use 'search nd' at the start of the program instead, at line 3 col 2", 3, 2),
                 ("UTF-16 inline namespace column", "search synth\nlet x = \"😀\"; nd.noise()", "Inline namespace syntax 'nd.noise()' is not allowed. Use 'search nd' at the start of the program instead, at line 2 col 15", 2, 15),
             };
 
