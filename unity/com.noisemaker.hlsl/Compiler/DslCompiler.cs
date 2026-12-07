@@ -324,6 +324,7 @@ namespace Noisemaker.Hlsl.Compiler
             if (p.NodeId != null) { sb.Append(','); WriteString(sb, "nodeId", p.NodeId); }
             if (p.StepIndex.HasValue) { sb.Append(','); WriteKey(sb, "stepIndex"); sb.Append(p.StepIndex.Value); }
             if (p.InheritsVolumeSize) { sb.Append(','); WriteKey(sb, "inheritsVolumeSize"); sb.Append("true"); }
+            if (p.InheritsStateSize) { sb.Append(','); WriteKey(sb, "inheritsStateSize"); sb.Append("true"); }
             sb.Append(','); WriteKey(sb, "scopedParams");
             if (p.ScopedParams != null) WriteStringMap(sb, p.ScopedParams); else sb.Append("null");
             // DSL LOOPS: emit loop-group tagging only when set (0 = none), round-tripped

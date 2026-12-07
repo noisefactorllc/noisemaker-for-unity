@@ -98,6 +98,7 @@ namespace Noisemaker.Hlsl.Compiler
         private Dictionary<string, double> _stepColorModeUniforms;
         private bool _inheritsUpstreamVolumeSize;
         private bool _ownsVolumeSize;
+        private bool _inheritsUpstreamStateSize;
         private HashSet<string> _ownedTextures;
 
         public static string ElementStateKey(string identity, string op)
@@ -359,6 +360,7 @@ namespace Noisemaker.Hlsl.Compiler
                 bool declaresVolumeSize = effectDef.Globals != null && effectDef.Globals.Kind == JsonKind.Object && effectDef.Globals.Has("volumeSize");
                 _inheritsUpstreamVolumeSize = declaresVolumeSize && _currentInput3d != null && !step.InlineStarter && pipelineUniforms.ContainsKey("volumeSize");
                 _ownsVolumeSize = declaresVolumeSize && !_inheritsUpstreamVolumeSize;
+                _inheritsUpstreamStateSize = !_legacy1x && _currentParticlePipelineId != null && !createsParticleTextures && pipelineUniforms.ContainsKey("stateSize");
 
                 if (createsParticleTextures)
                 {
@@ -651,7 +653,8 @@ namespace Noisemaker.Hlsl.Compiler
                 if (uniform != null && dflt != null && dflt.Kind != JsonKind.Null)
                 {
                     bool resetOwnVol = uniform == "volumeSize" && _ownsVolumeSize;
-                    if (resetOwnVol || !pipe.ContainsKey(uniform))
+                    bool resetOwnState = !_legacy1x && uniform == "stateSize" && _createsParticleTextures;
+                    if (resetOwnVol || resetOwnState || !pipe.ContainsKey(uniform))
                     {
                         UniformValue val = ResolveDefaultUniform(def, dflt);
                         if (val != null) pipe.Add(uniform, val);
@@ -734,6 +737,7 @@ namespace Noisemaker.Hlsl.Compiler
                 string uniformName = GlobalUniformName(effectDef, argName) ?? argName;
                 if (colorModeControlled.Contains(uniformName)) continue;
                 if (uniformName == "volumeSize" && _inheritsUpstreamVolumeSize) continue;
+                if (uniformName == "stateSize" && _inheritsUpstreamStateSize) continue;
                 UniformValue v = ArgToUniform(arg);
                 if (v != null) pipe.Add(uniformName, v);
             }
@@ -812,6 +816,8 @@ namespace Noisemaker.Hlsl.Compiler
                 if (_stateKey != null) pass.StateId = _stateKey;
                 if (_inheritsUpstreamVolumeSize)
                     pass.InheritsVolumeSize = true;
+                if (_inheritsUpstreamStateSize)
+                    pass.InheritsStateSize = true;
                 int? drawBuffers = NullableInt(passDef, "drawBuffers");
                 if (drawBuffers.HasValue) pass.DrawBuffers = drawBuffers;
                 // count may be a NUMBER (literal vertex count) OR a STRING mode
@@ -998,6 +1004,7 @@ namespace Noisemaker.Hlsl.Compiler
                     // noise `type`→NOISE_TYPE, `loopOffset`→LOOP_OFFSET) must NOT leak here.
                     if (defineKeys.Contains(argName) || defineKeys.Contains(uniformName)) continue;
                     if (uniformName == "volumeSize" && _inheritsUpstreamVolumeSize) continue;
+                    if (uniformName == "stateSize" && _inheritsUpstreamStateSize) continue;
                     UniformValue v = ArgToUniform(arg);
                     if (v != null) { pass.Uniforms.Add(uniformName, v); pipe.Add(uniformName, v); }
                 }
@@ -1717,15 +1724,17 @@ namespace Noisemaker.Hlsl.Compiler
             if (d == null) return null;
             if (d.Kind == DimKind.Param && d.Param != null)
             {
-                bool pipelineState = d.Param == "stateSize" && _currentParticlePipelineId != null &&
-                                     texName != null && !texName.StartsWith("global_");
-                string dimensionScope = pipelineState ? _currentParticlePipelineId : scopeSuffix;
+                bool inheritsEmitterStateSize = d.Param == "stateSize" && _currentParticlePipelineId != null &&
+                                                !_createsParticleTextures && texName != null &&
+                                                (_legacy1x ? !texName.StartsWith("global_") : true);
+                string dimensionScope = inheritsEmitterStateSize ? _currentParticlePipelineId : scopeSuffix;
                 string scoped = d.Param + "_" + dimensionScope;
-                if (!pipelineState && d.Param != "volumeSize" && chainSizeParam != null)
+                if (!inheritsEmitterStateSize && d.Param != "volumeSize" && chainSizeParam != null)
                     scoped = chainSizeParam(scoped, d.Inherit);
                 // An inherited dimension reads the scope's value and never writes
-                // this effect's own value over it (reference 27a2b58f).
-                if (!d.Inherit) scopedParamMap.Add(d.Param, scoped);
+                // this effect's own value over it (2.x also preserves emitter stateSize;
+                // shaders 1 keeps 1.x overwrite behavior).
+                if (!d.Inherit && (_legacy1x || !inheritsEmitterStateSize)) scopedParamMap.Add(d.Param, scoped);
                 return Dim.FromParam(scoped, d.ParamDefault, d.Multiply, d.Power, d.DefaultValue, d.Inherit);
             }
             if (d.Kind == DimKind.ScreenDivide && d.ScreenDivide != null)

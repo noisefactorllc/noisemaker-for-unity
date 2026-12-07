@@ -339,6 +339,7 @@ namespace Noisemaker.Hlsl
             foreach (Pass pass in Graph.Passes)
             {
                 if (pass.ScopedParams == null || pass.StepIndex == null) continue;
+                if (pass.InheritsStateSize) continue;
                 string scopedName;
                 if (!pass.ScopedParams.TryGetValue("stateSize", out scopedName)) continue;
                 if (hostSet.Contains(scopedName)) continue;

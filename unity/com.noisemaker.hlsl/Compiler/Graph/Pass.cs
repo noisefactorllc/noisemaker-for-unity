@@ -165,6 +165,7 @@ namespace Noisemaker.Hlsl.Compiler.Graph
         public string StateId { get; set; }
         public int? StepIndex { get; set; }       // step.temp; null on final_blit
         public bool InheritsVolumeSize { get; set; }
+        public bool InheritsStateSize { get; set; }
         // { origParam: scopedParam }; null when absent (reference/03 §6.3).
         public OrderedMap<string, string> ScopedParams { get; set; }  // null when absent
 

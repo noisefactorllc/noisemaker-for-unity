@@ -3203,6 +3203,28 @@ namespace CompilerContractTests
             var intRange = new UniformSpec { Type = "int", HasRange = true, Min = -5, Max = 5 };
             Check(Automation.Evaluate(oscNegHalf, 0.0, intRange) == -2.0, "Automation int spec rounds -2.5 to -2");
             Check(Automation.Evaluate(oscPosHalf, 0.0, intRange) == 3.0, "Automation int spec rounds 2.5 to 3");
+
+            // 10. 2.x emitter stateSize preservation across downstream particle behaviors vs shaders 1 legacy overwrite
+            var regSt = new EffectRegistry();
+            regSt.Register(JsonValue.Parse(
+                "{\"name\":\"emitSt\",\"namespace\":\"render\",\"func\":\"emitSt\"," +
+                "\"cooperatingGroups\":[{\"group\":\"particles\",\"role\":\"owner\",\"resources\":{\"global_xyz\":{\"kind\":\"texture\",\"role\":\"owner\"}}}]," +
+                "\"textures\":{\"global_xyz\":{\"width\":{\"param\":\"stateSize\",\"default\":256},\"height\":{\"param\":\"stateSize\",\"default\":256},\"format\":\"rgba32f\"}}," +
+                "\"globals\":{\"stateSize\":{\"type\":\"int\",\"default\":256,\"uniform\":\"stateSize\"}}," +
+                "\"passes\":[{\"program\":\"emit\",\"inputs\":{},\"outputs\":{\"color\":\"global_xyz\"}}]}"));
+            regSt.Register(JsonValue.Parse(
+                "{\"name\":\"behSt\",\"namespace\":\"points\",\"func\":\"behSt\"," +
+                "\"cooperatingGroups\":[{\"group\":\"particles\",\"role\":\"member\",\"resources\":{\"global_xyz\":{\"kind\":\"texture\",\"role\":\"reader\"}}}]," +
+                "\"textures\":{\"global_zState\":{\"width\":{\"param\":\"stateSize\",\"default\":512},\"height\":{\"param\":\"stateSize\",\"default\":512},\"format\":\"rgba32f\"}}," +
+                "\"globals\":{\"stateSize\":{\"type\":\"int\",\"default\":512,\"uniform\":\"stateSize\"}}," +
+                "\"passes\":[{\"program\":\"step\",\"inputs\":{\"xyzTex\":\"global_xyz\"},\"outputs\":{\"color\":\"global_zState\"}}]}"));
+            var st2 = Expander.Expand(Validator.Validate(Parser.Parse(Lexer.Lex("search render, points\nemitSt(stateSize: 64).behSt().emitSt().behSt().write(o0)\nrender(o0)"), regSt), regSt), regSt);
+            Check(!st2.Passes[0].InheritsStateSize && st2.Passes[0].Uniforms["stateSize"].Number == 64.0, "2.x first emitter owns stateSize=64");
+            Check(st2.Passes[1].InheritsStateSize && st2.Passes[1].Uniforms["stateSize"].Number == 64.0 && st2.Passes[1].Uniforms["stateSize_node_0"].Number == 64.0, "2.x downstream behavior inherits stateSize=64");
+            Check(!st2.Passes[2].InheritsStateSize && st2.Passes[2].Uniforms["stateSize"].Number == 256.0, "2.x second emitter resets own stateSize default=256");
+            Check(st2.Passes[3].InheritsStateSize && st2.Passes[3].Uniforms["stateSize"].Number == 256.0, "2.x second behavior inherits 256");
+            var st1 = Expander.Expand(Validator.Validate(Parser.Parse(Lexer.Lex("search render, points\nshaders 1\nemitSt(stateSize: 64).behSt().write(o0)\nrender(o0)"), regSt), regSt), regSt);
+            Check(!st1.Passes[1].InheritsStateSize && st1.Passes[1].Uniforms["stateSize"].Number == 512.0, "shaders 1 preserves 1.x downstream stateSize overwrite");
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)

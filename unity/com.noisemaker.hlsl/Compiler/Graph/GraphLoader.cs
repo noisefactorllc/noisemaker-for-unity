@@ -182,6 +182,7 @@ namespace Noisemaker.Hlsl.Compiler.Graph
             // metadata
             pass.StepIndex = GetNullableInt(p, "stepIndex");
             pass.InheritsVolumeSize = GetBool(p, "inheritsVolumeSize", false);
+            pass.InheritsStateSize = GetBool(p, "inheritsStateSize", false);
 
             // DSL LOOPS: optional loop-group tagging (absent -> 0 = not in a loop).
             int? loopGroup = GetNullableInt(p, "loopGroupId");
