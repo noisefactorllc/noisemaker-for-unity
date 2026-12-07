@@ -18,6 +18,7 @@
 // EffectRegistry (reference/01 §3.2: VALID_NAMESPACES is manifest-populated).
 
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 
 namespace Noisemaker.Hlsl.Compiler
 {
@@ -36,6 +37,9 @@ namespace Noisemaker.Hlsl.Compiler
 
         private List<string> _programSearchOrder; // null until `search` parsed
         private readonly NamespaceMeta _programNamespace = new NamespaceMeta();
+        private ShadersDirective _programShaders;
+        private static readonly Regex ShadersVersionRe = new Regex(@"^(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*)){0,2}$", RegexOptions.Compiled);
+        private static readonly Regex Shaders1xRe = new Regex(@"^1(?:\.(0|[1-9][0-9]*)){0,2}$", RegexOptions.Compiled);
 
         private static readonly HashSet<TokenType> ExprStart = new HashSet<TokenType>
         {
@@ -163,6 +167,11 @@ namespace Noisemaker.Hlsl.Compiler
                     ParseSearchDirective();
                     continue;
                 }
+                if (IsShadersDirectiveStart())
+                {
+                    ParseShadersDirective(plans, vars, render);
+                    continue;
+                }
                 if (Peek().Type == TokenType.RENDER)
                 {
                     if (render != null)
@@ -203,7 +212,8 @@ namespace Noisemaker.Hlsl.Compiler
                 Plans = plans,
                 Render = render,
                 Vars = vars.Count > 0 ? vars : null,
-                TrailingComments = trailingComments.Count > 0 ? trailingComments : null
+                TrailingComments = trailingComments.Count > 0 ? trailingComments : null,
+                Shaders = _programShaders
             };
 
             // namespace meta (deep copy, reference/01 §6.1).
@@ -219,6 +229,46 @@ namespace Noisemaker.Hlsl.Compiler
                 };
             program.Namespace = meta;
             return program;
+        }
+
+        private bool IsShadersDirectiveStart()
+        {
+            Token t = Peek();
+            if (t.Type != TokenType.IDENT || t.Lexeme != "shaders") return false;
+            Token nxt = TokenAt(_current + 1);
+            if (nxt == null || nxt.Type == TokenType.EOF || nxt.Type == TokenType.LPAREN ||
+                nxt.Type == TokenType.DOT || nxt.Type == TokenType.EQUAL || nxt.Type == TokenType.COLON)
+                return false;
+            return true;
+        }
+
+        private void ParseShadersDirective(List<Node> plans, List<VarAssignNode> vars, OutputRefNode render)
+        {
+            Token t = Advance(); // consume 'shaders'
+            if (_programShaders != null)
+                throw ParserErrorAt("P014", "Only one shaders directive is allowed per program", t);
+            if (plans.Count > 0 || vars.Count > 0 || render != null)
+                throw ParserErrorAt("P014", "'shaders' directive must appear before other statements", t);
+            if (_programSearchOrder == null)
+                throw ParserErrorAt("P014", "'shaders' directive must follow the search directive", t);
+            Token first = Peek();
+            if (first.Type != TokenType.NUMBER)
+                throw ParserErrorAt("P014", "Expected a 1.x version (1, 1.0, or 1.0.353) after shaders", first);
+            string version = Advance().Lexeme;
+            Token prev = first;
+            while (Peek().Type == TokenType.NUMBER && Peek().Lexeme.StartsWith(".", System.StringComparison.Ordinal) &&
+                   Peek().Line == prev.Line && Peek().Col == prev.Col + prev.Lexeme.Length)
+            {
+                prev = Advance();
+                version += prev.Lexeme;
+            }
+            Token trailing = Peek();
+            if (trailing.Type != TokenType.EOF && trailing.Type != TokenType.SEMICOLON && trailing.Line == prev.Line)
+                throw ParserErrorAt("P014", "Unexpected token after shaders version", trailing);
+            if (!ShadersVersionRe.IsMatch(version) || !Shaders1xRe.IsMatch(version))
+                throw ParserErrorAt("P014", "The shaders version '" + version + "' must be a 1.x version (1, 1.0, or 1.0.353)", first);
+            _programShaders = new ShadersDirective { Value = version, LocLine = t.Line, LocCol = t.Col };
+            while (Peek().Type == TokenType.SEMICOLON) Advance();
         }
 
         private void ParseSearchDirective()
@@ -413,6 +463,22 @@ namespace Noisemaker.Hlsl.Compiler
             return calls;
         }
 
+        private Node ParseOptionalWriteId()
+        {
+            Token t1 = TokenAt(_current + 1);
+            Token t2 = TokenAt(_current + 2);
+            if (Peek().Type == TokenType.COMMA &&
+                t1 != null && t1.Type == TokenType.IDENT && t1.Lexeme == "_id" &&
+                t2 != null && t2.Type == TokenType.COLON)
+            {
+                Advance(); // ','
+                Advance(); // '_id'
+                Advance(); // ':'
+                return ParseArg();
+            }
+            return null;
+        }
+
         private Node ParseWriteCall()
         {
             TokenType tokenType = Peek().Type;
@@ -438,8 +504,9 @@ namespace Noisemaker.Hlsl.Compiler
                             throw ParserErrorAt("P005", "write() requires an explicit surface reference (e.g., o0, o1, xyz0, vel0, rgba0, mesh0, none)", Peek());
                         break;
                 }
+                Node elemId = ParseOptionalWriteId();
                 Expect(TokenType.RPAREN, "Expect ')'");
-                return new WriteNode { Surface = surface, LocLine = tokenLine, LocCol = tokenCol };
+                return new WriteNode { Surface = surface, ElementId = elemId, LocLine = tokenLine, LocCol = tokenCol };
             }
             // WRITE3D
             Advance();
@@ -455,8 +522,9 @@ namespace Noisemaker.Hlsl.Compiler
             else if (Peek().Type == TokenType.GEO_REF) geo = new SurfaceRefNode(NodeKind.GeoRef) { Name = Advance().Lexeme };
             else if (Peek().Type == TokenType.IDENT) geo = new IdentNode { Name = Advance().Lexeme };
             else throw ParserErrorAt("P005", "Expected geo reference in write3d()", Peek());
+            Node elemId3 = ParseOptionalWriteId();
             Expect(TokenType.RPAREN, "Expect ')'");
-            return new Write3DNode { Tex3d = tex3d, Geo = geo, LocLine = tokenLine, LocCol = tokenCol };
+            return new Write3DNode { Tex3d = tex3d, Geo = geo, ElementId = elemId3, LocLine = tokenLine, LocCol = tokenCol };
         }
 
         private Node ParseSubchainCall()
@@ -637,7 +705,8 @@ namespace Noisemaker.Hlsl.Compiler
             OrderedKwargs kwargs = null;
             bool keyword = false;
             bool positional = false;
-            bool allowMixed = nameToken.Lexeme == "midi" || nameToken.Lexeme == "audio";
+            bool allowMixed = nameToken.Lexeme == "midi" || nameToken.Lexeme == "audio" ||
+                              nameToken.Lexeme == "read" || nameToken.Lexeme == "read3d";
             if (Peek().Type != TokenType.RPAREN)
             {
                 while (true)
@@ -692,7 +761,13 @@ namespace Noisemaker.Hlsl.Compiler
             {
                 Node surface = args.Count > 0 ? args[0]
                     : (kwargs != null ? (kwargs.Get("tex") ?? kwargs.Get("surface")) : null);
-                var node = new ReadNode { Surface = surface, LocLine = nameToken.Line, LocCol = nameToken.Col };
+                var node = new ReadNode
+                {
+                    Surface = surface,
+                    ElementId = kwargs?.Get("_id"),
+                    LocLine = nameToken.Line,
+                    LocCol = nameToken.Col
+                };
                 Node skip = kwargs?.Get("_skip");
                 if (skip is BooleanNode sb && sb.Value) node.Skip = true;
                 return node;
@@ -701,7 +776,14 @@ namespace Noisemaker.Hlsl.Compiler
             {
                 Node tex3d = args.Count > 0 ? args[0] : (kwargs != null ? kwargs.Get("tex3d") : null);
                 Node geo = args.Count > 1 ? args[1] : (kwargs != null ? kwargs.Get("geo") : null);
-                var node = new Read3DNode { Tex3d = tex3d, Geo = geo, LocLine = nameToken.Line, LocCol = nameToken.Col };
+                var node = new Read3DNode
+                {
+                    Tex3d = tex3d,
+                    Geo = geo,
+                    ElementId = kwargs?.Get("_id"),
+                    LocLine = nameToken.Line,
+                    LocCol = nameToken.Col
+                };
                 Node skip = kwargs?.Get("_skip");
                 if (skip is BooleanNode sb && sb.Value) node.Skip = true;
                 return node;

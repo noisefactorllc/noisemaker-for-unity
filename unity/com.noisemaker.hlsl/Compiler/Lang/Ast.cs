@@ -84,6 +84,13 @@ namespace Noisemaker.Hlsl.Compiler
         public List<string> SearchOrder { get; set; } = new List<string>();
     }
 
+    public sealed class ShadersDirective
+    {
+        public string Value { get; set; }
+        public int? LocLine { get; set; }
+        public int? LocCol { get; set; }
+    }
+
     public sealed class ProgramNode : Node
     {
         public override NodeKind Kind { get { return NodeKind.Program; } }
@@ -93,6 +100,7 @@ namespace Noisemaker.Hlsl.Compiler
         public List<VarAssignNode> Vars { get; set; }              // null if no `let`
         public List<string> TrailingComments { get; set; }         // null if none
         public NamespaceMeta Namespace { get; set; }               // always present
+        public ShadersDirective Shaders { get; set; }              // optional `shaders <version>` pragma
     }
 
     // ---- Statements (reference/01 §6.2) --------------------------------------
@@ -211,6 +219,7 @@ namespace Noisemaker.Hlsl.Compiler
     {
         public override NodeKind Kind { get { return NodeKind.Write; } }
         public Node Surface { get; set; }   // OutputRef|Xyz|Vel|Rgba|Mesh, or OutputRef{none}
+        public Node ElementId { get; set; } // optional `_id:` meta-arg
     }
 
     public sealed class Write3DNode : Node
@@ -218,6 +227,7 @@ namespace Noisemaker.Hlsl.Compiler
         public override NodeKind Kind { get { return NodeKind.Write3D; } }
         public Node Tex3d { get; set; }
         public Node Geo { get; set; }
+        public Node ElementId { get; set; } // optional `_id:` meta-arg
     }
 
     public sealed class SubchainNode : Node
@@ -239,6 +249,7 @@ namespace Noisemaker.Hlsl.Compiler
         public override NodeKind Kind { get { return NodeKind.Read; } }
         public Node Surface { get; set; }   // ExprNode | null
         public bool Skip { get; set; }      // _skip
+        public Node ElementId { get; set; } // optional `_id:` meta-arg
     }
 
     public sealed class Read3DNode : Node
@@ -247,6 +258,7 @@ namespace Noisemaker.Hlsl.Compiler
         public Node Tex3d { get; set; }
         public Node Geo { get; set; }       // null for single-arg form
         public bool Skip { get; set; }
+        public Node ElementId { get; set; } // optional `_id:` meta-arg
     }
 
     // ---- Expression value nodes (reference/01 §6.4) --------------------------
@@ -263,6 +275,8 @@ namespace Noisemaker.Hlsl.Compiler
     {
         public override NodeKind Kind { get { return NodeKind.String; } }
         public string Value { get; set; }   // raw, un-unescaped
+        public string VarRef { get; set; }  // set by substitute() so `_id:` rejects variable refs
+        internal int? LetIdOrigin { get; set; }
     }
 
     public sealed class BooleanNode : Node

@@ -33,6 +33,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text.RegularExpressions;
 using System.Text;
 using Noisemaker.Hlsl.Compiler.Graph;
 
@@ -71,6 +73,13 @@ namespace Noisemaker.Hlsl.Compiler
         private List<string> _searchOrder;
         private int _tempIndex;
         private const int MaxAutomationDepth = 8;
+        private static readonly Regex ElementIdRe = new Regex(@"^[A-Za-z][A-Za-z0-9_]*$", RegexOptions.Compiled);
+        private static readonly Regex Legacy1xShadersRe = new Regex(@"^1(?:\.(?:0|[1-9][0-9]*)){0,2}$", RegexOptions.Compiled);
+        private bool _isLegacy1x;
+        private sealed class ElementIdRecord { public string Id; public Node At; }
+        private readonly Dictionary<StepArgs, ElementIdRecord> _elementIdRecords = new Dictionary<StepArgs, ElementIdRecord>();
+        private readonly HashSet<int> _letIdUses = new HashSet<int>();
+        private int _letIdOrigins;
 
         private Validator(EffectRegistry reg) { _reg = reg; }
 
@@ -82,6 +91,8 @@ namespace Noisemaker.Hlsl.Compiler
         private ValidateResult Run(ProgramNode ast)
         {
             string render = ast.Render != null ? ast.Render.Name : null;
+            string shadersValue = ast.Shaders != null ? ast.Shaders.Value : null;
+            _isLegacy1x = !string.IsNullOrEmpty(shadersValue) && Legacy1xShadersRe.IsMatch(shadersValue);
             _searchOrder = ast.Namespace != null ? ast.Namespace.SearchOrder : null;
             if (_searchOrder == null || _searchOrder.Count == 0)
                 throw new Exception("Missing required 'search' directive. Every program must start with 'search <namespace>, ...' to specify namespace search order.");
@@ -101,14 +112,114 @@ namespace Noisemaker.Hlsl.Compiler
                 if (p != null) plans.Add(p);
             }
             DeclareVarsBefore(topLevelVars, int.MaxValue);
+            SettleElementIds(plans);
 
             return new ValidateResult
             {
                 Plans = plans,
                 Diagnostics = _diagnostics,
                 Render = render,
-                SearchNamespaces = new List<string>(_searchOrder)
+                SearchNamespaces = new List<string>(_searchOrder),
+                Shaders = shadersValue
             };
+        }
+
+        private void MarkLetIds(Node node)
+        {
+            if (node == null) return;
+            switch (node)
+            {
+                case CallNode c:
+                    if (c.Kwargs != null && c.Kwargs.TryGet("_id", out Node cid) && cid is StringNode csn && !csn.LetIdOrigin.HasValue)
+                        csn.LetIdOrigin = ++_letIdOrigins;
+                    foreach (Node a in c.Args) MarkLetIds(a);
+                    if (c.Kwargs != null) foreach (string k in c.Kwargs.Keys) MarkLetIds(c.Kwargs.Get(k));
+                    break;
+                case ReadNode r:
+                    if (r.ElementId is StringNode rsn && !rsn.LetIdOrigin.HasValue) rsn.LetIdOrigin = ++_letIdOrigins;
+                    MarkLetIds(r.Surface);
+                    break;
+                case Read3DNode r3:
+                    if (r3.ElementId is StringNode r3sn && !r3sn.LetIdOrigin.HasValue) r3sn.LetIdOrigin = ++_letIdOrigins;
+                    MarkLetIds(r3.Tex3d); MarkLetIds(r3.Geo);
+                    break;
+                case WriteNode w:
+                    if (w.ElementId is StringNode wsn && !wsn.LetIdOrigin.HasValue) wsn.LetIdOrigin = ++_letIdOrigins;
+                    MarkLetIds(w.Surface);
+                    break;
+                case Write3DNode w3:
+                    if (w3.ElementId is StringNode w3sn && !w3sn.LetIdOrigin.HasValue) w3sn.LetIdOrigin = ++_letIdOrigins;
+                    MarkLetIds(w3.Tex3d); MarkLetIds(w3.Geo);
+                    break;
+                case ChainNode ch:
+                    foreach (Node e in ch.Chain) MarkLetIds(e);
+                    break;
+            }
+        }
+
+        private void RecordElementId(Node idNode, Node element, StepArgs args)
+        {
+            if (idNode == null) return;
+            Node at = idNode.LocLine.HasValue ? idNode : element;
+            if (!(idNode is StringNode sn) || sn.VarRef != null || string.IsNullOrEmpty(sn.Value) || !ElementIdRe.IsMatch(sn.Value))
+            {
+                PushDiag("S001", at, "_id: takes a string literal of letters, digits and '_' that starts with a letter");
+                return;
+            }
+            string idVal = sn.Value;
+            args.Set("_id", ArgValue.OfString(idVal));
+            if (sn.LetIdOrigin.HasValue)
+            {
+                if (!_letIdUses.Add(sn.LetIdOrigin.Value))
+                {
+                    PushDiag("S011", at, "_id: \"" + idVal + "\" is in a 'let' value used more than once, so its uses would share one id");
+                    return;
+                }
+            }
+            _elementIdRecords[args] = new ElementIdRecord { Id = idVal, At = at };
+        }
+
+        private void RejectValueId(Node node)
+        {
+            Node idNode = null;
+            if (node is ReadNode rn) idNode = rn.ElementId;
+            else if (node is Read3DNode r3) idNode = r3.ElementId;
+            if (idNode != null)
+            {
+                Node at = idNode.LocLine.HasValue ? idNode : node;
+                PushDiag("S001", at, "_id: names a chain element, and a 'read()' or 'read3d()' passed as a value is not one");
+            }
+        }
+
+        private void SettleElementIds(List<Plan> plans)
+        {
+            var byId = new Dictionary<string, List<(Step step, ElementIdRecord rec)>>();
+            foreach (Plan plan in plans)
+            {
+                if (plan?.Chain == null) continue;
+                foreach (Step step in plan.Chain)
+                {
+                    if (step?.Args != null && _elementIdRecords.TryGetValue(step.Args, out ElementIdRecord rec))
+                    {
+                        if (!byId.TryGetValue(rec.Id, out var list))
+                        {
+                            list = new List<(Step, ElementIdRecord)>();
+                            byId[rec.Id] = list;
+                        }
+                        list.Add((step, rec));
+                    }
+                }
+            }
+            foreach (var kv in byId)
+            {
+                kv.Value.Sort((a, b) => a.step.Temp.CompareTo(b.step.Temp));
+                for (int i = 1; i < kv.Value.Count; i++)
+                {
+                    kv.Value[i].step.IdDuplicate = true;
+                    PushDiag("S010", kv.Value[i].rec.At,
+                        "Duplicate _id: \"" + kv.Key + "\": another element, compiled before this one, keeps it");
+                }
+            }
         }
 
         // --- diagnostics ----------------------------------------------------
@@ -164,7 +275,9 @@ namespace Noisemaker.Hlsl.Compiler
 
         private void ProcessVar(VarAssignNode v)
         {
-            Node expr = Substitute(Clone(v.Expr), new List<string> { v.Name });
+            Node cloned = Clone(v.Expr);
+            MarkLetIds(cloned);
+            Node expr = Substitute(cloned, new List<string> { v.Name });
             if (expr != null && IsStarterChain(expr))
             {
                 Node head = FirstChainCall(expr);
@@ -315,7 +428,7 @@ namespace Noisemaker.Hlsl.Compiler
             {
                 case null: return null;
                 case NumberNode n: copy = new NumberNode { Value = n.Value, VarRef = n.VarRef }; break;
-                case StringNode s: copy = new StringNode { Value = s.Value }; break;
+                case StringNode s: copy = new StringNode { Value = s.Value, VarRef = s.VarRef, LetIdOrigin = s.LetIdOrigin }; break;
                 case BooleanNode b: copy = new BooleanNode { Value = b.Value }; break;
                 case ColorNode c: copy = new ColorNode { Value = (double[])c.Value.Clone() }; break;
                 case IdentNode i: copy = new IdentNode { Name = i.Name, VarRef = i.VarRef }; break;
@@ -330,8 +443,8 @@ namespace Noisemaker.Hlsl.Compiler
                     break;
                 }
                 case FuncNode f: copy = new FuncNode { Src = f.Src }; break;
-                case ReadNode r: copy = new ReadNode { Surface = Clone(r.Surface), Skip = r.Skip }; break;
-                case Read3DNode r3: copy = new Read3DNode { Tex3d = Clone(r3.Tex3d), Geo = Clone(r3.Geo), Skip = r3.Skip }; break;
+                case ReadNode r: copy = new ReadNode { Surface = Clone(r.Surface), Skip = r.Skip, ElementId = Clone(r.ElementId) }; break;
+                case Read3DNode r3: copy = new Read3DNode { Tex3d = Clone(r3.Tex3d), Geo = Clone(r3.Geo), Skip = r3.Skip, ElementId = Clone(r3.ElementId) }; break;
                 case CallNode call: copy = CloneCall(call); break;
                 case ChainNode chain:
                 {
@@ -494,6 +607,7 @@ namespace Noisemaker.Hlsl.Compiler
             switch (n)
             {
                 case NumberNode x: x.VarRef = name; break;
+                case StringNode x: x.VarRef = name; break;
                 case IdentNode x: x.VarRef = name; break;
                 case MemberNode x: x.VarRef = name; break;
                 case OscillatorNode x: x.VarRef = name; break;
@@ -652,6 +766,7 @@ namespace Noisemaker.Hlsl.Compiler
                     var rdArgs = new StepArgs();
                     rdArgs.Set("tex", ArgValue.OfSurface(surface));
                     if (rd.Skip) rdArgs.Set("_skip", ArgValue.Of(true));
+                    if (rd.ElementId != null) RecordElementId(Substitute(rd.ElementId), rd, rdArgs);
                     var rdStep = new Step { Op = "_read", Args = rdArgs, From = null, Temp = rdIdx, Builtin = true, LeadingComments = original.LeadingComments };
                     chain.Add(rdStep);
                     current = rdIdx;
@@ -680,6 +795,7 @@ namespace Noisemaker.Hlsl.Compiler
                     rd3Args.Set("tex3d", ArgValue.OfSurface(tex3d));
                     rd3Args.Set("geo", ArgValue.OfSurface(geo));
                     if (r3.Skip) rd3Args.Set("_skip", ArgValue.Of(true));
+                    if (r3.ElementId != null) RecordElementId(Substitute(r3.ElementId), r3, rd3Args);
                     var rd3Step = new Step { Op = "_read3d", Args = rd3Args, From = null, Temp = rd3Idx, Builtin = true, LeadingComments = original.LeadingComments };
                     chain.Add(rd3Step);
                     current = rd3Idx;
@@ -693,6 +809,7 @@ namespace Noisemaker.Hlsl.Compiler
                     int wrIdx = _tempIndex++;
                     var wrArgs = new StepArgs();
                     wrArgs.Set("tex", ArgValue.OfSurface(surface));
+                    if (wn.ElementId != null) RecordElementId(Substitute(wn.ElementId), wn, wrArgs);
                     var wrStep = new Step { Op = "_write", Args = wrArgs, From = current, Temp = wrIdx, Builtin = true, LeadingComments = original.LeadingComments };
                     chain.Add(wrStep);
                     current = wrIdx;
@@ -719,6 +836,7 @@ namespace Noisemaker.Hlsl.Compiler
                     var wr3Args = new StepArgs();
                     wr3Args.Set("tex3d", ArgValue.OfSurface(tex3d));
                     wr3Args.Set("geo", ArgValue.OfSurface(geo));
+                    if (w3.ElementId != null) RecordElementId(Substitute(w3.ElementId), w3, wr3Args);
                     var wr3Step = new Step { Op = "_write3d", Args = wr3Args, From = current, Temp = wr3Idx, Builtin = true, LeadingComments = original.LeadingComments };
                     chain.Add(wr3Step);
                     current = wr3Idx;
@@ -829,8 +947,9 @@ namespace Noisemaker.Hlsl.Compiler
                 bool allowPassthroughRoot = allowStarterless && SurfacePassthroughCalls.Contains(opName);
                 if (starterlessRoot && !isStarter && !allowPassthroughRoot) { PushDiag("S005", original); continue; }
                 bool starterHasInput = isStarter && current != null;
-                int? fromInput = starterHasInput ? null : current;
-                if (starterHasInput) PushDiag("S005", original);
+                if (starterHasInput && _isLegacy1x) PushDiag("S005", original);
+                int? fromInput = (starterHasInput && _isLegacy1x) ? null : current;
+                List<string> authoredInputs = (starterHasInput && !_isLegacy1x) ? new List<string>() : null;
 
                 // Hook check (reference/02 §5.6) — staged. If a hook would be registered
                 // for this bare name, we must port it; we currently have no hook registry,
@@ -841,10 +960,30 @@ namespace Noisemaker.Hlsl.Compiler
                 // surface-arg subchains (mixer inputs) still see the ENCLOSING
                 // statement's write target — critical for `prev` inside a mixer input
                 // (reference/02 §5.3 / §6.1). Thread it through explicitly.
-                ResolveArgs(chain, spec, call, opName, original, args, writeName);
+                ResolveArgs(chain, spec, call, opName, original, args, writeName, authoredInputs);
 
                 int idx = _tempIndex++;
-                var step = new Step { Op = opName, Args = args, From = fromInput, Temp = idx, LeadingComments = original.LeadingComments };
+                var step = new Step
+                {
+                    Op = opName,
+                    Args = args,
+                    From = fromInput,
+                    Temp = idx,
+                    LeadingComments = original.LeadingComments
+                };
+                if (starterHasInput && !_isLegacy1x)
+                {
+                    step.InlineStarter = true;
+                    if (authoredInputs != null && authoredInputs.Count > 0)
+                        step.AuthoredInputs = authoredInputs;
+                }
+                if (call.Kwargs != null)
+                {
+                    HashSet<string> explicitSurfs = null;
+                    if (call.Kwargs.Has("heightTex")) { explicitSurfs = explicitSurfs ?? new HashSet<string>(); explicitSurfs.Add("heightTex"); }
+                    if (call.Kwargs.Has("diffuseTex")) { explicitSurfs = explicitSurfs ?? new HashSet<string>(); explicitSurfs.Add("diffuseTex"); }
+                    if (explicitSurfs != null) step.ExplicitSurfaceArgs = explicitSurfs;
+                }
                 chain.Add(step);
                 current = idx;
             }
@@ -853,7 +992,7 @@ namespace Noisemaker.Hlsl.Compiler
 
         // --- argument resolution (reference/02 §6) --------------------------
 
-        private void ResolveArgs(List<Step> chain, OpSpec spec, CallNode call, string opName, Node original, StepArgs args, string writeName)
+        private void ResolveArgs(List<Step> chain, OpSpec spec, CallNode call, string opName, Node original, StepArgs args, string writeName, List<string> authoredInputs = null)
         {
             OrderedKwargs kw = call.Kwargs;
             var seen = new HashSet<string>();
@@ -879,9 +1018,14 @@ namespace Noisemaker.Hlsl.Compiler
             for (int i = 0; i < specArgs.Count; i++)
             {
                 ParamDef def = specArgs[i];
-                Node node = (kw != null && kw.Has(def.Name)) ? kw.Get(def.Name)
+                Node rawNode = (kw != null && kw.Has(def.Name)) ? kw.Get(def.Name)
                     : (i < call.Args.Count ? call.Args[i] : null);
-                node = Substitute(node);
+                if (authoredInputs != null && rawNode != null &&
+                    (def.Type == "surface" || def.Type == "volume" || def.Type == "geometry"))
+                {
+                    authoredInputs.Add(def.Name);
+                }
+                Node node = Substitute(rawNode);
                 string argKey = def.Name;
 
                 // Color-splat special case (reference/02 §6 before per-type branch).
@@ -945,6 +1089,12 @@ namespace Noisemaker.Hlsl.Compiler
                 }
             }
 
+            // _id meta-arg (2.x element identity)
+            if (kw != null && kw.Has("_id"))
+            {
+                RecordElementId(Substitute(kw.Get("_id")), call, args);
+                seen.Add("_id");
+            }
             // _skip meta-arg (reference/02 §6.14).
             if (kw != null && kw.Has("_skip"))
             {
@@ -962,6 +1112,7 @@ namespace Noisemaker.Hlsl.Compiler
         // 6.1 surface
         private void ResolveSurfaceArg(List<Step> chain, ParamDef def, Node node, CallNode call, StepArgs args, string argKey, string writeName)
         {
+            if (node is ReadNode || node is Read3DNode) RejectValueId(node);
             if (node is StringNode)
             {
                 PushDiag("S001", node, "String literal not allowed for surface parameter '" + def.Name + "'");
@@ -1132,6 +1283,7 @@ namespace Noisemaker.Hlsl.Compiler
                 return;
             }
             SurfaceRef value = null;
+            if (node is ReadNode || node is Read3DNode) RejectValueId(node);
             NodeKind refKind = kind == "vol" ? NodeKind.VolRef : NodeKind.GeoRef;
             if (node is Read3DNode r3 && r3.Tex3d != null && r3.Geo == null)
             {
@@ -1173,6 +1325,29 @@ namespace Noisemaker.Hlsl.Compiler
             args.Set(argKey, DefaultArg(def));
         }
 
+        private ArgValue CoerceDiscreteIntArg(double raw, ParamDef def, Node node, CallNode call)
+        {
+            double? minV = def.HasMin ? (double?)def.Min : null;
+            double? maxV = def.HasMax ? (double?)def.Max : null;
+            var res = DiscreteInt.Coerce(raw, minV, maxV);
+            if (!res.Ok)
+            {
+                string rawStr = double.IsNaN(raw) ? "NaN" : (double.IsPositiveInfinity(raw) ? "Infinity" : (double.IsNegativeInfinity(raw) ? "-Infinity" : raw.ToString(CultureInfo.InvariantCulture)));
+                string detail = res.Reason == "non_finite"
+                    ? "Integer parameter '" + def.Name + "' in " + call.Name + "() requires a finite number (got " + rawStr + ")"
+                    : "Integer parameter '" + def.Name + "' in " + call.Name + "() must round to an exact integer within |value| < " + DiscreteInt.ExactIntLimit + " (got " + rawStr + ")";
+                PushDiag("S016", node, detail);
+                return DefaultArg(def);
+            }
+            if (res.Clamped)
+            {
+                PushDiag("S002", node, "Argument out of range for '" + def.Name + "' in " + call.Name + "() (got " +
+                    res.Rounded.ToString(CultureInfo.InvariantCulture) + ", clamped to " +
+                    res.Value.ToString(CultureInfo.InvariantCulture) + ")");
+            }
+            return ArgValue.Of(res.Value);
+        }
+
         // 6.10 numeric (float/int/unknown). Automation descriptors are compiled
         // recursively into graph data; Func and state-value args remain staged.
         private void ResolveNumericArg(ParamDef def, Node node, CallNode call, StepArgs args, string argKey)
@@ -1186,6 +1361,11 @@ namespace Noisemaker.Hlsl.Compiler
             if (node is NumberNode || node is BooleanNode)
             {
                 double value = node is BooleanNode b ? (b.Value ? 1 : 0) : ((NumberNode)node).Value;
+                if (def.Type == "int")
+                {
+                    args.Set(argKey, CoerceDiscreteIntArg(value, def, node, call));
+                    return;
+                }
                 double clamped = Clamp(value, def);
                 if (clamped != value)
                     PushDiag("S002", node, "Argument out of range for '" + def.Name + "' in " + call.Name + "() (got " + value + ", clamped to " + clamped + ")");
@@ -1205,6 +1385,11 @@ namespace Noisemaker.Hlsl.Compiler
                 double? cur = ResolveEnumNumber(mn.Path);
                 if (cur.HasValue)
                 {
+                    if (def.Type == "int")
+                    {
+                        args.Set(argKey, CoerceDiscreteIntArg(cur.Value, def, node, call));
+                        return;
+                    }
                     double v = Clamp(cur.Value, def);
                     if (v != cur.Value) PushDiag("S002", node, "Argument out of range for '" + def.Name + "' in " + call.Name + "() (got " + cur.Value + ", clamped to " + v + ")");
                     args.Set(argKey, ArgValue.Of(v));
@@ -1219,13 +1404,13 @@ namespace Noisemaker.Hlsl.Compiler
                 List<string> prefix = EnumPaths.NormalizeMemberPath(def.Enum);
                 List<string> path = prefix != null ? new List<string>(prefix) { ie.Name } : new List<string> { ie.Name };
                 double? resolved = ResolveEnumNumber(path);
-                if (resolved.HasValue) args.Set(argKey, ArgValue.Of(Clamp(resolved.Value, def)));
+                if (resolved.HasValue) args.Set(argKey, def.Type == "int" ? CoerceDiscreteIntArg(resolved.Value, def, node, call) : ArgValue.Of(Clamp(resolved.Value, def)));
                 else { PushDiag("S003", node); args.Set(argKey, DefaultArg(def)); }
                 return;
             }
             if (node is IdentNode ic && def.Choices != null)
             {
-                if (def.Choices.TryGetValue(ic.Name, out double cv)) args.Set(argKey, ArgValue.Of(Clamp(cv, def)));
+                if (def.Choices.TryGetValue(ic.Name, out double cv)) args.Set(argKey, def.Type == "int" ? CoerceDiscreteIntArg(cv, def, node, call) : ArgValue.Of(Clamp(cv, def)));
                 else { PushDiag("S003", node); args.Set(argKey, DefaultArg(def)); }
                 return;
             }
@@ -1788,6 +1973,55 @@ namespace Noisemaker.Hlsl.Compiler
             if (!name.StartsWith(prefix, StringComparison.Ordinal)) return false;
             char d = name[prefix.Length];
             return d >= '0' && d <= '7';
+        }
+    }
+
+    // Discrete integer coercion matching ECMAScript Math.round in binary64,
+    // round-before-clamp, -0.0 -> +0.0 normalization, and S016 refusal for non-finite
+    // values or |rounded| >= 2^24.
+    public readonly struct DiscreteIntResult
+    {
+        public readonly bool Ok;
+        public readonly double Value;
+        public readonly double Rounded;
+        public readonly bool Clamped;
+        public readonly string Reason;
+
+        public DiscreteIntResult(bool ok, double value, double rounded, bool clamped, string reason)
+        {
+            Ok = ok; Value = value; Rounded = rounded; Clamped = clamped; Reason = reason;
+        }
+    }
+
+    public static class DiscreteInt
+    {
+        public const int ExactIntLimit = 16777216; // 2^24
+        private const double Two52 = 4503599627370496.0; // 2^52
+
+        public static double JsRound(double x)
+        {
+            if (double.IsNaN(x) || double.IsInfinity(x)) return double.NaN;
+            if (x == 0.0) return 0.0;
+            if (x >= Two52 || x <= -Two52) return x;
+            double f = Math.Floor(x);
+            double r = (x - f) >= 0.5 ? (f + 1.0) : f;
+            return r == 0.0 ? 0.0 : r;
+        }
+
+        public static DiscreteIntResult Coerce(double value, double? minVal = null, double? maxVal = null)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value))
+                return new DiscreteIntResult(false, 0.0, double.NaN, false, "non_finite");
+            double rounded = JsRound(value);
+            if (double.IsNaN(rounded) || double.IsInfinity(rounded))
+                return new DiscreteIntResult(false, 0.0, double.NaN, false, "non_finite");
+            if (rounded <= -ExactIntLimit || rounded >= ExactIntLimit)
+                return new DiscreteIntResult(false, 0.0, rounded, false, "out_of_exact_range");
+            double clamped = rounded;
+            if (minVal.HasValue && clamped < minVal.Value) clamped = minVal.Value;
+            if (maxVal.HasValue && clamped > maxVal.Value) clamped = maxVal.Value;
+            if (clamped == 0.0) clamped = 0.0;
+            return new DiscreteIntResult(true, clamped, rounded, clamped != rounded, null);
         }
     }
 }

@@ -22,6 +22,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Noisemaker.Hlsl.Compiler.Graph;
 
 namespace Noisemaker.Hlsl.Compiler
@@ -62,6 +63,10 @@ namespace Noisemaker.Hlsl.Compiler
         // this id so multiple particle pipelines in one program don't collide. null when
         // no particle pipeline is active. Reset per chain.
         private string _currentParticlePipelineId;
+        private string _currentParticleHeightTex;
+        private string _currentParticleDiffuseTex;
+        private int _currentParticleFieldActive;
+        private int _currentParticleDiffuseActive;
         private string _currentInputXyz;   // agent-state cursors (reference/03 §4.10)
         private string _currentInputVel;
         private string _currentInputRgba;
@@ -71,27 +76,51 @@ namespace Noisemaker.Hlsl.Compiler
         private string _currentInput3d;
         private string _currentInputGeo;
 
-        // PRIVATE STATE (noisemaker@cf95f49c). Per chain: the effects that name each
-        // global_ texture, and the first node that sizes private state from each
-        // chain-scoped sizing param. Per effect step: its node, its instance scope (the
-        // chain scope for the first instance of an effect in the chain, else the chain
-        // scope plus its node) and the textures it owns (declared or written).
+        // 2.x cooperating groups, private-global isolation, element `_id:`, inline starters,
+        // and particle surface forwarding (with `shaders 1*` legacy fallback).
+        private static readonly Regex Legacy1xShadersRe = new Regex(@"^1(?:\.(?:0|[1-9][0-9]*)){0,2}$", RegexOptions.Compiled);
+        private static readonly HashSet<string> GroupOwnerRoles = new HashSet<string> { "owner", "writer", "host-filled" };
+        private readonly bool _legacy1x;
+        private sealed class CoopGroupInfo { public string ScopeId; public int? OwnerStep; }
+        private sealed class CoopGroupResource { public string Group; public string Role; public string ResourceRole; }
+        private Dictionary<string, CoopGroupInfo> _chainCooperatingGroups;
+        private Dictionary<string, string> _seenPrivateGlobals;
+        private Dictionary<string, string> _nodePrivateScopes;
         private Dictionary<string, HashSet<EffectDefinition>> _globalTextureUsers;
         private Dictionary<string, string> _sizeParamOwners;
         private string _scopeNodeId;
         private string _instanceScopeId;
+        private string _stateKey;
+        private string _stateId;
+        private EffectDefinition _currentEffectDef;
+        private bool _createsParticleTextures;
+        private Dictionary<string, string> _inlineBoundInputs;
+        private Dictionary<string, double> _stepColorModeUniforms;
+        private bool _inheritsUpstreamVolumeSize;
+        private bool _ownsVolumeSize;
         private HashSet<string> _ownedTextures;
 
-        private Expander(List<Plan> plans, string render, EffectRegistry reg)
+        public static string ElementStateKey(string identity, string op)
+        {
+            return "id_" + identity + "@" + op;
+        }
+
+        private static bool IsLegacy1xEdition(ValidateResult validated)
+        {
+            return validated != null && !string.IsNullOrEmpty(validated.Shaders) && Legacy1xShadersRe.IsMatch(validated.Shaders);
+        }
+
+        private Expander(List<Plan> plans, string render, EffectRegistry reg, bool legacy1x)
         {
             _plans = plans;
             _render = render;
             _reg = reg;
+            _legacy1x = legacy1x;
         }
 
         public static ExpandResult Expand(ValidateResult validated, EffectRegistry reg)
         {
-            return new Expander(validated.Plans, validated.Render, reg).Run();
+            return new Expander(validated.Plans, validated.Render, reg, IsLegacy1xEdition(validated)).Run();
         }
 
         private ExpandResult Run()
@@ -117,9 +146,15 @@ namespace Noisemaker.Hlsl.Compiler
             string chainScopeId = "chain_" + planIndex;
             // A particle pipeline is scoped to its chain (begins with pointsEmit here).
             _currentParticlePipelineId = null;
+            _currentParticleHeightTex = null;
+            _currentParticleDiffuseTex = null;
+            _currentParticleFieldActive = 0;
+            _currentParticleDiffuseActive = 0;
             _currentInputXyz = _currentInputVel = _currentInputRgba = null;
             _currentInput3d = _currentInputGeo = null;
-            _globalTextureUsers = CollectGlobalTextureUsers(plan.Chain);
+            _chainCooperatingGroups = _legacy1x ? new Dictionary<string, CoopGroupInfo>() : CollectChainCooperatingGroups(plan.Chain, chainScopeId);
+            _globalTextureUsers = _legacy1x ? CollectGlobalTextureUsers(plan.Chain) : new Dictionary<string, HashSet<EffectDefinition>>();
+            _seenPrivateGlobals = new Dictionary<string, string>();
             _sizeParamOwners = new Dictionary<string, string>();
             var seenEffects = new HashSet<EffectDefinition>();
 
@@ -266,24 +301,79 @@ namespace Noisemaker.Hlsl.Compiler
                 if (effectDef == null) { _result.Errors.Add("Effect '" + effectName + "' not found"); continue; }
 
                 string nodeId = "node_" + step.Temp;
-                // The first instance of an effect in the chain keeps the legacy IDs. A
-                // further instance gives its private state a node suffix; textures that
-                // different effects share keep the chain scope.
+                ArgValue idArg = step.Args.Get("_id");
+                string identity = (idArg != null && idArg.Kind == ArgKind.String && !string.IsNullOrEmpty(idArg.String) && !step.IdDuplicate)
+                    ? idArg.String : null;
+                string stateKey = identity != null ? ElementStateKey(identity, effectName) : null;
+                string stateId = stateKey ?? nodeId;
                 _scopeNodeId = nodeId;
-                _instanceScopeId = seenEffects.Contains(effectDef) ? chainScopeId + "_" + nodeId : chainScopeId;
-                seenEffects.Add(effectDef);
+                _stateKey = stateKey;
+                _stateId = stateId;
+                _currentEffectDef = effectDef;
+                _nodePrivateScopes = new Dictionary<string, string>();
+                if (_legacy1x)
+                {
+                    _instanceScopeId = stateKey ?? (seenEffects.Contains(effectDef) ? chainScopeId + "_" + nodeId : chainScopeId);
+                    seenEffects.Add(effectDef);
+                }
+                else
+                {
+                    _instanceScopeId = stateKey ?? chainScopeId;
+                }
                 _ownedTextures = OwnedTextures(effectDef);
                 var scopedParamMap = new OrderedMap<string, string>();
 
-                // §4.4 step 1: particle-pipeline scope detection. An effect that defines
-                // global_xyz state (pointsEmit) STARTS a new particle pipeline; its state
-                // textures (and those of downstream flow/physical/pointsRender in the same
-                // chain) are scoped by this nodeId. Reset the agent-state cursors.
-                if (effectDef.Textures != null && effectDef.Textures.Kind == JsonKind.Object &&
-                    effectDef.Textures.Has("global_xyz"))
+                bool createsParticleTextures = effectDef.Textures != null && effectDef.Textures.Kind == JsonKind.Object &&
+                    effectDef.Textures.Has("global_xyz");
+                _createsParticleTextures = createsParticleTextures;
+                if (createsParticleTextures)
                 {
-                    _currentParticlePipelineId = nodeId;
+                    _currentParticlePipelineId = stateId;
                     _currentInputXyz = _currentInputVel = _currentInputRgba = null;
+                }
+
+                // 2.x inline starter input binding: bind upstream texture to first unset matching input.
+                var inlineBoundInputs = new Dictionary<string, string>();
+                if (!_legacy1x && step.InlineStarter && step.From.HasValue)
+                {
+                    string prevNodeId = "node_" + step.From.Value;
+                    string upstream2d = _textureMap.TryGetValue(prevNodeId + "_out", out string u2) ? u2 : currentInput;
+                    string upstream3d = _textureMap.TryGetValue(prevNodeId + "_out3d", out string u3) ? u3 : _currentInput3d;
+                    string upstreamGeo = _textureMap.TryGetValue(prevNodeId + "_outGeo", out string ug) ? ug : _currentInputGeo;
+                    var authoredSet = step.AuthoredInputs != null ? new HashSet<string>(step.AuthoredInputs) : new HashSet<string>();
+                    bool bound2d = false, bound3d = false, boundGeo = false;
+                    if (effectDef.Globals != null && effectDef.Globals.Kind == JsonKind.Object)
+                    {
+                        foreach (var gkv in effectDef.Globals.AsObject)
+                        {
+                            if (authoredSet.Contains(gkv.Key) || gkv.Value == null || gkv.Value.Kind != JsonKind.Object) continue;
+                            string gtype = StrOf(gkv.Value, "type");
+                            if (gtype == "surface" && !bound2d && upstream2d != null) { inlineBoundInputs[gkv.Key] = upstream2d; bound2d = true; }
+                            else if (gtype == "volume" && !bound3d && upstream3d != null) { inlineBoundInputs[gkv.Key] = upstream3d; bound3d = true; }
+                            else if (gtype == "geometry" && !boundGeo && upstreamGeo != null) { inlineBoundInputs[gkv.Key] = upstreamGeo; boundGeo = true; }
+                        }
+                    }
+                }
+                _inlineBoundInputs = inlineBoundInputs;
+
+                bool declaresVolumeSize = effectDef.Globals != null && effectDef.Globals.Kind == JsonKind.Object && effectDef.Globals.Has("volumeSize");
+                _inheritsUpstreamVolumeSize = declaresVolumeSize && _currentInput3d != null && !step.InlineStarter && pipelineUniforms.ContainsKey("volumeSize");
+                _ownsVolumeSize = declaresVolumeSize && !_inheritsUpstreamVolumeSize;
+
+                if (createsParticleTextures)
+                {
+                    _currentParticleHeightTex = null;
+                    _currentParticleDiffuseTex = null;
+                    _currentParticleFieldActive = 0;
+                    _currentParticleDiffuseActive = 0;
+                    pipelineUniforms.Remove("fieldActive");
+                    pipelineUniforms.Remove("diffuseActive");
+                    string hRes = inlineBoundInputs.TryGetValue("heightTex", out string ih) ? ih
+                        : (step.Args.Has("heightTex") ? ResolveSurfaceArg(step.Args.Get("heightTex"), currentInput) : null);
+                    if (hRes != null) { _currentParticleHeightTex = hRes; _currentParticleFieldActive = 1; }
+                    string dRes = inlineBoundInputs.TryGetValue("diffuseTex", out string idf) ? idf
+                        : (step.Args.Has("diffuseTex") ? ResolveSurfaceArg(step.Args.Get("diffuseTex"), currentInput) : null);
+                    if (dRes != null) { _currentParticleDiffuseTex = dRes; _currentParticleDiffuseActive = 1; }
                 }
 
                 // --- compile-time defines (reference/03 §4.5) ---
@@ -305,12 +395,13 @@ namespace Noisemaker.Hlsl.Compiler
                 }
 
                 // --- globals -> pipelineUniforms defaults + colorMode (reference/03 §4.7) ---
-                ApplyGlobalDefaults(effectDef, step, pipelineUniforms);
+                _stepColorModeUniforms = new Dictionary<string, double>();
+                var colorModeControlled = new HashSet<string>();
+                ApplyGlobalDefaults(effectDef, step, pipelineUniforms, colorModeControlled);
 
                 // --- args two passes (reference/03 §4.8) ---
-                var colorModeControlled = new HashSet<string>();
                 ArgsFirstPass(effectDef, step, pipelineUniforms, colorModeControlled);
-                ArgsSecondPass(effectDef, step, pipelineUniforms, colorModeControlled, currentInput3dPresent: _currentInput3d != null);
+                ArgsSecondPass(effectDef, step, pipelineUniforms, colorModeControlled);
 
                 // --- per-pass expansion (reference/03 §4.9) ---
                 ExpandPasses(effectDef, step, nodeId, defineSuffix, defines, plan, pipelineUniforms, scopedParamMap,
@@ -336,27 +427,18 @@ namespace Noisemaker.Hlsl.Compiler
                     else
                     {
                         string vtid = internalTex.StartsWith("global_")
-                            ? ScopeChainTex(internalTex, chainScopeId) : nodeId + "_" + internalTex;
+                            ? ScopeChainTex(internalTex, chainScopeId) : stateId + "_" + internalTex;
                         _textureMap[nodeId + "_out"] = vtid;
                         currentInput = vtid;
                     }
                 }
-                // §4.10: 3D cursor update from this node's pass output (expander.js 1031-1035).
-                // Note: geo has NO `_outGeo` cursor pickup here — currentInputGeo only updates via
-                // the explicit outputGeo declaration below (matches expander.js verbatim).
                 if (_textureMap.TryGetValue(nodeId + "_out3d", out string oTex3d)) _currentInput3d = oTex3d;
-                // §4.10: agent-state cursors update from this node's pass outputs.
                 if (_textureMap.TryGetValue(nodeId + "_outXyz", out string oXyz)) _currentInputXyz = oXyz;
                 if (_textureMap.TryGetValue(nodeId + "_outVel", out string oVel)) _currentInputVel = oVel;
                 if (_textureMap.TryGetValue(nodeId + "_outRgba", out string oRgba)) _currentInputRgba = oRgba;
-                // §4.10: effect-level agent-state passthrough declarations (only when a pass
-                // did not already produce the corresponding _out*).
-                ApplyAgentPassthrough(effectDef.OutputXyz, nodeId + "_outXyz", nodeId, chainScopeId, "inputXyz", ref _currentInputXyz);
-                ApplyAgentPassthrough(effectDef.OutputVel, nodeId + "_outVel", nodeId, chainScopeId, "inputVel", ref _currentInputVel);
-                ApplyAgentPassthrough(effectDef.OutputRgba, nodeId + "_outRgba", nodeId, chainScopeId, "inputRgba", ref _currentInputRgba);
-                // §4.10: effect-level 3D output passthrough (expander.js 1050-1072). Only when a
-                // pass did not already produce _out3d. "inputTex3d" reuses the live 3D cursor;
-                // else global_→chain-scope, else node-local.
+                ApplyAgentPassthrough(effectDef.OutputXyz, nodeId + "_outXyz", stateId, chainScopeId, "inputXyz", ref _currentInputXyz);
+                ApplyAgentPassthrough(effectDef.OutputVel, nodeId + "_outVel", stateId, chainScopeId, "inputVel", ref _currentInputVel);
+                ApplyAgentPassthrough(effectDef.OutputRgba, nodeId + "_outRgba", stateId, chainScopeId, "inputRgba", ref _currentInputRgba);
                 if (effectDef.OutputTex3d != null && !_textureMap.ContainsKey(nodeId + "_out3d"))
                 {
                     string internalTex = effectDef.OutputTex3d;
@@ -367,13 +449,11 @@ namespace Noisemaker.Hlsl.Compiler
                     else
                     {
                         string vtid = internalTex.StartsWith("global_")
-                            ? ScopeChainTex(internalTex, chainScopeId) : nodeId + "_" + internalTex;
+                            ? ScopeChainTex(internalTex, chainScopeId) : stateId + "_" + internalTex;
                         _textureMap[nodeId + "_out3d"] = vtid;
                         _currentInput3d = vtid;
                     }
                 }
-                // §4.10: effect-level geo passthrough (expander.js 1074-1089). "inputGeo" reuses
-                // the live geo cursor; else node-scope ONLY (no global_ handling, per reference).
                 if (effectDef.OutputGeo != null)
                 {
                     string geoTex = effectDef.OutputGeo;
@@ -383,7 +463,7 @@ namespace Noisemaker.Hlsl.Compiler
                     }
                     else
                     {
-                        string vgid = nodeId + "_" + geoTex;
+                        string vgid = stateId + "_" + geoTex;
                         _textureMap[nodeId + "_outGeo"] = vgid;
                         _currentInputGeo = vgid;
                     }
@@ -505,31 +585,35 @@ namespace Noisemaker.Hlsl.Compiler
             {
                 string texName = kv.Key;
                 JsonValue specJson = kv.Value;
-                bool isParticle = IsParticleTex(texName);
+                CoopGroupResource groupDecl = _legacy1x ? null : FindCooperatingGroupResource(effectDef, texName);
+                bool isParticle = _legacy1x ? IsParticleTex(texName) : (groupDecl != null && groupDecl.Group == "particles");
                 bool particleScoped = isParticle && _currentParticlePipelineId != null;
 
-                // §6.1 virtualTexId: particle+active → pipeline-scoped; global_ → private
-                // state gets the instance scope, shared state the chain scope; else node-local.
                 string virtualTexId;
-                if (particleScoped) virtualTexId = texName + "_" + _currentParticlePipelineId;
-                else if (texName.StartsWith("global_")) virtualTexId = texName + "_" + GlobalScope(texName, chainScopeId);
-                else virtualTexId = nodeId + "_" + texName;
+                if (texName.StartsWith("global_")) virtualTexId = ScopeChainTex(texName, chainScopeId);
+                else virtualTexId = _stateId + "_" + texName;
 
                 TextureSpec spec = ParseTextureSpec(specJson, false);
                 bool hasParamRef = DimReferencesParam(spec.Width) || DimReferencesParam(spec.Height);
-                // §6.3 shouldScopeParams + scope suffix (particle id when the texture is a
-                // particle texture, else the chain scope).
                 bool shouldScopeParams = particleScoped || (!particleScoped && texName.StartsWith("global_")) ||
                                          (_currentParticlePipelineId != null && !texName.StartsWith("global_")) ||
                                          hasParamRef;
                 string scopeSuffix = particleScoped ? _currentParticlePipelineId : chainScopeId;
                 if (shouldScopeParams)
                 {
-                    // A chain-scoped sizing param is claimed by the first node that sizes
-                    // from it; a later node that sizes private state from it gets its own.
                     bool isPrivateTex = !texName.StartsWith("global_") || IsPrivateGlobal(texName);
                     Func<string, bool, string> chainSizeParam = (scopedParam, inherit) =>
-                        particleScoped || inherit ? scopedParam : ClaimSizeParam(scopedParam, isPrivateTex);
+                    {
+                        if (particleScoped || inherit) return scopedParam;
+                        if (_stateKey != null && isPrivateTex)
+                        {
+                            string tail = "_" + scopeSuffix;
+                            string prefix = scopedParam.EndsWith(tail, StringComparison.Ordinal)
+                                ? scopedParam.Substring(0, scopedParam.Length - tail.Length) : scopedParam;
+                            return prefix + "_" + _stateKey;
+                        }
+                        return ClaimSizeParam(scopedParam, isPrivateTex);
+                    };
                     spec.Width = ScopeDimSpec(spec.Width, scopeSuffix, scopedParamMap, texName, chainSizeParam);
                     spec.Height = ScopeDimSpec(spec.Height, scopeSuffix, scopedParamMap, texName, chainSizeParam);
                 }
@@ -538,9 +622,6 @@ namespace Noisemaker.Hlsl.Compiler
         }
 
         // --- 3D texture specs (reference/03 §4.4 step 4 / §6.2) -------------
-        // Same naming convention as 2D: global_ → chain-scoped; else node-local. Each spec is
-        // copied with is3D:true (expander.js lines 498-510). No param-scoping here — the
-        // reference does not scope textures3d dims (matches expander.js verbatim).
         private void CollectTextures3d(EffectDefinition effectDef, string nodeId, string chainScopeId)
         {
             if (effectDef.Textures3d == null || effectDef.Textures3d.Kind != JsonKind.Object) return;
@@ -548,7 +629,7 @@ namespace Noisemaker.Hlsl.Compiler
             {
                 string texName = kv.Key;
                 string virtualTexId = texName.StartsWith("global_")
-                    ? ScopeChainTex(texName, chainScopeId) : nodeId + "_" + texName;
+                    ? ScopeChainTex(texName, chainScopeId) : _stateId + "_" + texName;
                 TextureSpec spec = ParseTextureSpec(kv.Value, true);
                 spec.Is3D = true;
                 _result.TextureSpecs.Add(virtualTexId, spec);
@@ -557,7 +638,8 @@ namespace Noisemaker.Hlsl.Compiler
 
         // --- globals defaults + colorMode (reference/03 §4.7) ---------------
 
-        private void ApplyGlobalDefaults(EffectDefinition effectDef, Step step, OrderedMap<string, UniformValue> pipe)
+        private void ApplyGlobalDefaults(EffectDefinition effectDef, Step step, OrderedMap<string, UniformValue> pipe,
+                                         HashSet<string> colorModeControlled)
         {
             if (effectDef.Globals == null || effectDef.Globals.Kind != JsonKind.Object) return;
             foreach (var kv in effectDef.Globals.AsObject)
@@ -568,7 +650,8 @@ namespace Noisemaker.Hlsl.Compiler
                 JsonValue dflt = def.Get("default");
                 if (uniform != null && dflt != null && dflt.Kind != JsonKind.Null)
                 {
-                    if (!pipe.ContainsKey(uniform))
+                    bool resetOwnVol = uniform == "volumeSize" && _ownsVolumeSize;
+                    if (resetOwnVol || !pipe.ContainsKey(uniform))
                     {
                         UniformValue val = ResolveDefaultUniform(def, dflt);
                         if (val != null) pipe.Add(uniform, val);
@@ -578,10 +661,27 @@ namespace Noisemaker.Hlsl.Compiler
                 string colorModeUniform = StrOf(def, "colorModeUniform");
                 if (type == "surface" && colorModeUniform != null)
                 {
-                    if (!step.Args.Has(globalName))
+                    if (_inlineBoundInputs.ContainsKey(globalName))
+                    {
+                        _stepColorModeUniforms[colorModeUniform] = 1.0;
+                        if (!IsParticleForwardedFlag(globalName, colorModeUniform))
+                            pipe.Add(colorModeUniform, UniformValue.Of(1.0));
+                        colorModeControlled.Add(colorModeUniform);
+                    }
+                    else if (ShouldInheritParticleSurface(effectDef, step, globalName))
+                    {
+                        if (globalName == "heightTex" && colorModeUniform == "fieldActive")
+                            _stepColorModeUniforms["fieldActive"] = _currentParticleFieldActive;
+                        else if (globalName == "diffuseTex" && colorModeUniform == "diffuseActive")
+                            _stepColorModeUniforms["diffuseActive"] = _currentParticleDiffuseActive;
+                    }
+                    else if (!step.Args.Has(globalName))
                     {
                         bool isNone = dflt != null && dflt.Kind == JsonKind.String && dflt.AsString == "none";
-                        pipe.Add(colorModeUniform, UniformValue.Of((double)(isNone ? 0 : 1)));
+                        double activeVal = isNone ? 0.0 : 1.0;
+                        _stepColorModeUniforms[colorModeUniform] = activeVal;
+                        if (!IsParticleForwardedFlag(globalName, colorModeUniform))
+                            pipe.Add(colorModeUniform, UniformValue.Of(activeVal));
                     }
                 }
             }
@@ -594,14 +694,29 @@ namespace Noisemaker.Hlsl.Compiler
         {
             foreach (string argName in step.Args.Keys)
             {
+                if (ShouldInheritParticleSurface(effectDef, step, argName))
+                {
+                    string cmu = GlobalColorModeUniform(effectDef, argName);
+                    if (cmu != null) colorModeControlled.Add(cmu);
+                    continue;
+                }
                 ArgValue arg = step.Args.Get(argName);
-                if (arg != null && arg.Kind == ArgKind.Surface && IsTextureArgKind(arg.Surface.Kind))
+                bool isSurfaceVal = (arg != null && arg.Kind == ArgKind.Surface && IsTextureArgKind(arg.Surface.Kind))
+                    || (arg != null && arg.Kind == ArgKind.String && effectDef.Globals != null
+                        && effectDef.Globals.Kind == JsonKind.Object && effectDef.Globals.Has(argName)
+                        && StrOf(effectDef.Globals.Get(argName), "type") == "surface");
+                if (isSurfaceVal)
                 {
                     string colorModeUniform = GlobalColorModeUniform(effectDef, argName);
                     if (colorModeUniform != null)
                     {
-                        bool isNone = arg.Surface.Name == "none";
-                        pipe.Add(colorModeUniform, UniformValue.Of((double)(isNone ? 0 : 1)));
+                        bool isNone = !_inlineBoundInputs.ContainsKey(argName) &&
+                            ((arg.Kind == ArgKind.String && arg.String == "none") ||
+                             (arg.Kind == ArgKind.Surface && arg.Surface.Name == "none"));
+                        double activeVal = isNone ? 0.0 : 1.0;
+                        _stepColorModeUniforms[colorModeUniform] = activeVal;
+                        if (!IsParticleForwardedFlag(argName, colorModeUniform))
+                            pipe.Add(colorModeUniform, UniformValue.Of(activeVal));
                         colorModeControlled.Add(colorModeUniform);
                     }
                 }
@@ -609,18 +724,16 @@ namespace Noisemaker.Hlsl.Compiler
         }
 
         private void ArgsSecondPass(EffectDefinition effectDef, Step step, OrderedMap<string, UniformValue> pipe,
-                                    HashSet<string> colorModeControlled, bool currentInput3dPresent)
+                                    HashSet<string> colorModeControlled)
         {
             foreach (string argName in step.Args.Keys)
             {
                 ArgValue arg = step.Args.Get(argName);
                 if (arg != null && arg.Kind == ArgKind.Surface && IsTextureArgKind(arg.Surface.Kind)) continue;
-                if (argName == "_skip") continue;
+                if (argName == "_skip" || argName == "_id" || argName == "_seed") continue;
                 string uniformName = GlobalUniformName(effectDef, argName) ?? argName;
                 if (colorModeControlled.Contains(uniformName)) continue;
-                // §4.8 / §9 hazard 9: inherit upstream volumeSize when this effect reads a 3D
-                // input — skip writing this effect's own volumeSize arg (expander.js 606-608).
-                if (uniformName == "volumeSize" && currentInput3dPresent && pipe.ContainsKey("volumeSize")) continue;
+                if (uniformName == "volumeSize" && _inheritsUpstreamVolumeSize) continue;
                 UniformValue v = ArgToUniform(arg);
                 if (v != null) pipe.Add(uniformName, v);
             }
@@ -696,10 +809,8 @@ namespace Noisemaker.Hlsl.Compiler
                     LoopGroupId = _activeLoopGroupId,
                     LoopIterations = _activeLoopGroupId != 0 ? _activeLoopIterations : 0
                 };
-                // §4.9 step 3 / §9 hazard 9: a 3D consumer pass inherits the upstream volume's
-                // size — flag it so the backend skips re-applying a stale local volumeSize
-                // (expander.js 666-668). Gated on currentInput3d AND an inherited volumeSize.
-                if (_currentInput3d != null && pipe.ContainsKey("volumeSize"))
+                if (_stateKey != null) pass.StateId = _stateKey;
+                if (_inheritsUpstreamVolumeSize)
                     pass.InheritsVolumeSize = true;
                 int? drawBuffers = NullableInt(passDef, "drawBuffers");
                 if (drawBuffers.HasValue) pass.DrawBuffers = drawBuffers;
@@ -820,8 +931,10 @@ namespace Noisemaker.Hlsl.Compiler
                     }
                 }
 
-                // pass.uniforms = { ...pipelineUniforms }, minus THIS effect's define-globals
+                // pass.uniforms = { ...pipelineUniforms, ...stepColorModeUniforms }, minus THIS effect's define-globals
                 foreach (var u in pipe) if (!defineKeys.Contains(u.Key)) pass.Uniforms.Add(u.Key, u.Value);
+                foreach (var cm in _stepColorModeUniforms)
+                    if (!defineKeys.Contains(cm.Key)) pass.Uniforms.Add(cm.Key, UniformValue.Of(cm.Value));
 
                 // defaults fill (reference/03 §4.9 step 5)
                 if (effectDef.Globals != null && effectDef.Globals.Kind == JsonKind.Object)
@@ -849,20 +962,26 @@ namespace Noisemaker.Hlsl.Compiler
                         if ((type == "float" || type == "int") && !hasChoices)
                             pass.UniformSpecs.Add(uniform, new UniformSpec
                             {
+                                Type = type,
                                 Min = NumOr(def, "min", 0),
                                 Max = NumOr(def, "max", 100)
                             });
-                        else if (type == "int" && hasChoices && conditionalUniforms.Contains(uniform))
+                        else if (type == "int" && hasChoices)
                         {
-                            bool hasRange = def.Get("min") != null && def.Get("min").Kind == JsonKind.Number
-                                         && def.Get("max") != null && def.Get("max").Kind == JsonKind.Number;
-                            pass.UniformSpecs.Add(uniform, new UniformSpec
+                            bool isConditional = conditionalUniforms.Contains(uniform);
+                            if (!_legacy1x || isConditional)
                             {
-                                Type = "int",
-                                HasRange = hasRange,
-                                Min = hasRange ? def.Get("min").AsNumber : 0,
-                                Max = hasRange ? def.Get("max").AsNumber : 0
-                            });
+                                bool hasRange = def.Get("min") != null && def.Get("min").Kind == JsonKind.Number
+                                             && def.Get("max") != null && def.Get("max").Kind == JsonKind.Number;
+                                pass.UniformSpecs.Add(uniform, new UniformSpec
+                                {
+                                    Type = "int",
+                                    LegacyRound = isConditional,
+                                    HasRange = hasRange,
+                                    Min = hasRange ? def.Get("min").AsNumber : 0,
+                                    Max = hasRange ? def.Get("max").AsNumber : 0
+                                });
+                            }
                         }
                     }
 
@@ -871,16 +990,14 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     ArgValue arg = step.Args.Get(argName);
                     if (arg != null && arg.Kind == ArgKind.Surface && IsTextureArgKind(arg.Surface.Kind)) continue;
-                    if (argName == "_skip") continue;
+                    if (argName == "_skip" || argName == "_id" || argName == "_seed") continue;
                     string uniformName = GlobalUniformName(effectDef, argName) ?? argName;
                     if (IsColorModeControlled(effectDef, uniformName)) continue;
                     // define-tagged globals are COMPILE-TIME defines, never runtime uniforms
                     // (reference/03 §4.5/§4.9). A define-global with no `uniform` field (e.g.
                     // noise `type`→NOISE_TYPE, `loopOffset`→LOOP_OFFSET) must NOT leak here.
                     if (defineKeys.Contains(argName) || defineKeys.Contains(uniformName)) continue;
-                    // §9 hazard 9: inherit upstream volumeSize over this effect's local arg
-                    // when reading a 3D input (expander.js 743-745).
-                    if (uniformName == "volumeSize" && _currentInput3d != null && pipe.ContainsKey("volumeSize")) continue;
+                    if (uniformName == "volumeSize" && _inheritsUpstreamVolumeSize) continue;
                     UniformValue v = ArgToUniform(arg);
                     if (v != null) { pass.Uniforms.Add(uniformName, v); pipe.Add(uniformName, v); }
                 }
@@ -988,7 +1105,13 @@ namespace Noisemaker.Hlsl.Compiler
                     else pass.Inputs.Add(uniformName, cur ?? "global_inputTex");
                 }
                 else if (effectDef.ExternalTexture != null && texRef == effectDef.ExternalTexture)
-                    pass.Inputs.Add(uniformName, texRef + "_step_" + step.Temp);
+                    pass.Inputs.Add(uniformName, _stateKey != null ? (_stateKey + "_" + texRef) : (texRef + "_step_" + step.Temp));
+                else if (_inlineBoundInputs.TryGetValue(texRef, out string inlineTex))
+                    pass.Inputs.Add(uniformName, inlineTex);
+                else if (ShouldInheritParticleSurface(effectDef, step, texRef) &&
+                         ((texRef == "heightTex" && _currentParticleHeightTex != null) ||
+                          (texRef == "diffuseTex" && _currentParticleDiffuseTex != null)))
+                    pass.Inputs.Add(uniformName, texRef == "heightTex" ? _currentParticleHeightTex : _currentParticleDiffuseTex);
                 else if (step.Args.Has(texRef))
                 {
                     ArgValue arg = step.Args.Get(texRef);
@@ -1003,20 +1126,10 @@ namespace Noisemaker.Hlsl.Compiler
                         }
                         else if (s.Kind == "pipeline")
                         {
-                            // A surface global defaulted to the pipeline input by the
-                            // validator (e.g. lighting/parallax heightMap: inputTex).
-                            // Bind the live cursor (expander.js, upstream ad984822).
-                            // Other pipeline names emit NO input, matching the JS
-                            // fall-through.
                             if (s.Name == "inputTex" || s.Name == "inputColor")
                                 pass.Inputs.Add(uniformName, cur ?? s.Name);
                         }
                         else
-                            // expander.js lists these kinds explicitly (output/source/
-                            // vol/geo/xyz/vel/rgba — NOT feedback, which the validator
-                            // never produces as a step arg); an unlisted kind would
-                            // emit no input there. Keep this catch-all in sync if a
-                            // new SurfaceRef kind is ever added.
                             pass.Inputs.Add(uniformName, s.Name == "none" ? "none" : "global_" + s.Name);
                     }
                     else if (arg.Kind == ArgKind.String)
@@ -1033,7 +1146,7 @@ namespace Noisemaker.Hlsl.Compiler
                 }
                 else if (texRef.StartsWith("global_")) pass.Inputs.Add(uniformName, ScopeChainTex(texRef, chainScopeId));
                 else if (texRef == "outputTex") pass.Inputs.Add(uniformName, nodeId + "_out");
-                else pass.Inputs.Add(uniformName, nodeId + "_" + texRef);
+                else pass.Inputs.Add(uniformName, _stateId + "_" + texRef);
             }
         }
 
@@ -1079,7 +1192,7 @@ namespace Noisemaker.Hlsl.Compiler
                 else if (texRef == "inputGeo") virtualTex = _currentInputGeo ?? (nodeId + "_inputGeo");
                 else if (texRef.StartsWith("global_")) virtualTex = ScopeChainTex(texRef, chainScopeId);
                 else if (texRef.StartsWith("feedback_")) virtualTex = texRef;
-                else virtualTex = nodeId + "_" + texRef;
+                else virtualTex = _stateId + "_" + texRef;
                 pass.Outputs.Add(attachment, virtualTex);
             }
         }
@@ -1278,6 +1391,162 @@ namespace Noisemaker.Hlsl.Compiler
             return name;
         }
 
+        private static CoopGroupResource FindCooperatingGroupResource(EffectDefinition effectDef, string texName)
+        {
+            if (effectDef == null || string.IsNullOrEmpty(texName)) return null;
+            if (effectDef.CooperatingGroups != null && effectDef.CooperatingGroups.Kind == JsonKind.Array)
+            {
+                foreach (JsonValue entry in effectDef.CooperatingGroups.AsArray)
+                {
+                    if (entry == null || entry.Kind != JsonKind.Object) continue;
+                    JsonValue res = entry.Get("resources");
+                    if (res != null && res.Kind == JsonKind.Object && res.Has(texName))
+                    {
+                        return new CoopGroupResource
+                        {
+                            Group = StrOf(entry, "group"),
+                            Role = StrOf(entry, "role"),
+                            ResourceRole = StrOf(res, texName)
+                        };
+                    }
+                }
+                return null;
+            }
+            // Legacy bundled 1.x fallback for definitions predating explicit cooperatingGroups.
+            if (effectDef.Namespace == "render" && effectDef.Func == "loopBegin" && texName == "global_accum")
+                return new CoopGroupResource { Group = "loop", Role = "writer", ResourceRole = "read-write" };
+            if (effectDef.Namespace == "render" && effectDef.Func == "loopEnd" && texName == "global_accum")
+                return new CoopGroupResource { Group = "loop", Role = "reader", ResourceRole = "read-write" };
+            if (effectDef.Namespace == "render" && effectDef.Func == "meshLoader" && texName.StartsWith("global_mesh", StringComparison.Ordinal))
+                return new CoopGroupResource { Group = "mesh", Role = "writer", ResourceRole = "write" };
+            if (effectDef.Namespace == "render" && effectDef.Func == "meshRender" && texName.StartsWith("global_mesh", StringComparison.Ordinal))
+                return new CoopGroupResource { Group = "mesh", Role = "reader", ResourceRole = "read" };
+            if (IsParticleTex(texName))
+            {
+                bool creates = effectDef.Textures != null && effectDef.Textures.Kind == JsonKind.Object && effectDef.Textures.Has("global_xyz");
+                return new CoopGroupResource { Group = "particles", Role = creates ? "owner" : "participant", ResourceRole = "read-write" };
+            }
+            return null;
+        }
+
+        private Dictionary<string, CoopGroupInfo> CollectChainCooperatingGroups(List<Step> chain, string chainScopeId)
+        {
+            var groups = new Dictionary<string, CoopGroupInfo>();
+            foreach (Step step in chain)
+            {
+                if (step.Builtin) continue;
+                ArgValue skip = step.Args.Get("_skip");
+                if (skip != null && skip.Kind == ArgKind.Bool && skip.Bool) continue;
+                EffectDefinition eff = _reg.GetEffect(step.Op);
+                if (eff == null) continue;
+                ArgValue idArg = step.Args.Get("_id");
+                string identity = (idArg != null && idArg.Kind == ArgKind.String && !string.IsNullOrEmpty(idArg.String) && !step.IdDuplicate)
+                    ? idArg.String : null;
+                string stateKey = identity != null ? ElementStateKey(identity, step.Op) : null;
+                var entries = new List<(string grp, string role)>();
+                if (eff.CooperatingGroups != null && eff.CooperatingGroups.Kind == JsonKind.Array)
+                {
+                    foreach (JsonValue e in eff.CooperatingGroups.AsArray)
+                        if (e != null && e.Kind == JsonKind.Object)
+                            entries.Add((StrOf(e, "group"), StrOf(e, "role")));
+                }
+                else
+                {
+                    if (eff.Namespace == "render" && eff.Func == "loopBegin") entries.Add(("loop", "writer"));
+                    else if (eff.Namespace == "render" && eff.Func == "loopEnd") entries.Add(("loop", "reader"));
+                    else if (eff.Namespace == "render" && eff.Func == "meshLoader") entries.Add(("mesh", "writer"));
+                    else if (eff.Namespace == "render" && eff.Func == "meshRender") entries.Add(("mesh", "reader"));
+                }
+                foreach (var (grp, role) in entries)
+                {
+                    if (string.IsNullOrEmpty(grp) || grp == "particles") continue;
+                    bool isOwner = role != null && GroupOwnerRoles.Contains(role);
+                    if (!groups.TryGetValue(grp, out CoopGroupInfo existing))
+                    {
+                        groups[grp] = new CoopGroupInfo
+                        {
+                            ScopeId = (isOwner && stateKey != null) ? stateKey : chainScopeId,
+                            OwnerStep = isOwner ? (int?)step.Temp : null
+                        };
+                    }
+                    else if (isOwner && !existing.OwnerStep.HasValue)
+                    {
+                        if (stateKey != null) existing.ScopeId = stateKey;
+                        existing.OwnerStep = step.Temp;
+                    }
+                }
+            }
+            return groups;
+        }
+
+        private string PrivateGlobalScope(string texName, string chainScopeId)
+        {
+            if (_stateKey != null) return _stateKey;
+            if (_nodePrivateScopes.TryGetValue(texName, out string cached)) return cached;
+            string scope;
+            if (!_seenPrivateGlobals.TryGetValue(texName, out string claimant) || claimant == _scopeNodeId)
+            {
+                _seenPrivateGlobals[texName] = _scopeNodeId;
+                scope = chainScopeId;
+            }
+            else
+            {
+                scope = chainScopeId + "_" + _scopeNodeId;
+            }
+            _nodePrivateScopes[texName] = scope;
+            return scope;
+        }
+
+        private string ResolveSurfaceArg(ArgValue arg, string currentInput)
+        {
+            if (arg == null) return null;
+            if (arg.Kind == ArgKind.Surface && arg.Surface != null)
+            {
+                SurfaceRef s = arg.Surface;
+                if (s.Kind == "temp") return _textureMap.TryGetValue("node_" + s.Index + "_out", out string tv) ? tv : null;
+                if (s.Kind == "pipeline" && (s.Name == "inputTex" || s.Name == "inputColor")) return currentInput ?? s.Name;
+                if (s.Name == "none") return null;
+                return "global_" + s.Name;
+            }
+            if (arg.Kind == ArgKind.String)
+                return arg.String == "none" ? null : ResolveGlobalSurfaceRef(arg.String);
+            return null;
+        }
+
+        private bool IsParticleForwardedFlag(string globalName, string uniformName)
+        {
+            return _currentParticlePipelineId != null &&
+                ((globalName == "heightTex" && uniformName == "fieldActive") ||
+                 (globalName == "diffuseTex" && uniformName == "diffuseActive"));
+        }
+
+        private bool IsExplicitSurfaceArg(EffectDefinition effectDef, Step step, string paramName)
+        {
+            if (_inlineBoundInputs.ContainsKey(paramName)) return true;
+            if (!step.Args.Has(paramName)) return false;
+            if (step.ExplicitSurfaceArgs != null && step.ExplicitSurfaceArgs.Contains(paramName)) return true;
+            ArgValue arg = step.Args.Get(paramName);
+            JsonValue gdef = (effectDef.Globals != null && effectDef.Globals.Kind == JsonKind.Object) ? effectDef.Globals.Get(paramName) : null;
+            string defVal = StrOf(gdef, "default");
+            if (defVal == "none")
+                return !((arg != null && arg.Kind == ArgKind.String && arg.String == "none") ||
+                         (arg != null && arg.Kind == ArgKind.Surface && arg.Surface != null && arg.Surface.Name == "none"));
+            if (defVal == "inputTex" || defVal == "inputColor")
+                return !((arg != null && arg.Kind == ArgKind.String && arg.String == defVal) ||
+                         (arg != null && arg.Kind == ArgKind.Surface && arg.Surface != null && arg.Surface.Kind == "pipeline" && arg.Surface.Name == defVal));
+            return true;
+        }
+
+        private bool ShouldInheritParticleSurface(EffectDefinition effectDef, Step step, string paramName)
+        {
+            return _currentParticlePipelineId != null &&
+                !_createsParticleTextures &&
+                (paramName == "heightTex" || paramName == "diffuseTex") &&
+                effectDef.Globals != null && effectDef.Globals.Kind == JsonKind.Object &&
+                StrOf(effectDef.Globals.Get(paramName), "type") == "surface" &&
+                !IsExplicitSurfaceArg(effectDef, step, paramName);
+        }
+
         // scopeParticleTex (reference/03 §6.1): a particle texture is scoped by the active
         // particle-pipeline id; if no pipeline is active it is left unchanged (NOT chain-scoped).
         private string ScopeParticleTex(string name)
@@ -1287,13 +1556,28 @@ namespace Noisemaker.Hlsl.Compiler
             return name;
         }
 
-        // scopeChainTex (reference/03 §6.2): particle scoping takes priority; else global_
-        // textures take the scope GlobalScope gives them; else unchanged.
         private string ScopeChainTex(string texName, string chainScopeId)
         {
-            if (IsParticleTex(texName)) return ScopeParticleTex(texName);
-            if (texName.StartsWith("global_")) return texName + "_" + GlobalScope(texName, chainScopeId);
-            return texName;
+            if (_legacy1x)
+            {
+                if (IsParticleTex(texName)) return ScopeParticleTex(texName);
+                if (texName.StartsWith("global_")) return texName + "_" + GlobalScope(texName, chainScopeId);
+                return texName;
+            }
+            if (!texName.StartsWith("global_")) return texName;
+            CoopGroupResource groupDecl = FindCooperatingGroupResource(_currentEffectDef, texName);
+            if (groupDecl != null)
+            {
+                if (groupDecl.Group == "particles")
+                {
+                    string pScope = _currentParticlePipelineId ?? PrivateGlobalScope(texName, chainScopeId);
+                    return texName + "_" + pScope;
+                }
+                string gScope = (_chainCooperatingGroups.TryGetValue(groupDecl.Group, out CoopGroupInfo gi) && gi != null)
+                    ? gi.ScopeId : chainScopeId;
+                return texName + "_" + gScope;
+            }
+            return texName + "_" + PrivateGlobalScope(texName, chainScopeId);
         }
 
         // collectGlobalTextureUsers (noisemaker@cf95f49c): for each global_ texture, the
@@ -1370,9 +1654,13 @@ namespace Noisemaker.Hlsl.Compiler
         // keep the chain scope.
         private bool IsPrivateGlobal(string texName)
         {
-            return _ownedTextures != null && _ownedTextures.Contains(texName) &&
-                _globalTextureUsers != null &&
-                _globalTextureUsers.TryGetValue(texName, out HashSet<EffectDefinition> users) && users.Count == 1;
+            if (_legacy1x)
+            {
+                return _ownedTextures != null && _ownedTextures.Contains(texName) &&
+                    _globalTextureUsers != null &&
+                    _globalTextureUsers.TryGetValue(texName, out HashSet<EffectDefinition> users) && users.Count == 1;
+            }
+            return FindCooperatingGroupResource(_currentEffectDef, texName) == null;
         }
 
         private string GlobalScope(string texName, string chainScopeId)

@@ -162,6 +162,7 @@ namespace Noisemaker.Hlsl.Compiler.Graph
         // Precompiled-graph callers can instead supply an EffectRegistry to NMPipeline.
         public bool RequiresLegacyAudio { get; set; }
         public string NodeId { get; set; }
+        public string StateId { get; set; }
         public int? StepIndex { get; set; }       // step.temp; null on final_blit
         public bool InheritsVolumeSize { get; set; }
         // { origParam: scopedParam }; null when absent (reference/03 §6.3).

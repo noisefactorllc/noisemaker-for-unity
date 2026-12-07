@@ -89,6 +89,7 @@ namespace Noisemaker.Hlsl.Compiler
                 { "P008", new Entry("Unknown subchain argument key", DiagnosticSeverity.Warning, "parser") },
                 { "P009", new Entry("Duplicate subchain argument key", DiagnosticSeverity.Warning, "parser") },
                 { "P010", new Entry("Missing ',' between subchain arguments", DiagnosticSeverity.Warning, "parser") },
+                { "P014", new Entry("Invalid shaders directive", DiagnosticSeverity.Error, "parser") },
                 { "S001", new Entry("Unknown identifier", DiagnosticSeverity.Error, "semantic") },
                 { "S002", new Entry("Argument out of range", DiagnosticSeverity.Warning, "semantic") },
                 { "S003", new Entry("Variable used before assignment", DiagnosticSeverity.Error, "semantic") },
@@ -97,6 +98,10 @@ namespace Noisemaker.Hlsl.Compiler
                 { "S006", new Entry("Starter chain missing write() call", DiagnosticSeverity.Error, "semantic") },
                 { "S007", new Entry("Deprecated parameter alias", DiagnosticSeverity.Warning, "semantic") },
                 { "S008", new Entry("Deprecated effect", DiagnosticSeverity.Warning, "semantic") },
+                { "S009", new Entry("Too many positional arguments", DiagnosticSeverity.Error, "semantic") },
+                { "S010", new Entry("Duplicate _id", DiagnosticSeverity.Error, "semantic") },
+                { "S011", new Entry("_id in reused let value", DiagnosticSeverity.Error, "semantic") },
+                { "S016", new Entry("Invalid integer parameter", DiagnosticSeverity.Error, "semantic") },
                 { "R001", new Entry("Runtime error", DiagnosticSeverity.Error, "runtime") },
             };
 

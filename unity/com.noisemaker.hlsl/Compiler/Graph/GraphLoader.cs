@@ -131,6 +131,7 @@ namespace Noisemaker.Hlsl.Compiler.Graph
                     pass.UniformSpecs.Add(kv.Key, new UniformSpec
                     {
                         Type = GetString(s, "type"),
+                        LegacyRound = GetBool(s, "legacyRound", false),
                         HasRange = hasRange,
                         Min = hasRange ? s.Get("min").AsNumber : 0,
                         Max = hasRange ? s.Get("max").AsNumber : 100

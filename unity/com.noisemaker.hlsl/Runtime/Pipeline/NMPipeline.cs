@@ -209,7 +209,8 @@ namespace Noisemaker.Hlsl
         {
             return name == "volumeSize" ||
                 name.StartsWith("volumeSize_chain_", System.StringComparison.Ordinal) ||
-                name.StartsWith("volumeSize_node_", System.StringComparison.Ordinal);
+                name.StartsWith("volumeSize_node_", System.StringComparison.Ordinal) ||
+                name.StartsWith("volumeSize_id_", System.StringComparison.Ordinal);
         }
 
         private double ClampVolumeSize(double value)
@@ -303,7 +304,8 @@ namespace Noisemaker.Hlsl
                     string name = kv.Key;
                     UniformValue v = kv.Value;
                     if (name.IndexOf("_node_", System.StringComparison.Ordinal) < 0 &&
-                        name.IndexOf("_chain_", System.StringComparison.Ordinal) < 0)
+                        name.IndexOf("_chain_", System.StringComparison.Ordinal) < 0 &&
+                        name.IndexOf("_id_", System.StringComparison.Ordinal) < 0)
                     {
                         if (IsNonnumericUniform(v)) _nonnumericUniforms.Add(name);
                         continue;
@@ -609,8 +611,9 @@ namespace Noisemaker.Hlsl
         public void SetUniform(string name, double value)
         {
             // reference setUniform: cap stateSize to maxStateSize (2048).
-            if (name == "stateSize" || name.StartsWith("stateSize_node_",
-                System.StringComparison.Ordinal))
+            if (name == "stateSize" ||
+                name.StartsWith("stateSize_node_", System.StringComparison.Ordinal) ||
+                name.StartsWith("stateSize_id_", System.StringComparison.Ordinal))
             {
                 if (value > 2048.0)
                 {
@@ -644,7 +647,8 @@ namespace Noisemaker.Hlsl
             if (IsVolumeSizeUniform(name))
             {
                 bool scoped = name.IndexOf("_node_", System.StringComparison.Ordinal) >= 0 ||
-                    name.IndexOf("_chain_", System.StringComparison.Ordinal) >= 0;
+                    name.IndexOf("_chain_", System.StringComparison.Ordinal) >= 0 ||
+                    name.IndexOf("_id_", System.StringComparison.Ordinal) >= 0;
                 foreach (Pass pass in Graph.Passes)
                 {
                     int count = pass.Uniforms.Count;
@@ -653,7 +657,8 @@ namespace Noisemaker.Hlsl
                         var kv = pass.Uniforms.EntryAt(i);
                         bool target = kv.Key == name || (!scoped &&
                             (kv.Key.StartsWith(name + "_node_", System.StringComparison.Ordinal) ||
-                             kv.Key.StartsWith(name + "_chain_", System.StringComparison.Ordinal)));
+                             kv.Key.StartsWith(name + "_chain_", System.StringComparison.Ordinal) ||
+                             kv.Key.StartsWith(name + "_id_", System.StringComparison.Ordinal)));
                         if (!target || kv.Value.Kind == UniformValueKind.Object) continue;
                         pass.Uniforms[kv.Key] = UniformValue.Of(value);
                         _globalUniforms[kv.Key] = value;
@@ -988,6 +993,12 @@ namespace Noisemaker.Hlsl
                 foreach (char c in tail)
                     if (c < '0' || c > '9') { digits = false; break; }
                 if (digits) attr = attr.Substring(0, chain);
+            }
+            else
+            {
+                int idIdx = attr.IndexOf("_id_", System.StringComparison.Ordinal);
+                if (idIdx > 0 && attr.IndexOf('@', idIdx + 4) > idIdx + 4)
+                    attr = attr.Substring(0, idIdx);
             }
             SurfaceRecord rec = _surfaces.GetSurface(meshName);
             if (rec == null || !rec.IsMesh) return null;

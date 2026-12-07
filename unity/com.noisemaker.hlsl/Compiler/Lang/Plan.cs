@@ -77,6 +77,10 @@ namespace Noisemaker.Hlsl.Compiler
         public int? From { get; set; }        // upstream temp index; null for starter root
         public int Temp { get; set; }          // this step's output temp index
         public bool Builtin { get; set; }      // true for _read/_write/_read3d/_write3d/_subchain_*
+        public bool IdDuplicate { get; set; }  // true when S010 duplicate _id falls back to position key
+        public bool InlineStarter { get; set; } // true when a 2.x starter appears inline after upstream
+        public List<string> AuthoredInputs { get; set; } // explicitly supplied surface/volume/geometry args
+        public HashSet<string> ExplicitSurfaceArgs { get; set; } // explicit heightTex/diffuseTex kwargs
         public List<string> LeadingComments { get; set; }
     }
 
@@ -103,5 +107,6 @@ namespace Noisemaker.Hlsl.Compiler
         public List<Diagnostic> Diagnostics { get; set; } = new List<Diagnostic>();
         public string Render { get; set; }            // ast.render.name ?? null
         public List<string> SearchNamespaces { get; set; } = new List<string>();
+        public string Shaders { get; set; }           // optional `shaders <version>` pragma value
     }
 }

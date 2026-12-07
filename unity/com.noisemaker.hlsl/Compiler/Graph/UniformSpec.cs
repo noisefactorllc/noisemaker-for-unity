@@ -16,9 +16,9 @@ namespace Noisemaker.Hlsl.Compiler.Graph
         // Number.isFinite(def.max)` guards the min/max assignment). True everywhere else;
         // Min/Max are meaningless when false and must not be serialized.
         public bool HasRange { get; set; } = true;
-        // "int" for a compile-time-selector uniform automation must round to (reference
-        // 0ed489ec conditionalUniforms — a `choices`-bearing int global referenced by a
-        // pass's conditions.runIf/skipIf, e.g. viewMode). Null for the ordinary case.
+        // "int" or "float" for 2.x uniformSpecs (F11 discrete-int + selector typing).
         public string Type { get; set; }
+        // True for conditional pass-selection int choices under 2.x (expander.js).
+        public bool LegacyRound { get; set; }
     }
 }

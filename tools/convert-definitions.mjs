@@ -105,6 +105,8 @@ function projectGlobal (spec) {
   if (spec.zero !== undefined) out.zero = spec.zero
   if (spec.choices !== undefined) out.choices = spec.choices
   if (spec.colorModeUniform !== undefined) out.colorModeUniform = spec.colorModeUniform
+  if (spec.unset !== undefined) out.unset = spec.unset
+  if (spec.displayOrder !== undefined) out.displayOrder = spec.displayOrder
   return out
 }
 
@@ -187,7 +189,12 @@ function convertEffect (instance, namespace, name) {
   if (instance.tags) def.tags = instance.tags
   if (instance.description) def.description = instance.description
   def.globals = projectGlobals(instance.globals)
-  def.passes = (instance.passes || []).map(projectPass)
+  const rawPasses = Array.isArray(instance.passes)
+    ? instance.passes
+    : (instance.passes && typeof instance.passes === 'object'
+        ? Object.entries(instance.passes).map(([pname, p]) => ({ name: p?.name || pname, ...p }))
+        : [])
+  def.passes = rawPasses.map(projectPass)
   def.textures = projectTextures(instance.textures, false) || {}
 
   // 3D volume textures, when present, carry is3D.
@@ -212,6 +219,13 @@ function convertEffect (instance, namespace, name) {
   if (instance.outputXyz !== undefined) def.outputXyz = instance.outputXyz
   if (instance.outputVel !== undefined) def.outputVel = instance.outputVel
   if (instance.outputRgba !== undefined) def.outputRgba = instance.outputRgba
+  if (instance.paramAliases !== undefined) def.paramAliases = instance.paramAliases
+  if (instance.cooperatingGroups !== undefined) def.cooperatingGroups = instance.cooperatingGroups
+  if (instance.tiling !== undefined) def.tiling = instance.tiling
+  if (instance.tilingReason !== undefined) def.tilingReason = instance.tilingReason
+  if (instance.samplingRadius !== undefined) def.samplingRadius = instance.samplingRadius
+  if (instance.loopLevel !== undefined) def.loopLevel = instance.loopLevel
+  if (instance.displayOrder !== undefined) def.displayOrder = instance.displayOrder
   if (instance.hidden) def.hidden = true
   if (instance.deprecatedBy) def.deprecatedBy = instance.deprecatedBy
 
@@ -219,6 +233,18 @@ function convertEffect (instance, namespace, name) {
 }
 
 async function loadInstance (defPath) {
+  if (defPath.endsWith('.json')) {
+    const parsed = JSON.parse(readFileSync(defPath, 'utf8'))
+    if (parsed.format !== undefined) {
+      if (parsed.format !== 'noisemaker-portable-effect') {
+        throw new Error(`Unsupported portable effect format '${parsed.format}'`)
+      }
+      if (parsed.version !== 1 && parsed.version !== 2) {
+        throw new Error(`Unsupported portable effect version '${parsed.version}'`)
+      }
+    }
+    return parsed
+  }
   const mod = await import(pathToFileURL(defPath).href)
   const d = mod.default
   return (typeof d === 'function') ? new d() : d
@@ -231,8 +257,10 @@ function* enumerateEffects (filter) {
     for (const entry of readdirSync(nsDir).sort()) {
       const effectDir = join(nsDir, entry)
       if (!statSync(effectDir).isDirectory()) continue
-      const defPath = join(effectDir, 'definition.js')
-      if (!existsSync(defPath)) continue
+      const jsonPath = join(effectDir, 'definition.json')
+      const jsPath = join(effectDir, 'definition.js')
+      const defPath = existsSync(jsonPath) ? jsonPath : (existsSync(jsPath) ? jsPath : null)
+      if (!defPath) continue
       if (filter && `${namespace}/${entry}` !== filter) continue
       yield { namespace, name: entry, defPath }
     }

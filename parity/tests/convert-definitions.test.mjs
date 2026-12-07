@@ -111,3 +111,56 @@ test('convert-definitions keeps --dry-run and <ns>/<name> filter behavior', () =
     rmSync(fixture.root, { recursive: true, force: true })
   }
 })
+
+test('convert-definitions reads Portable Effect v2 definition.json with object-keyed passes and 2.x metadata', () => {
+  const root = mkdtempSync(join(tmpdir(), 'unity-convert-portable-'))
+  try {
+    const refRoot = join(root, 'ref')
+    const outDir = join(root, 'out')
+    const effectDir = join(refRoot, 'shaders', 'effects', 'synth', 'portableFx')
+    mkdirSync(effectDir, { recursive: true })
+    mkdirSync(outDir, { recursive: true })
+    writeFileSync(
+      join(refRoot, 'shaders', 'effects', 'manifest.json'),
+      JSON.stringify({ 'synth/portableFx': { starter: true } }, null, 2)
+    )
+    writeFileSync(
+      join(effectDir, 'definition.json'),
+      JSON.stringify({
+        format: 'noisemaker-portable-effect',
+        version: 2,
+        name: 'portableFx',
+        namespace: 'synth',
+        func: 'portableFx',
+        tiling: 'periodic',
+        tilingReason: 'periodic lattice',
+        samplingRadius: 0,
+        loopLevel: 'exact',
+        displayOrder: 5,
+        paramAliases: { oldScale: 'scale' },
+        cooperatingGroups: [{ group: 'demo', role: 'owner', resources: { global_s: 'read-write' } }],
+        globals: { scale: { type: 'int', default: 4, min: 1, max: 16, displayOrder: 1 } },
+        passes: { main: { program: 'main', inputs: {}, outputs: { fragColor: 'outputTex' } } }
+      }, null, 2)
+    )
+    const ok = runConverter(['synth/portableFx'], { refRoot, outDir })
+    assert.equal(ok.status, 0, ok.stderr)
+    const converted = JSON.parse(readFileSync(join(outDir, 'synth', 'portableFx.json'), 'utf8'))
+    assert.equal(converted.tiling, 'periodic')
+    assert.equal(converted.loopLevel, 'exact')
+    assert.deepEqual(converted.paramAliases, { oldScale: 'scale' })
+    assert.equal(converted.passes.length, 1)
+    assert.equal(converted.passes[0].name, 'main')
+    assert.equal(converted.cooperatingGroups.length, 1)
+
+    // Unsupported Portable Effect version fails closed without writing
+    writeFileSync(
+      join(effectDir, 'definition.json'),
+      JSON.stringify({ format: 'noisemaker-portable-effect', version: 3, name: 'portableFx', namespace: 'synth', func: 'portableFx', passes: {} })
+    )
+    const bad = runConverter(['synth/portableFx'], { refRoot, outDir })
+    assert.notEqual(bad.status, 0, 'unsupported portable version must fail closed')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

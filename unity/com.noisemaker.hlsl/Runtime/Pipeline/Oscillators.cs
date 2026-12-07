@@ -124,4 +124,91 @@ namespace Noisemaker.Hlsl
             return (v != null && v.Kind == JsonKind.Number) ? v.AsNumber : fallback;
         }
     }
+
+    // Bit-exact 32-bit unsigned integer hash, random, and lattice primitives.
+    // Matches NMCore.hlsl and the shared hash-bitexact.json reference vectors.
+    public static class UintMath
+    {
+        private const float Inv24 = 1.0f / 16777216.0f;
+
+        public static uint HashU32(uint u)
+        {
+            unchecked
+            {
+                uint state = u * 747796405u + 2891336453u;
+                uint word = ((state >> (int)((state >> 28) + 4u)) ^ state) * 277803737u;
+                return (word >> 22) ^ word;
+            }
+        }
+
+        public static uint HashUvec2(uint x, uint y)
+        {
+            return HashU32(x ^ HashU32(y));
+        }
+
+        public static uint HashUvec3(uint x, uint y, uint z)
+        {
+            return HashU32(x ^ HashU32(y ^ HashU32(z)));
+        }
+
+        public static uint HashUvec4(uint x, uint y, uint z, uint w)
+        {
+            return HashU32(x ^ HashU32(y ^ HashU32(z ^ HashU32(w))));
+        }
+
+        public static (uint x, uint y, uint z) Pcg3d(uint vx, uint vy, uint vz)
+        {
+            unchecked
+            {
+                uint x = vx * 1664525u + 1013904223u;
+                uint y = vy * 1664525u + 1013904223u;
+                uint z = vz * 1664525u + 1013904223u;
+                x += y * z;
+                y += z * x;
+                z += x * y;
+                x ^= x >> 16;
+                y ^= y >> 16;
+                z ^= z >> 16;
+                x += y * z;
+                y += z * x;
+                z += x * y;
+                return (x, y, z);
+            }
+        }
+
+        public static float HashToUnorm(uint h)
+        {
+            return (h >> 8) * Inv24;
+        }
+
+        public static uint SeedU32(int seed)
+        {
+            return unchecked((uint)seed);
+        }
+
+        public static uint RandU32(uint seed, uint index)
+        {
+            return HashUvec2(seed, index);
+        }
+
+        public static float RandF32(uint seed, uint index)
+        {
+            return HashToUnorm(RandU32(seed, index));
+        }
+
+        public static int LatticeI32(double x)
+        {
+            return unchecked((int)(long)Math.Floor(x));
+        }
+
+        public static uint CellHash2(int cx, int cy, uint seed)
+        {
+            return HashUvec3(unchecked((uint)cx), unchecked((uint)cy), seed);
+        }
+
+        public static uint CellHash3(int cx, int cy, int cz, uint seed)
+        {
+            return HashUvec4(unchecked((uint)cx), unchecked((uint)cy), unchecked((uint)cz), seed);
+        }
+    }
 }

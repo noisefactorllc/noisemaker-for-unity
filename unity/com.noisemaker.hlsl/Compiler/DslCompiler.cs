@@ -229,6 +229,12 @@ namespace Noisemaker.Hlsl.Compiler
                     WriteKey(sb, "type"); WriteJsonString(sb, kv.Value.Type);
                     firstSpecField = false;
                 }
+                if (kv.Value.LegacyRound)
+                {
+                    if (!firstSpecField) sb.Append(',');
+                    WriteKey(sb, "legacyRound"); sb.Append("true");
+                    firstSpecField = false;
+                }
                 if (kv.Value.HasRange)
                 {
                     if (!firstSpecField) sb.Append(',');

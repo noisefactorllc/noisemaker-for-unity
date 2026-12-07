@@ -71,7 +71,7 @@ namespace Noisemaker.Hlsl
         private static readonly Regex MeshDataPattern =
             new Regex(@"^mesh\d+_(positions|normals|uvs)$", RegexOptions.Compiled);
         private static readonly Regex StateNodePattern =
-            new Regex(@"^(xyz|vel|rgba|points_trail)_node_\d+$", RegexOptions.Compiled);
+            new Regex(@"^(xyz|vel|rgba|points_trail|life_data|[a-z]+_base_color)_(?:node_\d+|id_[A-Za-z][A-Za-z0-9_]*@.+)$", RegexOptions.Compiled);
 
         public SurfaceManager(TextureStore store) { _store = store; }
 

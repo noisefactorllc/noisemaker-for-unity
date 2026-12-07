@@ -420,8 +420,19 @@ namespace Noisemaker.Hlsl
 
         private static double Scale(double value, UniformSpec range)
         {
-            return range == null || !IsFinite(range.Min) || !IsFinite(range.Max)
+            double scaled = range == null || !range.HasRange || !IsFinite(range.Min) || !IsFinite(range.Max)
                 ? value : range.Min + value * (range.Max - range.Min);
+            if (range != null && range.Type == "int" && IsFinite(scaled))
+            {
+                double rounded = Noisemaker.Hlsl.Compiler.DiscreteInt.JsRound(scaled);
+                if (range.HasRange && IsFinite(range.Min) && IsFinite(range.Max))
+                {
+                    if (rounded < range.Min) rounded = range.Min;
+                    if (rounded > range.Max) rounded = range.Max;
+                }
+                return rounded == 0.0 ? 0.0 : rounded;
+            }
+            return scaled;
         }
 
         private static double? FiniteNumber(JsonValue value)

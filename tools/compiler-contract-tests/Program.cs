@@ -60,6 +60,7 @@ namespace CompilerContractTests
             TestGap016GraphPreflight();
             TestVec2Vec4CallArgs();
             TestStatefulInstanceState();
+            TestContracts2x();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
 
@@ -3004,6 +3005,204 @@ namespace CompilerContractTests
                     Check(false, "vec2/vec4 case compiled: " + item.source + " (" + ex.Message + ")");
                 }
             }
+        }
+
+        private static void TestContracts2x()
+        {
+            // 1. UintMath bit-exact 32-bit unsigned integer hash, random, and lattice vectors
+            (uint inp, uint expOut, double expUnorm)[] hash32 = {
+                (0u, 129708002u, 0.030199944972991943),
+                (1u, 2831084092u, 0.6591631174087524),
+                (42u, 1223963391u, 0.28497612476348877),
+                (1337u, 3761346165u, 0.8757566213607788),
+                (2147483647u, 3919530446u, 0.9125867486000061),
+                (2147483648u, 566699590u, 0.13194501399993896),
+                (3735928559u, 1730779506u, 0.40297847986221313),
+                (4294967295u, 3861530882u, 0.8990827202796936)
+            };
+            foreach (var v in hash32)
+            {
+                Check(UintMath.HashU32(v.inp) == v.expOut, "UintMath.HashU32(" + v.inp + ")");
+                Check((double)UintMath.HashToUnorm(v.expOut) == v.expUnorm, "UintMath.HashToUnorm(" + v.expOut + ")");
+            }
+            Check(UintMath.HashUvec2(0u, 0u) == 817759070u, "UintMath.HashUvec2(0,0)");
+            Check(UintMath.HashUvec2(4294967295u, 2147483648u) == 2323923399u, "UintMath.HashUvec2(max,hi)");
+            Check(UintMath.HashUvec3(17u, 31u, 63u) == 3736070669u, "UintMath.HashUvec3");
+            Check(UintMath.HashUvec4(4294967295u, 0u, 2147483648u, 1u) == 604163281u, "UintMath.HashUvec4");
+            var pcg = UintMath.Pcg3d(4294967295u, 2147483648u, 2147483647u);
+            Check(pcg.x == 1742533250u && pcg.y == 1239973399u && pcg.z == 268536087u, "UintMath.Pcg3d");
+            Check(UintMath.CellHash2(-123, 456, 42u) == 944083597u, "UintMath.CellHash2");
+            Check(UintMath.CellHash3(-1, -2, -3, 7u) == 2712296320u, "UintMath.CellHash3");
+            Check(UintMath.SeedU32(-42) == 4294967254u, "UintMath.SeedU32(-42)");
+            Check(UintMath.RandU32(42u, 7u) == 2386313513u, "UintMath.RandU32");
+            Check(BitConverter.SingleToInt32Bits(UintMath.RandF32(42u, 7u)) == 1057897537, "UintMath.RandF32 bits");
+            Check(UintMath.LatticeI32(-0.01) == -1 && UintMath.LatticeI32(-2.1) == -3, "UintMath.LatticeI32");
+
+            // 2. DiscreteInt Math.round + round-before-clamp + S016 refusal
+            Check(DiscreteInt.JsRound(0.5) == 1.0, "JsRound(0.5)");
+            Check(DiscreteInt.JsRound(-0.5) == 0.0, "JsRound(-0.5)");
+            Check(DiscreteInt.JsRound(-1.5) == -1.0, "JsRound(-1.5)");
+            Check(DiscreteInt.JsRound(-2.5) == -2.0, "JsRound(-2.5)");
+            Check(DiscreteInt.JsRound(2.5) == 3.0, "JsRound(2.5)");
+            Check(DiscreteInt.JsRound(0.49999999999999994) == 0.0, "JsRound(0.5 - ulp)");
+            Check(!DiscreteInt.Coerce(double.PositiveInfinity).Ok, "DiscreteInt rejects +Inf");
+            Check(!DiscreteInt.Coerce(double.NaN).Ok, "DiscreteInt rejects NaN");
+            Check(!DiscreteInt.Coerce(16777216.0).Ok, "DiscreteInt rejects 2^24");
+            Check(!DiscreteInt.Coerce(-16777216.0).Ok, "DiscreteInt rejects -2^24");
+            Check(DiscreteInt.Coerce(16777215.0).Ok, "DiscreteInt accepts 2^24 - 1");
+
+            var reg = new EffectRegistry();
+            reg.Register(JsonValue.Parse(
+                "{\"name\":\"genA\",\"namespace\":\"synth\",\"func\":\"genA\"," +
+                "\"globals\":{\"octaves\":{\"type\":\"int\",\"default\":2,\"min\":1,\"max\":8,\"uniform\":\"octaves\"}," +
+                "\"loopOffset\":{\"type\":\"int\",\"default\":300,\"uniform\":\"loopOffset\"}}," +
+                "\"textures\":{\"global_scratch\":{\"width\":\"screen\",\"height\":\"screen\"}}," +
+                "\"passes\":[{\"name\":\"main\",\"program\":\"main\",\"inputs\":{},\"outputs\":{\"fragColor\":\"outputTex\"}}]}"));
+            reg.Register(JsonValue.Parse(
+                "{\"name\":\"filtB\",\"namespace\":\"filter\",\"func\":\"filtB\"," +
+                "\"globals\":{}," +
+                "\"textures\":{\"global_scratch\":{\"width\":\"screen\",\"height\":\"screen\"}}," +
+                "\"passes\":[{\"name\":\"main\",\"program\":\"main\",\"inputs\":{\"inputTex\":\"inputTex\",\"s\":\"global_scratch\"},\"outputs\":{\"fragColor\":\"outputTex\"}}]}"));
+            reg.Register(JsonValue.Parse(
+                "{\"name\":\"coopW\",\"namespace\":\"filter\",\"func\":\"coopW\"," +
+                "\"cooperatingGroups\":[{\"group\":\"accum\",\"role\":\"writer\",\"resources\":{\"global_buf\":\"write\"}}]," +
+                "\"globals\":{}," +
+                "\"textures\":{\"global_buf\":{\"width\":\"screen\",\"height\":\"screen\"}}," +
+                "\"outputTex\":\"inputTex\"," +
+                "\"passes\":[{\"name\":\"main\",\"program\":\"main\",\"inputs\":{\"inputTex\":\"inputTex\"},\"outputs\":{\"fragColor\":\"global_buf\"}}]}"));
+            reg.Register(JsonValue.Parse(
+                "{\"name\":\"coopR\",\"namespace\":\"filter\",\"func\":\"coopR\"," +
+                "\"cooperatingGroups\":[{\"group\":\"accum\",\"role\":\"reader\",\"resources\":{\"global_buf\":\"read\"}}]," +
+                "\"globals\":{}," +
+                "\"passes\":[{\"name\":\"main\",\"program\":\"main\",\"inputs\":{\"inputTex\":\"inputTex\",\"buf\":\"global_buf\"},\"outputs\":{\"fragColor\":\"outputTex\"}}]}"));
+            reg.Register(JsonValue.Parse(
+                "{\"name\":\"emit2x\",\"namespace\":\"render\",\"func\":\"emit2x\"," +
+                "\"cooperatingGroups\":[{\"group\":\"particles\",\"role\":\"owner\",\"resources\":{\"global_xyz\":\"write\"}}]," +
+                "\"globals\":{\"heightTex\":{\"type\":\"surface\",\"default\":\"none\",\"colorModeUniform\":\"fieldActive\"}," +
+                "\"diffuseTex\":{\"type\":\"surface\",\"default\":\"none\",\"colorModeUniform\":\"diffuseActive\"}}," +
+                "\"textures\":{\"global_xyz\":{\"width\":64,\"height\":64}}," +
+                "\"outputXyz\":\"global_xyz\"," +
+                "\"passes\":[{\"name\":\"emit\",\"program\":\"emit\",\"inputs\":{\"h\":\"heightTex\",\"d\":\"diffuseTex\"},\"outputs\":{\"fragColor\":\"global_xyz\"}}]}"));
+            reg.Register(JsonValue.Parse(
+                "{\"name\":\"behA\",\"namespace\":\"points\",\"func\":\"behA\"," +
+                "\"cooperatingGroups\":[{\"group\":\"particles\",\"role\":\"participant\",\"resources\":{\"global_xyz\":\"read-write\"}}]," +
+                "\"globals\":{\"heightTex\":{\"type\":\"surface\",\"default\":\"none\",\"colorModeUniform\":\"fieldActive\"}," +
+                "\"diffuseTex\":{\"type\":\"surface\",\"default\":\"none\",\"colorModeUniform\":\"diffuseActive\"}}," +
+                "\"outputXyz\":\"inputXyz\"," +
+                "\"passes\":[{\"name\":\"step\",\"program\":\"step\",\"inputs\":{\"xyz\":\"inputXyz\",\"heightTex\":\"heightTex\",\"diffuseTex\":\"diffuseTex\"},\"outputs\":{\"fragColor\":\"outputTex\"}}]}"));
+
+            // Validator discrete int checks
+            var vRoundOk = Validator.Validate(Parser.Parse(Lexer.Lex("search synth\ngenA(octaves: 8.4).write(o0)\nrender(o0)"), reg), reg);
+            Check(vRoundOk.Diagnostics.Count == 0 && vRoundOk.Plans[0].Chain[0].Args.Get("octaves").Number == 8.0, "int round-before-clamp 8.4 -> 8");
+            var vRoundClamp = Validator.Validate(Parser.Parse(Lexer.Lex("search synth\ngenA(octaves: 8.6).write(o0)\nrender(o0)"), reg), reg);
+            Check(vRoundClamp.Diagnostics.Count == 1 && vRoundClamp.Diagnostics[0].Code == "S002" && vRoundClamp.Plans[0].Chain[0].Args.Get("octaves").Number == 8.0, "int 8.6 -> 9 clamped to 8 with S002");
+            var vS016 = Validator.Validate(Parser.Parse(Lexer.Lex("search synth\ngenA(loopOffset: 16777216).write(o0)\nrender(o0)"), reg), reg);
+            Check(vS016.Diagnostics.Count == 1 && vS016.Diagnostics[0].Code == "S016" && vS016.Plans[0].Chain[0].Args.Get("loopOffset").Number == 300.0, "int 2^24 emits S016");
+
+            // 3. shaders pragma (3 precisions + contextual + P014 failures)
+            foreach (string ver in new[] { "1", "1.5", "1.0.353" })
+            {
+                var p = Parser.Parse(Lexer.Lex("search synth\nshaders " + ver + "\ngenA().write(o0)\nrender(o0)"), reg);
+                var v = Validator.Validate(p, reg);
+                Check(p.Shaders != null && p.Shaders.Value == ver && v.Shaders == ver && v.Diagnostics.Count == 0, "shaders pragma " + ver);
+            }
+            var pCtx = Parser.Parse(Lexer.Lex("search synth\nlet shaders = 3\ngenA(octaves: shaders).write(o0)\nrender(o0)"), reg);
+            Check(pCtx.Shaders == null, "contextual shaders variable");
+            foreach (string bad in new[] {
+                "shaders 1\nsearch synth\ngenA().write(o0)",
+                "search synth\nshaders 2.0\ngenA().write(o0)",
+                "search synth\nshaders 01\ngenA().write(o0)",
+                "search synth\nshaders 1\nshaders 1.5\ngenA().write(o0)"
+            })
+            {
+                string code = null;
+                try { Parser.Parse(Lexer.Lex(bad), reg); }
+                catch (DslSyntaxError ex) { code = ex.Diagnostic?.Code; }
+                Check(code == "P014", "invalid shaders pragma rejected with P014: " + bad.Replace("\n", "\\n"));
+            }
+
+            // 4. _id: validation, duplicates (S010), let reuse (S011), value-position read(_id:) (S001), keying
+            var vId = Validator.Validate(Parser.Parse(Lexer.Lex(
+                "search synth, filter\ngenA(_id: \"a1\").filtB(_id: \"a1\").write(o0, _id: \"w0\")\nread(o0, _id: \"r0\").write(o1)\nrender(o1)"), reg), reg);
+            Check(vId.Diagnostics.Count == 1 && vId.Diagnostics[0].Code == "S010", "duplicate _id emits S010");
+            Check(!vId.Plans[0].Chain[0].IdDuplicate && vId.Plans[0].Chain[1].IdDuplicate, "first keeps _id, second marked IdDuplicate");
+            var eId = Expander.Expand(vId, reg);
+            string expectedKey = Expander.ElementStateKey("a1", "synth.genA");
+            Check(eId.TextureSpecs.ContainsKey("global_scratch_" + expectedKey), "_id keys private global texture");
+            Check(eId.Passes[0].StateId == expectedKey && !eId.Passes[0].Uniforms.ContainsKey("_id"), "StateId set and _id excluded from uniforms");
+
+            var vLetId = Validator.Validate(Parser.Parse(Lexer.Lex("search synth\nlet k = \"badVar\"\ngenA(_id: k).write(o0)\nrender(o0)"), reg), reg);
+            Check(vLetId.Diagnostics.Count > 0 && vLetId.Diagnostics[0].Code == "S001", "variable-sourced _id emits S001");
+            var vValReadId = Validator.Validate(Parser.Parse(Lexer.Lex("search synth, render\ngenA().write(o1)\nemit2x(heightTex: read(o1, _id: \"nope\")).write(o0)\nrender(o0)"), reg), reg);
+            Check(vValReadId.Diagnostics.Exists(d => d.Code == "S001"), "value-position read(_id:) emits S001");
+
+            // GraphPreflight recognizes volumeSize_id_*
+            var idVolGraph = new RenderGraph();
+            var idVolPass = new Pass { Id = "p0", PassName = "p0" };
+            idVolPass.Uniforms.Add("volumeSize_id_v1@synth3d.noise3d", UniformValue.Of(128.0));
+            idVolGraph.Passes.Add(idVolPass);
+            var pfRep = GraphPreflight.Preflight(idVolGraph, 4096, 0);
+            Check(pfRep.Clamps.Count == 1 && pfRep.Clamps[0].Field == "volumeSize_id_v1@synth3d.noise3d", "GraphPreflight clamps volumeSize_id_*");
+
+            // 5. cooperatingGroups + private-global isolation (2.x vs shaders 1)
+            var g2 = Expander.Expand(Validator.Validate(Parser.Parse(Lexer.Lex("search synth, filter\ngenA().filtB().write(o0)\nrender(o0)"), reg), reg), reg);
+            Check(g2.Passes[1].Inputs["s"] == "global_scratch_chain_0_node_1", "2.x isolates undeclared global_scratch across distinct effects");
+            var g1 = Expander.Expand(Validator.Validate(Parser.Parse(Lexer.Lex("search synth, filter\nshaders 1\ngenA().filtB().write(o0)\nrender(o0)"), reg), reg), reg);
+            Check(g1.Passes[1].Inputs["s"] == "global_scratch_chain_0", "shaders 1 shares global_scratch across distinct effects");
+            var gc = Expander.Expand(Validator.Validate(Parser.Parse(Lexer.Lex("search synth, filter\ngenA().coopW(_id: \"w1\").coopR().write(o0)\nrender(o0)"), reg), reg), reg);
+            string expectedBuf = "global_buf_" + Expander.ElementStateKey("w1", "filter.coopW");
+            Check(gc.Passes[1].Outputs["fragColor"] == expectedBuf && gc.Passes[2].Inputs["buf"] == expectedBuf, "cooperatingGroups shares under owner _id");
+
+            // 6. Inline starters + shaders 1 rejection
+            var vInline = Validator.Validate(Parser.Parse(Lexer.Lex("search synth, render\ngenA().emit2x().write(o0)\nrender(o0)"), reg), reg);
+            Check(!vInline.Diagnostics.Exists(d => d.Code == "S005") && vInline.Plans[0].Chain[1].InlineStarter, "2.x allows inline starter");
+            var eInline = Expander.Expand(vInline, reg);
+            Check(eInline.Passes[1].Inputs["h"] == "node_0_out" && eInline.Passes[1].Uniforms["fieldActive"].Number == 1.0, "inline starter binds upstream 2D to first unset surface");
+            var vInline1 = Validator.Validate(Parser.Parse(Lexer.Lex("search synth, render\nshaders 1\ngenA().emit2x().write(o0)\nrender(o0)"), reg), reg);
+            Check(vInline1.Diagnostics.Exists(d => d.Code == "S005"), "shaders 1 rejects inline starter with S005");
+
+            // 7. Particle emitter surface forwarding + override isolation (no leak)
+            var ePart = Expander.Expand(Validator.Validate(Parser.Parse(Lexer.Lex(
+                "search synth, render, points\ngenA().write(o1)\ngenA().write(o2)\n" +
+                "emit2x(heightTex: o1, diffuseTex: o2).behA().behA(heightTex: none).behA().write(o0)\nrender(o0)"), reg), reg), reg);
+            var behPasses = ePart.Passes.FindAll(p => p.Func == "behA");
+            Check(behPasses.Count == 3, "three behavior passes");
+            Check(behPasses[0].Inputs["heightTex"] == "global_o1" && behPasses[0].Uniforms["fieldActive"].Number == 1.0, "behA[0] inherits heightTex");
+            Check(behPasses[1].Inputs["heightTex"] == "none" && behPasses[1].Uniforms["fieldActive"].Number == 0.0, "behA[1] overrides heightTex: none");
+            Check(behPasses[2].Inputs["heightTex"] == "global_o1" && behPasses[2].Uniforms["fieldActive"].Number == 1.0, "behA[2] still inherits heightTex without leak");
+
+            // 8. Portable Effect v1/v2 admission + object-keyed passes + fail-closed checks
+            var regP = new EffectRegistry();
+            regP.Register(JsonValue.Parse(
+                "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"name\":\"p2\",\"namespace\":\"synth\",\"func\":\"p2\"," +
+                "\"globals\":{},\"passes\":{\"main\":{\"program\":\"main\",\"inputs\":{},\"outputs\":{\"fragColor\":\"outputTex\"}}}}"));
+            var p2 = regP.GetEffect("synth.p2");
+            Check(p2 != null && p2.Passes.Kind == JsonKind.Array && p2.Passes.AsArray.Count == 1 && p2.Passes.AsArray[0].Get("name").AsString == "main",
+                "Portable Effect v2 object-keyed passes normalized");
+            bool rejectedV3 = false;
+            try { regP.Register(JsonValue.Parse("{\"format\":\"noisemaker-portable-effect\",\"version\":3,\"name\":\"p3\",\"namespace\":\"synth\",\"func\":\"p3\",\"passes\":[]}")); }
+            catch (InvalidOperationException) { rejectedV3 = true; }
+            Check(rejectedV3, "Portable Effect v3 rejected fail-closed");
+
+            // 9. 2.x uniformSpecs typing & runtime automation int rounding
+            var regU = new EffectRegistry();
+            regU.Register(JsonValue.Parse(
+                "{\"name\":\"intOsc\",\"namespace\":\"synth\",\"func\":\"intOsc\"," +
+                "\"globals\":{\"speed\":{\"type\":\"int\",\"default\":1,\"min\":-5,\"max\":5,\"uniform\":\"speed\"}," +
+                "\"mode\":{\"type\":\"int\",\"default\":0,\"uniform\":\"mode\",\"choices\":{\"a\":0,\"b\":1}}}," +
+                "\"passes\":[{\"program\":\"main\",\"inputs\":{},\"outputs\":{\"fragColor\":\"outputTex\"}}]}"));
+            var u2 = Expander.Expand(Validator.Validate(Parser.Parse(Lexer.Lex("search synth\nintOsc(speed: -1.5).write(o0)\nrender(o0)"), regU), regU), regU);
+            Check(u2.Passes[0].Uniforms["speed"].Number == -1.0, "2.x int speed -1.5 rounds to -1");
+            Check(u2.Passes[0].UniformSpecs["speed"].Type == "int", "2.x uniformSpecs.speed carries type int");
+            Check(u2.Passes[0].UniformSpecs.ContainsKey("mode") && u2.Passes[0].UniformSpecs["mode"].Type == "int", "2.x uniformSpecs includes int choices");
+            var u1 = Expander.Expand(Validator.Validate(Parser.Parse(Lexer.Lex("search synth\nshaders 1\nintOsc(speed: 1).write(o0)\nrender(o0)"), regU), regU), regU);
+            Check(!u1.Passes[0].UniformSpecs.ContainsKey("mode"), "shaders 1 omits non-conditional int choices from uniformSpecs");
+            // Automation scaling rounds int UniformSpec using Math.round semantics (-2.5 -> -2, 2.5 -> 3)
+            var oscNegHalf = JsonValue.Parse("{\"type\":\"Oscillator\",\"oscType\":0,\"min\":0.25,\"max\":0.25,\"speed\":0,\"offset\":0,\"seed\":1}");
+            var oscPosHalf = JsonValue.Parse("{\"type\":\"Oscillator\",\"oscType\":0,\"min\":0.75,\"max\":0.75,\"speed\":0,\"offset\":0,\"seed\":1}");
+            var intRange = new UniformSpec { Type = "int", HasRange = true, Min = -5, Max = 5 };
+            Check(Automation.Evaluate(oscNegHalf, 0.0, intRange) == -2.0, "Automation int spec rounds -2.5 to -2");
+            Check(Automation.Evaluate(oscPosHalf, 0.0, intRange) == 3.0, "Automation int spec rounds 2.5 to 3");
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)

@@ -78,6 +78,7 @@ namespace Noisemaker.Hlsl.Compiler
         public string OutputXyz { get; set; }
         public string OutputVel { get; set; }
         public string OutputRgba { get; set; }
+        public JsonValue CooperatingGroups { get; set; }
         public JsonValue Raw { get; set; }
     }
 
@@ -199,16 +200,18 @@ namespace Noisemaker.Hlsl.Compiler
         public void Register(JsonValue def)
         {
             if (def == null || def.Kind != JsonKind.Object) return;
+            ValidatePortableEnvelope(def);
             var paramAliases = def.Has("paramAliases") ? def.Get("paramAliases").AsObject : null;
+            JsonValue normalizedPasses = NormalizePasses(def.Get("passes"));
 
             var e = new EffectDefinition
             {
                 Name = Str(def, "name"),
                 Namespace = Str(def, "namespace"),
                 Func = Str(def, "func"),
-                Starter = DeriveStarter(def),
+                Starter = DeriveStarter(def, normalizedPasses),
                 Globals = def.Get("globals"),
-                Passes = def.Get("passes"),
+                Passes = normalizedPasses,
                 Textures = def.Get("textures"),
                 Textures3d = def.Get("textures3d"),
                 Shaders = def.Get("shaders"),
@@ -221,6 +224,7 @@ namespace Noisemaker.Hlsl.Compiler
                 OutputXyz = Str(def, "outputXyz"),
                 OutputVel = Str(def, "outputVel"),
                 OutputRgba = Str(def, "outputRgba"),
+                CooperatingGroups = def.Get("cooperatingGroups"),
                 Raw = def
             };
 
@@ -345,14 +349,64 @@ namespace Noisemaker.Hlsl.Compiler
         // mixer/channelCombine, whose rTex/gTex/bTex surface globals are supplied as
         // explicit read() args, to a non-starter, breaking `channelCombine(...).
         // write(o3)` with S005 even though the demo/golden compile it fine.)
-        private static bool DeriveStarter(JsonValue def)
+        // Fail closed on unsupported Portable Effect format/version envelopes.
+        public static void ValidatePortableEnvelope(JsonValue def)
         {
-            return !ReadsPipelineInput(def);
+            if (def == null || def.Kind != JsonKind.Object) return;
+            JsonValue fmt = def.Get("format");
+            JsonValue ver = def.Get("version");
+            if (fmt != null)
+            {
+                if (fmt.Kind != JsonKind.String || fmt.AsString != "noisemaker-portable-effect")
+                    throw new InvalidOperationException("Unsupported portable effect format: expected 'noisemaker-portable-effect'");
+                if (ver == null || ver.Kind != JsonKind.Number || (ver.AsNumber != 1.0 && ver.AsNumber != 2.0))
+                    throw new InvalidOperationException("Unsupported portable effect version: expected 1 or 2");
+            }
+            else if (ver != null)
+            {
+                if (ver.Kind != JsonKind.Number || (ver.AsNumber != 1.0 && ver.AsNumber != 2.0))
+                    throw new InvalidOperationException("Unsupported portable effect version: expected 1 or 2");
+            }
+            JsonValue cg = def.Get("cooperatingGroups");
+            if (cg != null && cg.Kind != JsonKind.Null)
+            {
+                if (cg.Kind != JsonKind.Array)
+                    throw new InvalidOperationException("Invalid cooperatingGroups: expected array");
+                foreach (JsonValue entry in cg.AsArray)
+                {
+                    if (entry == null || entry.Kind != JsonKind.Object)
+                        throw new InvalidOperationException("Invalid cooperatingGroups entry: expected object");
+                    string grp = Str(entry, "group");
+                    string role = Str(entry, "role");
+                    JsonValue res = entry.Get("resources");
+                    if (string.IsNullOrEmpty(grp) || string.IsNullOrEmpty(role) || res == null || res.Kind != JsonKind.Object)
+                        throw new InvalidOperationException("Invalid cooperatingGroups entry: group, role, and resources object required");
+                }
+            }
         }
 
-        private static bool ReadsPipelineInput(JsonValue def)
+        private static JsonValue NormalizePasses(JsonValue passes)
         {
-            JsonValue passes = def.Get("passes");
+            if (passes == null || passes.Kind != JsonKind.Object) return passes;
+            var list = new List<JsonValue>();
+            foreach (var kv in passes.AsObject)
+            {
+                if (kv.Value == null || kv.Value.Kind != JsonKind.Object) continue;
+                var map = new OrderedMap<string, JsonValue>();
+                if (!kv.Value.Has("name")) map.Add("name", JsonValue.Of(kv.Key));
+                foreach (var f in kv.Value.AsObject) map.Add(f.Key, f.Value);
+                list.Add(JsonValue.Of(map));
+            }
+            return JsonValue.Of(list);
+        }
+
+        private static bool DeriveStarter(JsonValue def, JsonValue normalizedPasses)
+        {
+            return !ReadsPipelineInput(normalizedPasses);
+        }
+
+        private static bool ReadsPipelineInput(JsonValue passes)
+        {
             // No passes => starter (reference isStarterEffect: passes.length === 0).
             if (passes == null || passes.Kind != JsonKind.Array) return false;
             foreach (JsonValue p in passes.AsArray)

@@ -65,6 +65,16 @@ namespace Noisemaker.Hlsl.Compiler.Graph
             return _index.ContainsKey(key);
         }
 
+        public bool Remove(TKey key)
+        {
+            int i;
+            if (!_index.TryGetValue(key, out i)) return false;
+            _entries.RemoveAt(i);
+            _index.Remove(key);
+            for (int k = i; k < _entries.Count; k++) _index[_entries[k].Key] = k;
+            return true;
+        }
+
         public bool TryGetValue(TKey key, out TValue value)
         {
             int i;

@@ -203,7 +203,8 @@ namespace Noisemaker.Hlsl.Compiler
         {
             return name == "volumeSize" ||
                 name.StartsWith("volumeSize_chain_", System.StringComparison.Ordinal) ||
-                name.StartsWith("volumeSize_node_", System.StringComparison.Ordinal);
+                name.StartsWith("volumeSize_node_", System.StringComparison.Ordinal) ||
+                name.StartsWith("volumeSize_id_", System.StringComparison.Ordinal);
         }
     }
 }
