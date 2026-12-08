@@ -415,15 +415,15 @@ namespace Noisemaker.Hlsl.Compiler
             if (tiling != null && tiling.Kind != JsonKind.Null)
             {
                 if (tiling.Kind != JsonKind.String ||
-                    (tiling.AsString != "exact" && tiling.AsString != "approximate" && tiling.AsString != "none"))
-                    throw new InvalidOperationException("Invalid tiling: expected 'exact', 'approximate', or 'none'");
+                    (tiling.AsString != "exact" && tiling.AsString != "overlap" && tiling.AsString != "none"))
+                    throw new InvalidOperationException("Invalid tiling: expected 'exact', 'overlap', or 'none'");
             }
             JsonValue loopLevel = def.Get("loopLevel");
             if (loopLevel != null && loopLevel.Kind != JsonKind.Null)
             {
                 if (loopLevel.Kind != JsonKind.String ||
-                    (loopLevel.AsString != "exact" && loopLevel.AsString != "approximate" && loopLevel.AsString != "none"))
-                    throw new InvalidOperationException("Invalid loopLevel: expected 'exact', 'approximate', or 'none'");
+                    (loopLevel.AsString != "noise" && loopLevel.AsString != "exact"))
+                    throw new InvalidOperationException("Invalid loopLevel: expected 'noise' or 'exact'");
             }
             JsonValue cg = def.Get("cooperatingGroups");
             if (cg != null && cg.Kind != JsonKind.Null)

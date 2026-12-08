@@ -3368,24 +3368,40 @@ namespace CompilerContractTests
             var bundledLegacyStore = Legacy1xStore.TryLoadForEffectsDirectory(effectsDir);
             Check(bundledLegacyStore != null, "bundled Legacy1xStore loaded for user overlay & particle isolation tests");
 
-            // Invalid tiling / loopLevel rejected fail-closed
-            bool threwBadTiling = false;
-            try
+            // Authoritative tiling ('exact'|'overlap'|'none') and loopLevel ('noise'|'exact') admitted;
+            // invalid values ('seamless', 'approximate', 'periodic', 'none' for loopLevel) rejected fail-closed.
+            foreach (string validTiling in new[] { "exact", "overlap", "none" })
             {
                 EffectRegistry.ValidatePortableEnvelope(JsonValue.Parse(
-                    "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"seamless\"}"));
+                    "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"" + validTiling + "\"}"));
             }
-            catch (InvalidOperationException) { threwBadTiling = true; }
-            Check(threwBadTiling, "invalid tiling 'seamless' rejected by ValidatePortableEnvelope");
-
-            bool threwBadLoop = false;
-            try
+            foreach (string validLoop in new[] { "noise", "exact" })
             {
                 EffectRegistry.ValidatePortableEnvelope(JsonValue.Parse(
-                    "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"loopLevel\":\"periodic\"}"));
+                    "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"loopLevel\":\"" + validLoop + "\"}"));
             }
-            catch (InvalidOperationException) { threwBadLoop = true; }
-            Check(threwBadLoop, "invalid loopLevel 'periodic' rejected by ValidatePortableEnvelope");
+            foreach (string badTiling in new[] { "seamless", "approximate" })
+            {
+                bool threwBadTiling = false;
+                try
+                {
+                    EffectRegistry.ValidatePortableEnvelope(JsonValue.Parse(
+                        "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"" + badTiling + "\"}"));
+                }
+                catch (InvalidOperationException) { threwBadTiling = true; }
+                Check(threwBadTiling, "invalid tiling '" + badTiling + "' rejected by ValidatePortableEnvelope");
+            }
+            foreach (string badLoop in new[] { "periodic", "approximate", "none" })
+            {
+                bool threwBadLoop = false;
+                try
+                {
+                    EffectRegistry.ValidatePortableEnvelope(JsonValue.Parse(
+                        "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"loopLevel\":\"" + badLoop + "\"}"));
+                }
+                catch (InvalidOperationException) { threwBadLoop = true; }
+                Check(threwBadLoop, "invalid loopLevel '" + badLoop + "' rejected by ValidatePortableEnvelope");
+            }
 
             // Caller-registered user.* Portable v2 effect compiles under all three legacy pragma precisions
             var callerReg = EffectRegistry.LoadFromDirectory(effectsDir);
