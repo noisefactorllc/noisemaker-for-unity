@@ -3368,28 +3368,51 @@ namespace CompilerContractTests
             var bundledLegacyStore = Legacy1xStore.TryLoadForEffectsDirectory(effectsDir);
             Check(bundledLegacyStore != null, "bundled Legacy1xStore loaded for user overlay & particle isolation tests");
 
-            // Authoritative tiling ('exact'|'overlap'|'none') and loopLevel ('noise'|'exact') admitted;
-            // invalid values ('seamless', 'approximate', 'periodic', 'none' for loopLevel) rejected fail-closed.
-            foreach (string validTiling in new[] { "exact", "overlap", "none" })
+            // Authoritative tiling ('exact'|'overlap'|'none') with tiling-spec contract and loopLevel ('noise'|'exact') admitted;
+            // invalid tiling/samplingRadius/tilingReason/loopLevel combinations rejected fail-closed.
+            foreach (string validDef in new[]
             {
-                EffectRegistry.ValidatePortableEnvelope(JsonValue.Parse(
-                    "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"" + validTiling + "\"}"));
+                "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"exact\"}",
+                "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"exact\",\"samplingRadius\":0}",
+                "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"overlap\",\"samplingRadius\":1}",
+                "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"overlap\",\"samplingRadius\":{\"px\":4,\"renderScale\":true}}",
+                "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"overlap\",\"globals\":{\"radius\":{\"type\":\"float\",\"default\":2}},\"samplingRadius\":{\"max\":[{\"param\":\"radius\",\"scale\":1.5,\"add\":1,\"min\":0,\"max\":16,\"abs\":true,\"renderScale\":true},{\"sum\":[{\"px\":2},{\"prod\":[{\"param\":\"radius\"},{\"px\":1}]}]}]}}",
+                "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"none\",\"tilingReason\":\"reads frame history\"}"
+            })
+            {
+                EffectRegistry.ValidatePortableEnvelope(JsonValue.Parse(validDef));
             }
             foreach (string validLoop in new[] { "noise", "exact" })
             {
                 EffectRegistry.ValidatePortableEnvelope(JsonValue.Parse(
                     "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"loopLevel\":\"" + validLoop + "\"}"));
             }
-            foreach (string badTiling in new[] { "seamless", "approximate" })
+            foreach (var badCase in new[]
+            {
+                ("tiling seamless", "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"seamless\"}"),
+                ("tiling approximate", "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"approximate\"}"),
+                ("overlap missing samplingRadius", "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"overlap\",\"loopLevel\":\"noise\"}"),
+                ("overlap with tilingReason", "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"overlap\",\"samplingRadius\":1,\"tilingReason\":\"not allowed\"}"),
+                ("overlap negative samplingRadius", "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"overlap\",\"samplingRadius\":-1}"),
+                ("overlap empty samplingRadius object", "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"overlap\",\"samplingRadius\":{}}"),
+                ("overlap mixed px and param", "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"overlap\",\"globals\":{\"r\":{\"type\":\"float\",\"default\":1}},\"samplingRadius\":{\"px\":2,\"param\":\"r\"}}"),
+                ("overlap unknown param", "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"overlap\",\"globals\":{\"r\":{\"type\":\"float\",\"default\":1}},\"samplingRadius\":{\"param\":\"missing\"}}"),
+                ("overlap min exceeds max", "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"overlap\",\"globals\":{\"r\":{\"type\":\"float\",\"default\":1}},\"samplingRadius\":{\"param\":\"r\",\"min\":5,\"max\":2}}"),
+                ("overlap empty combine array", "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"overlap\",\"samplingRadius\":{\"max\":[]}}"),
+                ("exact non-zero samplingRadius", "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"exact\",\"samplingRadius\":2}"),
+                ("exact with tilingReason", "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"exact\",\"tilingReason\":\"nope\"}"),
+                ("none missing tilingReason", "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"none\"}"),
+                ("none with samplingRadius", "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"none\",\"tilingReason\":\"stateful\",\"samplingRadius\":1}"),
+                ("samplingRadius without tiling", "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"samplingRadius\":1}")
+            })
             {
                 bool threwBadTiling = false;
                 try
                 {
-                    EffectRegistry.ValidatePortableEnvelope(JsonValue.Parse(
-                        "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"" + badTiling + "\"}"));
+                    EffectRegistry.ValidatePortableEnvelope(JsonValue.Parse(badCase.Item2));
                 }
                 catch (InvalidOperationException) { threwBadTiling = true; }
-                Check(threwBadTiling, "invalid tiling '" + badTiling + "' rejected by ValidatePortableEnvelope");
+                Check(threwBadTiling, badCase.Item1 + " rejected by ValidatePortableEnvelope");
             }
             foreach (string badLoop in new[] { "periodic", "approximate", "none" })
             {

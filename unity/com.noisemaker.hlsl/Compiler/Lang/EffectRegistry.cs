@@ -397,6 +397,160 @@ namespace Noisemaker.Hlsl.Compiler
         // mixer/channelCombine, whose rTex/gTex/bTex surface globals are supplied as
         // explicit read() args, to a non-starter, breaking `channelCombine(...).
         // write(o3)` with S005 even though the demo/golden compile it fine.)
+        private static void ValidateSamplingRadius(JsonValue spec, JsonValue globals, string basePath, int depth)
+        {
+            if (depth > 8)
+                throw new InvalidOperationException(basePath + " exceeds maximum nesting depth");
+            if (spec == null || spec.Kind == JsonKind.Null)
+                throw new InvalidOperationException(basePath + " must be a non-negative number or a radius expression object");
+            if (spec.Kind == JsonKind.Number)
+            {
+                double n = spec.AsNumber;
+                if (double.IsNaN(n) || double.IsInfinity(n) || n < 0.0)
+                    throw new InvalidOperationException(basePath + " must be a non-negative finite number");
+                return;
+            }
+            if (spec.Kind != JsonKind.Object)
+                throw new InvalidOperationException(basePath + " must be a non-negative number or a radius expression object");
+            if (spec.AsObject.Count == 0)
+                throw new InvalidOperationException(basePath + " must not be empty");
+
+            bool hasPx = spec.Has("px");
+            bool hasParam = spec.Has("param");
+            string combineKey = null;
+            if (!hasPx && !hasParam)
+            {
+                foreach (var kv in spec.AsObject)
+                {
+                    if (kv.Key == "max" || kv.Key == "sum" || kv.Key == "prod")
+                    {
+                        combineKey = kv.Key;
+                        break;
+                    }
+                }
+            }
+            int formCount = (hasPx ? 1 : 0) + (hasParam ? 1 : 0) + (combineKey != null ? 1 : 0);
+            if (formCount != 1)
+                throw new InvalidOperationException(basePath + " must specify exactly one of px, param, max, sum, or prod");
+
+            if (hasPx)
+            {
+                foreach (var kv in spec.AsObject)
+                {
+                    if (kv.Key != "px" && kv.Key != "renderScale")
+                        throw new InvalidOperationException(basePath + "." + kv.Key + " is not a recognized pixel-radius field");
+                }
+                JsonValue px = spec.Get("px");
+                if (px == null || px.Kind != JsonKind.Number || double.IsNaN(px.AsNumber) || double.IsInfinity(px.AsNumber) || px.AsNumber < 0.0)
+                    throw new InvalidOperationException(basePath + ".px must be a non-negative finite number");
+                if (spec.Has("renderScale"))
+                {
+                    JsonValue rs = spec.Get("renderScale");
+                    if (rs == null || rs.Kind != JsonKind.Bool)
+                        throw new InvalidOperationException(basePath + ".renderScale must be a boolean");
+                }
+                return;
+            }
+
+            if (hasParam)
+            {
+                foreach (var kv in spec.AsObject)
+                {
+                    if (kv.Key != "param" && kv.Key != "scale" && kv.Key != "add" &&
+                        kv.Key != "min" && kv.Key != "max" && kv.Key != "abs" && kv.Key != "renderScale")
+                        throw new InvalidOperationException(basePath + "." + kv.Key + " is not a recognized parameter-radius field");
+                }
+                JsonValue paramV = spec.Get("param");
+                if (paramV == null || paramV.Kind != JsonKind.String || string.IsNullOrEmpty(paramV.AsString))
+                    throw new InvalidOperationException(basePath + ".param must be a non-empty parameter name");
+                if (globals != null && globals.Kind == JsonKind.Object && !globals.Has(paramV.AsString))
+                    throw new InvalidOperationException(basePath + ".param names '" + paramV.AsString + "', which is not declared in globals");
+                foreach (string numKey in new[] { "scale", "add", "min", "max" })
+                {
+                    if (!spec.Has(numKey)) continue;
+                    JsonValue nv = spec.Get(numKey);
+                    if (nv == null || nv.Kind != JsonKind.Number || double.IsNaN(nv.AsNumber) || double.IsInfinity(nv.AsNumber))
+                        throw new InvalidOperationException(basePath + "." + numKey + " must be a finite number");
+                }
+                double? minV = spec.Has("min") ? (double?)spec.Get("min").AsNumber : null;
+                double? maxV = spec.Has("max") ? (double?)spec.Get("max").AsNumber : null;
+                if (minV.HasValue && minV.Value < 0.0)
+                    throw new InvalidOperationException(basePath + ".min must be non-negative");
+                if (maxV.HasValue && maxV.Value < 0.0)
+                    throw new InvalidOperationException(basePath + ".max must be non-negative");
+                if (minV.HasValue && maxV.HasValue && minV.Value > maxV.Value)
+                    throw new InvalidOperationException(basePath + ".min must not exceed max");
+                foreach (string boolKey in new[] { "abs", "renderScale" })
+                {
+                    if (!spec.Has(boolKey)) continue;
+                    JsonValue bv = spec.Get(boolKey);
+                    if (bv == null || bv.Kind != JsonKind.Bool)
+                        throw new InvalidOperationException(basePath + "." + boolKey + " must be a boolean");
+                }
+                return;
+            }
+
+            foreach (var kv in spec.AsObject)
+            {
+                if (kv.Key != combineKey)
+                    throw new InvalidOperationException(basePath + "." + kv.Key + " is not allowed alongside '" + combineKey + "'");
+            }
+            JsonValue items = spec.Get(combineKey);
+            if (items == null || items.Kind != JsonKind.Array || items.AsArray.Count == 0)
+                throw new InvalidOperationException(basePath + "." + combineKey + " must be a non-empty array of radius expressions");
+            for (int i = 0; i < items.AsArray.Count; i++)
+                ValidateSamplingRadius(items.AsArray[i], globals, basePath + "." + combineKey + "." + i, depth + 1);
+        }
+
+        private static void ValidateTilingDeclaration(JsonValue def)
+        {
+            bool hasTiling = def.Has("tiling");
+            bool hasReason = def.Has("tilingReason");
+            bool hasRadius = def.Has("samplingRadius");
+            if (!hasTiling)
+            {
+                if (hasReason)
+                    throw new InvalidOperationException("tilingReason requires tiling: \"none\"");
+                if (hasRadius)
+                    throw new InvalidOperationException("samplingRadius requires a tiling declaration");
+                return;
+            }
+            JsonValue tiling = def.Get("tiling");
+            if (tiling == null || tiling.Kind != JsonKind.String ||
+                (tiling.AsString != "exact" && tiling.AsString != "overlap" && tiling.AsString != "none"))
+                throw new InvalidOperationException("Invalid tiling: expected 'exact', 'overlap', or 'none'");
+
+            string mode = tiling.AsString;
+            if (mode == "exact")
+            {
+                if (hasReason)
+                    throw new InvalidOperationException("tilingReason is only allowed when tiling is \"none\"");
+                if (hasRadius)
+                {
+                    JsonValue radius = def.Get("samplingRadius");
+                    if (radius == null || radius.Kind != JsonKind.Number ||
+                        double.IsNaN(radius.AsNumber) || double.IsInfinity(radius.AsNumber) || radius.AsNumber != 0.0)
+                        throw new InvalidOperationException("samplingRadius must be 0 or omitted when tiling is \"exact\"");
+                }
+            }
+            else if (mode == "overlap")
+            {
+                if (hasReason)
+                    throw new InvalidOperationException("tilingReason is only allowed when tiling is \"none\"");
+                if (!hasRadius)
+                    throw new InvalidOperationException("samplingRadius is required when tiling is \"overlap\"");
+                ValidateSamplingRadius(def.Get("samplingRadius"), def.Get("globals"), "samplingRadius", 0);
+            }
+            else if (mode == "none")
+            {
+                JsonValue reason = hasReason ? def.Get("tilingReason") : null;
+                if (reason == null || reason.Kind != JsonKind.String || string.IsNullOrWhiteSpace(reason.AsString))
+                    throw new InvalidOperationException("tilingReason must be a non-empty string when tiling is \"none\"");
+                if (hasRadius)
+                    throw new InvalidOperationException("samplingRadius must be omitted when tiling is \"none\"");
+            }
+        }
+
         // Fail closed on unsupported Portable Effect format/version envelopes.
         public static void ValidatePortableEnvelope(JsonValue def)
         {
@@ -411,13 +565,7 @@ namespace Noisemaker.Hlsl.Compiler
                     throw new InvalidOperationException("Unsupported portable effect version: expected 2");
             }
             // Legacy non-portable definitions omit `format` and remain accepted regardless of `version`.
-            JsonValue tiling = def.Get("tiling");
-            if (tiling != null && tiling.Kind != JsonKind.Null)
-            {
-                if (tiling.Kind != JsonKind.String ||
-                    (tiling.AsString != "exact" && tiling.AsString != "overlap" && tiling.AsString != "none"))
-                    throw new InvalidOperationException("Invalid tiling: expected 'exact', 'overlap', or 'none'");
-            }
+            ValidateTilingDeclaration(def);
             JsonValue loopLevel = def.Get("loopLevel");
             if (loopLevel != null && loopLevel.Kind != JsonKind.Null)
             {
