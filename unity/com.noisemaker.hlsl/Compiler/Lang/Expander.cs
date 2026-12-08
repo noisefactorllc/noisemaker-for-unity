@@ -1471,21 +1471,49 @@ namespace Noisemaker.Hlsl.Compiler
                 }
                 return null;
             }
-            // Legacy bundled 1.x fallback for definitions predating explicit cooperatingGroups.
-            if (effectDef.Namespace == "render" && effectDef.Func == "loopBegin" && texName == "global_accum")
-                return new CoopGroupResource { Group = "loop", Role = "writer", ResourceRole = "read-write" };
-            if (effectDef.Namespace == "render" && effectDef.Func == "loopEnd" && texName == "global_accum")
-                return new CoopGroupResource { Group = "loop", Role = "reader", ResourceRole = "read-write" };
-            if (effectDef.Namespace == "render" && effectDef.Func == "meshLoader" && texName.StartsWith("global_mesh", StringComparison.Ordinal))
-                return new CoopGroupResource { Group = "mesh", Role = "writer", ResourceRole = "write" };
-            if (effectDef.Namespace == "render" && effectDef.Func == "meshRender" && texName.StartsWith("global_mesh", StringComparison.Ordinal))
-                return new CoopGroupResource { Group = "mesh", Role = "reader", ResourceRole = "read" };
-            if (IsParticleTex(texName))
+            // Legacy bundled 1.x fallback applies only to points/render definitions predating v2 metadata.
+            if (effectDef.Tiling != null || effectDef.LoopLevel != null || effectDef.Format != null)
+                return null;
+            if (effectDef.Namespace != "points" && effectDef.Namespace != "render")
+                return null;
+            if (texName == "global_xyz" || texName == "global_vel" || texName == "global_rgba")
             {
                 bool creates = effectDef.Textures != null && effectDef.Textures.Kind == JsonKind.Object && effectDef.Textures.Has("global_xyz");
-                return new CoopGroupResource { Group = "particles", Role = creates ? "owner" : "participant", ResourceRole = "read-write" };
+                return new CoopGroupResource { Group = "particles", Role = creates ? "owner" : "reader-writer", ResourceRole = "read-write" };
+            }
+            if (texName == "global_accum")
+            {
+                bool writes = effectDef.Textures != null && effectDef.Textures.Kind == JsonKind.Object && effectDef.Textures.Has("global_accum");
+                if (!writes && effectDef.Passes != null && effectDef.Passes.Kind == JsonKind.Array)
+                {
+                    foreach (JsonValue p in effectDef.Passes.AsArray)
+                    {
+                        JsonValue outs = p?.Get("outputs");
+                        if (outs != null && outs.Kind == JsonKind.Object)
+                            foreach (var kv in outs.AsObject)
+                                if (kv.Value != null && kv.Value.Kind == JsonKind.String && kv.Value.AsString == "global_accum")
+                                    writes = true;
+                    }
+                }
+                return new CoopGroupResource { Group = "loop", Role = writes ? "writer" : "reader", ResourceRole = writes ? "read-write" : "read" };
+            }
+            if (IsLegacyMeshGlobal(texName))
+            {
+                bool hostFilled = !string.IsNullOrEmpty(effectDef.ExternalMesh);
+                return new CoopGroupResource { Group = "mesh", Role = hostFilled ? "host-filled" : "reader", ResourceRole = hostFilled ? "host-filled" : "read" };
             }
             return null;
+        }
+
+        private static bool IsLegacyMeshGlobal(string name)
+        {
+            if (string.IsNullOrEmpty(name) || !name.StartsWith("global_mesh", StringComparison.Ordinal)) return false;
+            const int prefixLen = 11;
+            if (name.Length <= prefixLen + 1) return false;
+            char slot = name[prefixLen];
+            if (slot < '0' || slot > '7') return false;
+            string suffix = name.Substring(prefixLen + 1);
+            return suffix == "_positions" || suffix == "_normals";
         }
 
         private Dictionary<string, CoopGroupInfo> CollectChainCooperatingGroups(List<Step> chain, string chainScopeId)

@@ -219,7 +219,7 @@ namespace Noisemaker.Hlsl.Compiler
                 throw new ArgumentNullException(nameof(pass));
             if (pass.PassType == PassType.Blit || pass.Func == "blit")
                 return BlitShaderName;
-            if (!string.IsNullOrEmpty(shadersEdition) || legacyEdition != null)
+            if (pass.Namespace != "user" && (!string.IsNullOrEmpty(shadersEdition) || legacyEdition != null))
             {
                 if (legacyEdition == null)
                     throw new InvalidOperationException(

@@ -70,7 +70,7 @@ namespace Noisemaker.Hlsl.Compiler
                 try
                 {
                     Legacy1xEdition edition = store.ResolveEdition(ast.Shaders.Value);
-                    activeReg = edition.Registry;
+                    activeReg = edition.Registry.WithUserOverlay(reg);
                     resolvedEdition = edition.Version;
                 }
                 catch (InvalidOperationException ex)

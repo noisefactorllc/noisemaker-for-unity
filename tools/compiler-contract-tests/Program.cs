@@ -3357,6 +3357,95 @@ namespace CompilerContractTests
             Check(st2.Passes[3].InheritsStateSize && st2.Passes[3].Uniforms["stateSize"].Number == 256.0, "2.x second behavior inherits 256");
             var st1 = Expander.Expand(Validator.Validate(Parser.Parse(Lexer.Lex("search render, points\nshaders 1\nemitSt(stateSize: 64).behSt().write(o0)\nrender(o0)"), regSt), regSt), regSt);
             Check(!st1.Passes[1].InheritsStateSize && st1.Passes[1].Uniforms["stateSize"].Number == 512.0, "shaders 1 preserves 1.x downstream stateSize overwrite");
+
+            // 12. Caller user.* Portable overlay onto isolated legacy 1.x editions (non-mutating),
+            //     tiling/loopLevel validation, and 2.x multi-instance flow()/pointsRender() isolation (driven by noise()).
+            {
+            string effectsDir = Path.Combine(Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects");
+            if (!Directory.Exists(effectsDir))
+                effectsDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "unity", "com.noisemaker.hlsl", "Effects"));
+            var baseBundledReg = EffectRegistry.LoadFromDirectory(effectsDir);
+            var bundledLegacyStore = Legacy1xStore.TryLoadForEffectsDirectory(effectsDir);
+            Check(bundledLegacyStore != null, "bundled Legacy1xStore loaded for user overlay & particle isolation tests");
+
+            // Invalid tiling / loopLevel rejected fail-closed
+            bool threwBadTiling = false;
+            try
+            {
+                EffectRegistry.ValidatePortableEnvelope(JsonValue.Parse(
+                    "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"tiling\":\"seamless\"}"));
+            }
+            catch (InvalidOperationException) { threwBadTiling = true; }
+            Check(threwBadTiling, "invalid tiling 'seamless' rejected by ValidatePortableEnvelope");
+
+            bool threwBadLoop = false;
+            try
+            {
+                EffectRegistry.ValidatePortableEnvelope(JsonValue.Parse(
+                    "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"loopLevel\":\"periodic\"}"));
+            }
+            catch (InvalidOperationException) { threwBadLoop = true; }
+            Check(threwBadLoop, "invalid loopLevel 'periodic' rejected by ValidatePortableEnvelope");
+
+            // Caller-registered user.* Portable v2 effect compiles under all three legacy pragma precisions
+            var callerReg = EffectRegistry.LoadFromDirectory(effectsDir);
+            callerReg.Register(JsonValue.Parse(
+                "{\"format\":\"noisemaker-portable-effect\",\"version\":2,\"name\":\"CustomTint\",\"namespace\":\"user\",\"func\":\"customTint\"," +
+                "\"tiling\":\"exact\",\"loopLevel\":\"exact\"," +
+                "\"globals\":{\"mode\":{\"type\":\"int\",\"default\":0,\"choices\":{\"warm\":0,\"cool\":1},\"uniform\":\"mode\"}}," +
+                "\"passes\":[{\"name\":\"tint\",\"program\":\"tint\",\"inputs\":{\"inputTex\":\"inputTex\"},\"outputs\":{\"fragColor\":\"outputTex\"}}]}"));
+            foreach (var tc in new[] { ("1", "1.5.48"), ("1.0", "1.0.359"), ("1.0.353", "1.0.353") })
+            {
+                RenderGraph lg = DslCompiler.Compile(
+                    "search synth, user\nshaders " + tc.Item1 + "\nnoise().customTint(mode: cool).write(o0)\nrender(o0)\n",
+                    callerReg, null, bundledLegacyStore);
+                Check(lg.IsLegacy1x && lg.ShadersEdition == tc.Item2, "user.* compiles under shaders " + tc.Item1);
+                Pass userPass = lg.Passes.Find(p => p.Namespace == "user" && p.Func == "customTint");
+                Check(userPass != null, "legacy graph retains overlaid user.customTint pass for shaders " + tc.Item1);
+                Legacy1xEdition ed = bundledLegacyStore.ResolveEdition(tc.Item1);
+                Check(ed.Registry.GetEffect("user.customTint") == null, "cached legacy edition registry is never mutated by user.* overlay (" + tc.Item1 + ")");
+                if (userPass != null)
+                    Check(Legacy1xStore.ShaderNameForPass(userPass, ed, tc.Item2) == "Noisemaker/user/customTint",
+                        "Legacy1xStore.ShaderNameForPass routes user.* outside Legacy1x (" + tc.Item1 + ")");
+            }
+            Check(baseBundledReg.GetEffect("user.customTint") == null, "base bundled registry is never mutated by user.* overlay");
+
+            // Multi-instance flow() driven by noise() + multi-instance pointsRender() isolate private globals in 2.x while sharing global_xyz
+            RenderGraph p2x = DslCompiler.Compile(
+                "search synth, points, render\nnoise().pointsEmit().flow().flow().pointsRender().pointsRender().write(o0)\nrender(o0)\n",
+                baseBundledReg);
+            var xyz2x = new HashSet<string>();
+            var flowBase2x = new HashSet<string>();
+            var trail2x = new HashSet<string>();
+            foreach (Pass p in p2x.Passes)
+            {
+                foreach (string v in p.Inputs.Values)
+                {
+                    if (v != null && v.StartsWith("global_xyz_", StringComparison.Ordinal)) xyz2x.Add(v);
+                    if (p.Func == "flow" && v != null && v.StartsWith("global_flow_base_color_", StringComparison.Ordinal)) flowBase2x.Add(v);
+                    if (p.Func == "pointsRender" && v != null && v.StartsWith("global_points_trail_", StringComparison.Ordinal)) trail2x.Add(v);
+                }
+                foreach (string v in p.Outputs.Values)
+                {
+                    if (v != null && v.StartsWith("global_xyz_", StringComparison.Ordinal)) xyz2x.Add(v);
+                    if (p.Func == "flow" && v != null && v.StartsWith("global_flow_base_color_", StringComparison.Ordinal)) flowBase2x.Add(v);
+                    if (p.Func == "pointsRender" && v != null && v.StartsWith("global_points_trail_", StringComparison.Ordinal)) trail2x.Add(v);
+                }
+            }
+            Check(xyz2x.Count == 1, "2.x particle chain shares global_xyz across emitter/flow/render");
+            Check(flowBase2x.Count == 2, "2.x multi-instance flow() isolates global_flow_base_color per instance");
+            Check(trail2x.Count == 2, "2.x multi-instance pointsRender() isolates global_points_trail per instance");
+
+            // Under shaders 1, legacy particle sharing still shares global_flow_base_color
+            RenderGraph p1x = DslCompiler.Compile(
+                "search synth, points, render\nshaders 1\nnoise().pointsEmit().flow().flow().pointsRender().pointsRender().write(o0)\nrender(o0)\n",
+                baseBundledReg, null, bundledLegacyStore);
+            var flowBase1x = new HashSet<string>();
+            foreach (Pass p in p1x.Passes)
+                foreach (string v in p.Outputs.Values)
+                    if (v != null && v.StartsWith("global_flow_base_color_", StringComparison.Ordinal)) flowBase1x.Add(v);
+            Check(flowBase1x.Count == 1, "shaders 1 preserves legacy particle-pipeline sharing of global_flow_base_color");
+            }
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)

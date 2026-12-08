@@ -72,6 +72,7 @@ namespace Noisemaker.Hlsl.Compiler
         public JsonValue UniformLayout { get; set; }
         public JsonValue UniformLayouts { get; set; }
         public string ExternalTexture { get; set; }
+        public string ExternalMesh { get; set; }
         public string OutputTex { get; set; }
         public string OutputTex3d { get; set; }
         public string OutputGeo { get; set; }
@@ -79,6 +80,9 @@ namespace Noisemaker.Hlsl.Compiler
         public string OutputVel { get; set; }
         public string OutputRgba { get; set; }
         public JsonValue CooperatingGroups { get; set; }
+        public string Tiling { get; set; }
+        public string LoopLevel { get; set; }
+        public string Format { get; set; }
         public JsonValue Raw { get; set; }
     }
 
@@ -198,6 +202,44 @@ namespace Noisemaker.Hlsl.Compiler
             return reg;
         }
 
+        // Return a per-compile copy with caller-registered user.* effects overlaid without
+        // mutating either `this` (e.g. a cached immutable legacy 1.x registry) or `callerRegistry`.
+        public EffectRegistry WithUserOverlay(EffectRegistry callerRegistry)
+        {
+            if (callerRegistry == null || ReferenceEquals(callerRegistry, this)) return this;
+            var userDefs = new List<JsonValue>();
+            var seen = new HashSet<EffectDefinition>();
+            foreach (var kv in callerRegistry._effects)
+            {
+                EffectDefinition eff = kv.Value;
+                if (eff == null || !seen.Add(eff)) continue;
+                bool isUser = eff.Namespace == "user"
+                    || kv.Key.StartsWith("user.", StringComparison.Ordinal)
+                    || kv.Key.StartsWith("user/", StringComparison.Ordinal);
+                if (!isUser || eff.Raw == null || eff.Raw.Kind != JsonKind.Object) continue;
+                if (string.IsNullOrEmpty(eff.Namespace))
+                {
+                    var normalized = new OrderedMap<string, JsonValue>();
+                    foreach (var f in eff.Raw.AsObject) normalized.Add(f.Key, f.Value);
+                    normalized["namespace"] = JsonValue.Of("user");
+                    userDefs.Add(JsonValue.Of(normalized));
+                }
+                else
+                {
+                    userDefs.Add(eff.Raw);
+                }
+            }
+            if (userDefs.Count == 0) return this;
+            var copy = new EffectRegistry { SourceDirectory = SourceDirectory };
+            foreach (var kv in _ops) copy._ops[kv.Key] = kv.Value;
+            foreach (var kv in _effects) copy._effects[kv.Key] = kv.Value;
+            foreach (string s in _starterOps) copy._starterOps.Add(s);
+            foreach (string ns in _namespaces) copy._namespaces.Add(ns);
+            foreach (var kv in _effectAliases) copy._effectAliases[kv.Key] = kv.Value;
+            foreach (JsonValue def in userDefs) copy.Register(def);
+            return copy;
+        }
+
         // Register a single effect-definition JSON object.
         public void Register(JsonValue def)
         {
@@ -220,6 +262,7 @@ namespace Noisemaker.Hlsl.Compiler
                 UniformLayout = def.Get("uniformLayout"),
                 UniformLayouts = def.Get("uniformLayouts"),
                 ExternalTexture = Str(def, "externalTexture"),
+                ExternalMesh = Str(def, "externalMesh"),
                 OutputTex = Str(def, "outputTex"),
                 OutputTex3d = Str(def, "outputTex3d"),
                 OutputGeo = Str(def, "outputGeo"),
@@ -227,6 +270,9 @@ namespace Noisemaker.Hlsl.Compiler
                 OutputVel = Str(def, "outputVel"),
                 OutputRgba = Str(def, "outputRgba"),
                 CooperatingGroups = def.Get("cooperatingGroups"),
+                Tiling = Str(def, "tiling"),
+                LoopLevel = Str(def, "loopLevel"),
+                Format = Str(def, "format"),
                 Raw = def
             };
 
@@ -365,6 +411,20 @@ namespace Noisemaker.Hlsl.Compiler
                     throw new InvalidOperationException("Unsupported portable effect version: expected 2");
             }
             // Legacy non-portable definitions omit `format` and remain accepted regardless of `version`.
+            JsonValue tiling = def.Get("tiling");
+            if (tiling != null && tiling.Kind != JsonKind.Null)
+            {
+                if (tiling.Kind != JsonKind.String ||
+                    (tiling.AsString != "exact" && tiling.AsString != "approximate" && tiling.AsString != "none"))
+                    throw new InvalidOperationException("Invalid tiling: expected 'exact', 'approximate', or 'none'");
+            }
+            JsonValue loopLevel = def.Get("loopLevel");
+            if (loopLevel != null && loopLevel.Kind != JsonKind.Null)
+            {
+                if (loopLevel.Kind != JsonKind.String ||
+                    (loopLevel.AsString != "exact" && loopLevel.AsString != "approximate" && loopLevel.AsString != "none"))
+                    throw new InvalidOperationException("Invalid loopLevel: expected 'exact', 'approximate', or 'none'");
+            }
             JsonValue cg = def.Get("cooperatingGroups");
             if (cg != null && cg.Kind != JsonKind.Null)
             {
