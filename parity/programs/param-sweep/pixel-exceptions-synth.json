@@ -7,7 +7,16 @@
    "ssim_min": 0.9961698172,
    "max_exceeded_pixels": 62,
    "max_exceeded_channels": 186,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
+   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "641b672619c3f48f2fee9d584aefd541da312c2c358d613cf398d41c6d7c621f",
+   "reviewed_candidate_sha256": "ec7d153d88b1dcc9f0db0e742615e3bbda1527df7a67599905ae28453307a4bc"
   },
   "synth__newton__centerY__mid": {
    "max_abs_diff": 246.0,
@@ -15,7 +24,16 @@
    "ssim_min": 0.9930443288,
    "max_exceeded_pixels": 170,
    "max_exceeded_channels": 510,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
+   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "2e1e26da947bace42337561830e95ccfce3c9f2917468ba3d9c4d9873d97eab8",
+   "reviewed_candidate_sha256": "6f21734ca53ac2831e22c75f7886ad80e06a6a565589feeca3f4260503720d97"
   },
   "synth__newton__degreeRange__mid": {
    "max_abs_diff": 251.0,
@@ -23,7 +41,16 @@
    "ssim_min": 0.989978,
    "max_exceeded_pixels": 472,
    "max_exceeded_channels": 1416,
-   "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 470 pixels (SSIM 0.989686)"
+   "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 470 pixels (SSIM 0.989686)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "1407910da93508f56bebc6445e39fb48011b5d00c9e8d5b913d2227a916cc1fb",
+   "reviewed_candidate_sha256": "8ad64c7821cc53bb8ff857074ad101afd408c4e5038935b4f257e7f2501e8c59"
   },
   "synth__newton__degreeSpeed__mid": {
    "max_abs_diff": 217.0,
@@ -31,7 +58,16 @@
    "ssim_min": 0.998754,
    "max_exceeded_pixels": 82,
    "max_exceeded_channels": 246,
-   "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 84 pixels (SSIM 0.998728)"
+   "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 84 pixels (SSIM 0.998728)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "3f86727ef398dc2b5cc0a6a58e89543b31c92ed2cae043299be59fae246a10ed",
+   "reviewed_candidate_sha256": "8838554e945c28729247b9fb6612ef3961e4e4a86f8565aa7166e12d810f186a"
   },
   "synth__newton__degree__mid": {
    "max_abs_diff": 251.0,
@@ -39,7 +75,16 @@
    "ssim_min": 0.998604,
    "max_exceeded_pixels": 116,
    "max_exceeded_channels": 348,
-   "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 141 pixels (SSIM 0.997895)"
+   "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 141 pixels (SSIM 0.997895)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "d545dfaba72a1dcda58305b69c3e3f6c41cc8fb1f86193c710fc08bb062784d8",
+   "reviewed_candidate_sha256": "6086ea2d29c240eb8ff99e4e05763e7204a3c08cc5b54a59f157cd8f96aea025"
   },
   "synth__newton__invert__true": {
    "max_abs_diff": 251.0,
@@ -47,7 +92,16 @@
    "ssim_min": 0.9986042807,
    "max_exceeded_pixels": 114,
    "max_exceeded_channels": 342,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
+   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "855dc281cdf0f5030810b37cd3647da095a6e5618d54d8776a7b59b29dd8cc38",
+   "reviewed_candidate_sha256": "8ad17a79239203b90550b7cb866caf9a273cdbc0475b49dd1d48da71a7147235"
   },
   "synth__newton__iterations__mid": {
    "max_abs_diff": 215.0,
@@ -55,7 +109,16 @@
    "ssim_min": 0.998769788,
    "max_exceeded_pixels": 108,
    "max_exceeded_channels": 324,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
+   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "7cfdbd0cc49c862d0eac1fec008bb0a773fbb7f33c779289532d89f5a9012c09",
+   "reviewed_candidate_sha256": "101199714c7fd264888451728290ec9739cc6c3f34ad70e441b8aa37ddb6d8d0"
   },
   "synth__newton__outputMode__iteration": {
    "max_abs_diff": 204.0,
@@ -63,7 +126,16 @@
    "ssim_min": 0.9972901851,
    "max_exceeded_pixels": 232,
    "max_exceeded_channels": 696,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
+   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "c08b5bd24f14f254e52e5bc809a3eb630c1a0b8fa2ba977a623a9a82a2f2613a",
+   "reviewed_candidate_sha256": "cbfc3c71a1e9f915b9523594bd0b07359fd35653db92e90f104f6fc7c86670cc"
   },
   "synth__newton__outputMode__rootIndex": {
    "max_abs_diff": 212.0,
@@ -71,7 +143,16 @@
    "ssim_min": 0.9986596345,
    "max_exceeded_pixels": 96,
    "max_exceeded_channels": 288,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
+   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "9fb0b2a60bc955daec1248d9346132cda6e8f589a49fc203c02f85ccc1cf9ec4",
+   "reviewed_candidate_sha256": "50a2618bc6a9bdaad9d48e102989d04f5e75b76579de5abb45cf5b1c3bcc5374"
   },
   "synth__newton__poi__manual": {
    "max_abs_diff": 168.0,
@@ -79,7 +160,16 @@
    "ssim_min": 0.999922678,
    "max_exceeded_pixels": 4,
    "max_exceeded_channels": 12,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
+   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "d47c9db0428ef134773aa21a34030c02d51c60a095b9996f86ea92555868c482",
+   "reviewed_candidate_sha256": "bded6cf2a04e1f2c382e9e7aa6fe4c7d57d61423fa9fc387ef997d50a832a5eb"
   },
   "synth__newton__poi__octoFlower8": {
    "max_abs_diff": 254.0,
@@ -87,7 +177,16 @@
    "ssim_min": 0.9961785058,
    "max_exceeded_pixels": 208,
    "max_exceeded_channels": 624,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
+   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "8a18f6853812b26c07ef67f8c1d9b3197fc2095dda4445f5015eca4f2bf8641b",
+   "reviewed_candidate_sha256": "443a05dae64666b623e08a197088b86a42f0c19cdac4ffabd14b098e4fd19739"
   },
   "synth__newton__poi__pentaSpiral5": {
    "max_abs_diff": 222.0,
@@ -95,7 +194,16 @@
    "ssim_min": 0.9987565569,
    "max_exceeded_pixels": 86,
    "max_exceeded_channels": 258,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
+   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "b8eef918f1669b71b093656595b7391c28c439d0970c91465df49c068d5100fe",
+   "reviewed_candidate_sha256": "a3b8bb9b828d8f6f2bee8fc378dfa039bb5e254882ce96daf856ccb8429ed6b3"
   },
   "synth__newton__poi__spiralJunction3": {
    "max_abs_diff": 171.0,
@@ -103,7 +211,16 @@
    "ssim_min": 0.9999180467,
    "max_exceeded_pixels": 4,
    "max_exceeded_channels": 12,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
+   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "d32f5f24d60a915ed395a3b0737b1d4052967cc54d7924406d27c40a2ef8f11e",
+   "reviewed_candidate_sha256": "59cfe0bf341a342c0675084e93b10268f391b4661da918a475759cd8567cc180"
   },
   "synth__newton__poi__starCenter5": {
    "max_abs_diff": 216.0,
@@ -111,7 +228,16 @@
    "ssim_min": 0.9987542612,
    "max_exceeded_pixels": 80,
    "max_exceeded_channels": 240,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
+   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "3f86727ef398dc2b5cc0a6a58e89543b31c92ed2cae043299be59fae246a10ed",
+   "reviewed_candidate_sha256": "8838554e945c28729247b9fb6612ef3961e4e4a86f8565aa7166e12d810f186a"
   },
   "synth__newton__poi__triplePoint3": {
    "max_abs_diff": 168.0,
@@ -119,7 +245,16 @@
    "ssim_min": 0.999922678,
    "max_exceeded_pixels": 4,
    "max_exceeded_channels": 12,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
+   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "d47c9db0428ef134773aa21a34030c02d51c60a095b9996f86ea92555868c482",
+   "reviewed_candidate_sha256": "bded6cf2a04e1f2c382e9e7aa6fe4c7d57d61423fa9fc387ef997d50a832a5eb"
   },
   "synth__newton__relaxRange__mid": {
    "max_abs_diff": 252.0,
@@ -127,7 +262,16 @@
    "ssim_min": 0.996872,
    "max_exceeded_pixels": 212,
    "max_exceeded_channels": 636,
-   "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 230 pixels (SSIM 0.996227)"
+   "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 230 pixels (SSIM 0.996227)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "478112c1676a20a513db26926be608172d082fe550f884e4d16d7e0eb85499d8",
+   "reviewed_candidate_sha256": "5245ef2f23d3f3f16bb784165556acdd3a2648cee937eefb597aac3f9f8f45df"
   },
   "synth__newton__relaxSpeed__mid": {
    "max_abs_diff": 247.0,
@@ -135,7 +279,16 @@
    "ssim_min": 0.997108,
    "max_exceeded_pixels": 202,
    "max_exceeded_channels": 606,
-   "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 216 pixels (SSIM 0.996571)"
+   "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 216 pixels (SSIM 0.996571)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "02371077500380631d4f595ca1e78e9c4a2dad208b479d541602cc2c9121a5d2",
+   "reviewed_candidate_sha256": "2dc81ab5a2c3ed5050a1e23b842fb9355c3479dc4dd031fee2bd4e10e0243f93"
   },
   "synth__newton__relaxation__mid": {
    "max_abs_diff": 249.0,
@@ -143,7 +296,16 @@
    "ssim_min": 0.9951647467,
    "max_exceeded_pixels": 341,
    "max_exceeded_channels": 1023,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
+   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "6b8b1672db9275687cf9e06ca29118307e626a0932e3f87806eb3d2d50d7622f",
+   "reviewed_candidate_sha256": "56296c2c512a2f9af65500015ac09b6b5c6d4cd57bbdde7b9e1badaf21f65c83"
   },
   "synth__newton__rotation__mid": {
    "max_abs_diff": 255.0,
@@ -151,7 +313,16 @@
    "ssim_min": 0.9974825422,
    "max_exceeded_pixels": 157,
    "max_exceeded_channels": 471,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
+   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "0f3766ba21fe8f0ed0f886364809d77d649df2e6bfe131a14b621c46e94d6518",
+   "reviewed_candidate_sha256": "fe1aabd39dc4e274ab8bd341ad3711600b78910d34e25f05b1b340e80dc835be"
   },
   "synth__newton__tolerance__mid": {
    "max_abs_diff": 251.0,
@@ -159,7 +330,16 @@
    "ssim_min": 0.9986050618,
    "max_exceeded_pixels": 112,
    "max_exceeded_channels": 336,
-   "mechanism": "df64 intermediate rounding and Newton basin sensitivity: precise HLSL reduced Unity/WebGL2 differences from 124 to 112 pixels and removed the four previous Unity-only outliers; WebGL2/WebGPU differ at 140 pixels, overlapping 108 of the remaining 112, with four symmetric center-basin pixels unique to Unity; both reference backends repeat byte-identically"
+   "mechanism": "df64 intermediate rounding and Newton basin sensitivity: precise HLSL reduced Unity/WebGL2 differences from 124 to 112 pixels and removed the four previous Unity-only outliers; WebGL2/WebGPU differ at 140 pixels, overlapping 108 of the remaining 112, with four symmetric center-basin pixels unique to Unity; both reference backends repeat byte-identically",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "2dfed55ea3ea6499f351dd9c2764283588de4c0f53cf04b46a1d91b9ce15175f",
+   "reviewed_candidate_sha256": "3d82018bb0e017d12cee5cf9436e06b5b7d6fbd13d68dc5c3876f42afc079c4e"
   },
   "synth__newton__zoomSpeed__mid": {
    "max_abs_diff": 253.0,
@@ -167,7 +347,16 @@
    "ssim_min": 0.997921,
    "max_exceeded_pixels": 118,
    "max_exceeded_channels": 354,
-   "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 150 pixels (SSIM 0.996911)"
+   "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 150 pixels (SSIM 0.996911)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "123f1ac2317a7ce574c8855fa29ecf67dd8c994bd5c7aba7d833cc358ba8384f",
+   "reviewed_candidate_sha256": "88661ea5dc03b4dd4ebd3691476ad240b3dd6cc36e690825c3462b54329bc826"
   }
  }
 }

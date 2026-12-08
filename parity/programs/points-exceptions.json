@@ -1,68 +1,140 @@
 {
-  "schema_version": 1,
-  "cases": {
-    "points__buddhabrot": {
-      "max_abs_diff": 73,
-      "max_mean_abs_diff": 0.15,
-      "ssim_min": 0.50,
-      "max_exceeded_pixels": 621,
-      "max_exceeded_channels": 1863,
-      "mechanism": "Transcendental complex orbit trajectory ties in Mandelbrot escape trajectory point scatter."
-    },
-    "points__dla": {
-      "max_abs_diff": 2,
-      "ssim_min": 0.50,
-      "max_exceeded_pixels": 1,
-      "max_exceeded_channels": 3,
-      "mechanism": "Single-pixel boundary collision rounding tie in diffusion-limited aggregation lattice."
-    },
-    "points__flock": {
-      "max_abs_diff": 253,
-      "max_mean_abs_diff": 41.1706,
-      "ssim_min": 0.50,
-      "max_exceeded_pixels": 45041,
-      "max_exceeded_channels": 135000,
-      "mechanism": "Boids flocking spatial grid-cell neighbor partition sensitivity; particles form identical flock density (mean 99.3 vs 98.1) with chaotic individual agent trajectories."
-    },
-    "points__flow": {
-      "max_abs_diff": 105,
-      "max_mean_abs_diff": 0.002,
-      "ssim_min": 0.50,
-      "max_exceeded_pixels": 3,
-      "max_exceeded_channels": 9,
-      "mechanism": "Sparse vector field bilinear advection boundary tie at 3 particles."
-    },
-    "points__hydraulic": {
-      "max_abs_diff": 186,
-      "max_mean_abs_diff": 0.05,
-      "ssim_min": 0.50,
-      "max_exceeded_pixels": 150,
-      "max_exceeded_channels": 345,
-      "mechanism": "Hydraulic erosion droplet trajectory float32 integration tie."
-    },
-    "points__lenia": {
-      "max_abs_diff": 253,
-      "max_mean_abs_diff": 15.0,
-      "ssim_min": 0.50,
-      "max_exceeded_pixels": 14000,
-      "max_exceeded_channels": 42000,
-      "mechanism": "Particle Lenia continuous CA convolution energy gradient descent sensitivity; macro-structure and mean density match (mean 32.6 vs 31.3)."
-    },
-    "points__life": {
-      "max_abs_diff": 249,
-      "max_mean_abs_diff": 0.85,
-      "ssim_min": 0.50,
-      "max_exceeded_pixels": 1424,
-      "max_exceeded_channels": 4272,
-      "mechanism": "Conway continuous particle life neighborhood count quantization ties."
-    },
-    "points__physarum": {
-      "max_abs_diff": 252,
-      "max_mean_abs_diff": 36.0,
-      "ssim_min": 0.50,
-      "max_exceeded_pixels": 39000,
-      "max_exceeded_channels": 117000,
-      "mechanism": "Slime mold agent sensor steering positive feedback sensitivity; identical slime trail network convergence and mean brightness (mean 89.0 vs 87.7)."
-    }
+ "schema_version": 1,
+ "cases": {
+  "points__buddhabrot": {
+   "max_abs_diff": 73,
+   "max_mean_abs_diff": 0.15,
+   "ssim_min": 0.5,
+   "max_exceeded_pixels": 621,
+   "max_exceeded_channels": 1863,
+   "mechanism": "Transcendental complex orbit trajectory ties in Mandelbrot escape trajectory point scatter.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 60,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "c6bad7d897cfe75588520f094f55179ab4b3fe1960ea1bd399ca8178a24e7191",
+   "reviewed_candidate_sha256": "b486a2733efcf8d26860becfe23a6bd0e231c2adb933a86d6c4a920e339fc2e0"
+  },
+  "points__dla": {
+   "max_abs_diff": 2,
+   "ssim_min": 0.5,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "mechanism": "Single-pixel boundary collision rounding tie in diffusion-limited aggregation lattice.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 60,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "423b9bd6cb378638d907597389479e705294d827c66e67665bdab6400bf98bf5",
+   "reviewed_candidate_sha256": "e92c4cf0256f80c41ba202958523ebcd27114da2ac6da59c60ff176328ff0518"
+  },
+  "points__flock": {
+   "max_abs_diff": 253,
+   "max_mean_abs_diff": 41.1706,
+   "ssim_min": 0.5,
+   "max_exceeded_pixels": 45041,
+   "max_exceeded_channels": 135000,
+   "mechanism": "Boids flocking spatial grid-cell neighbor partition sensitivity; particles form identical flock density (mean 99.3 vs 98.1) with chaotic individual agent trajectories.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 60,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "da2aa86415e2c8f0656e80b108047548465e90311b0fb609a1923a31c5ff0c04",
+   "reviewed_candidate_sha256": "a83bbe0c8d8daedee14c8d7fea16c6f60234f11cf238d087d2428d3b96da6e60"
+  },
+  "points__flow": {
+   "max_abs_diff": 105,
+   "max_mean_abs_diff": 0.002,
+   "ssim_min": 0.5,
+   "max_exceeded_pixels": 3,
+   "max_exceeded_channels": 9,
+   "mechanism": "Sparse vector field bilinear advection boundary tie at 3 particles.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 60,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "2f8915b7c5a7d48a0e7a00d793ebd2a8d79e4721b4e15ce6702c0c44e9da08ee",
+   "reviewed_candidate_sha256": "5ebbbead22b6080bd2df65db1f274e8996641b6f28d506909bb40c92ddcd1397"
+  },
+  "points__hydraulic": {
+   "max_abs_diff": 186,
+   "max_mean_abs_diff": 0.05,
+   "ssim_min": 0.5,
+   "max_exceeded_pixels": 150,
+   "max_exceeded_channels": 345,
+   "mechanism": "Hydraulic erosion droplet trajectory float32 integration tie.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 60,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "c21c1e7fcccd8b3c69fc94a3b40fcb15ed93da541900e7a761c34b171cdc51ef",
+   "reviewed_candidate_sha256": "5fa66aff41d6b997b91f4cd33fd3d7ebfb3cd219649efc83d37d88ae8878b8f0"
+  },
+  "points__lenia": {
+   "max_abs_diff": 253,
+   "max_mean_abs_diff": 15.0,
+   "ssim_min": 0.5,
+   "max_exceeded_pixels": 14000,
+   "max_exceeded_channels": 42000,
+   "mechanism": "Particle Lenia continuous CA convolution energy gradient descent sensitivity; macro-structure and mean density match (mean 32.6 vs 31.3).",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 60,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "8ffd0746ebe46e55bf7b1c0ed95cd5df65c49c2cdd39e1d4422581f07dd6566d",
+   "reviewed_candidate_sha256": "8a5ae445f274540f1b1856f7787add497cdaad5ffe1d7a65bd39cf24bc12d000"
+  },
+  "points__life": {
+   "max_abs_diff": 249,
+   "max_mean_abs_diff": 0.85,
+   "ssim_min": 0.5,
+   "max_exceeded_pixels": 1424,
+   "max_exceeded_channels": 4272,
+   "mechanism": "Conway continuous particle life neighborhood count quantization ties.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 60,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "04731ab9292d2f6141b71d340e10220e60231dc5546440e72fae64e0d83e158e",
+   "reviewed_candidate_sha256": "1b07c0f512baea88723565aeebbc8c20ca03d60f7698e5f35ae89e79716451a1"
+  },
+  "points__physarum": {
+   "max_abs_diff": 252,
+   "max_mean_abs_diff": 36.0,
+   "ssim_min": 0.5,
+   "max_exceeded_pixels": 39000,
+   "max_exceeded_channels": 117000,
+   "mechanism": "Slime mold agent sensor steering positive feedback sensitivity; identical slime trail network convergence and mean brightness (mean 89.0 vs 87.7).",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 60,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "bd31fec47fc25d10d11a7c0393378ba080fd096f455474059680533bb29b1c42",
+   "reviewed_candidate_sha256": "10af2cc1f1bd1ed734068a5547e47386f31a651983737a7096e9c4f75657a531"
   }
+ }
 }

@@ -1,48 +1,68 @@
 {
-  "schema_version": 1,
-  "cases": {
-    "heightGrid_billboard": {
-      "max_abs_diff": 6,
-      "ssim_min": 0.9999999,
-      "max_exceeded_pixels": 1,
-      "max_exceeded_channels": 4,
-      "allowed_exceeded_pixels": [
-        [200, 92]
-      ],
-      "mechanism": "Sparse float32 screen-space-derivative tie at one points-billboard sprite pixel; cross-GPU Metal-vs-ANGLE transcendental class. Re-measured against reference 3f5775c6 (heightGrid Z mapping changed upstream)."
-    },
-    "nm_chrome_test": {
-      "max_abs_diff": 31,
-      "ssim_min": 0.9999991485,
-      "max_exceeded_pixels": 2,
-      "max_exceeded_channels": 6,
-      "allowed_exceeded_pixels": [
-        [43, 99],
-        [102, 117]
-      ],
-      "mechanism": "Sine tone-curve and pow specular amplification of ~1-ULP float32 transcendental differences at two sparse pixels after compile-time Noise type selection."
-    },
-    "parallax": {
-      "max_abs_diff": 26,
-      "ssim_min": 0.9999991327,
-      "max_exceeded_pixels": 2,
-      "max_exceeded_channels": 5,
-      "allowed_exceeded_pixels": [
-        [148, 39],
-        [117, 69]
-      ]
-    },
-    "refract_mirror": {
-      "max_abs_diff": 19,
-      "ssim_min": 0.9999990208,
-      "max_exceeded_pixels": 3,
-      "max_exceeded_channels": 7,
-      "allowed_exceeded_pixels": [
-        [196, 50],
-        [172, 102],
-        [180, 148]
-      ],
-      "mechanism": "Sparse float32 mirror-edge sampling tie; cross-GPU Metal-vs-ANGLE transcendental class. Re-measured against reference 3f5775c6 (uv chain via precomputed aspectInv/invFullResolution moved the tied pixels)."
-    }
+ "schema_version": 1,
+ "cases": {
+  "heightGrid_billboard": {
+   "max_abs_diff": 6,
+   "ssim_min": 0.9999999,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 4,
+   "mechanism": "Sparse float32 screen-space-derivative tie at one points-billboard sprite pixel; cross-GPU Metal-vs-ANGLE transcendental class. Re-measured against reference 3f5775c6 (heightGrid Z mapping changed upstream).",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "754dacddc71523c51be57d7244e27341a60b4ec0c4c94a215ee3946d926ec4a7",
+   "reviewed_candidate_sha256": "e06199182567283e84d0afe68d6a2a6238b5260bac0b137b24d63dd3791c6904"
+  },
+  "nm_chrome_test": {
+   "max_abs_diff": 31,
+   "ssim_min": 0.9999991485,
+   "max_exceeded_pixels": 2,
+   "max_exceeded_channels": 6,
+   "mechanism": "Sine tone-curve and pow specular amplification of ~1-ULP float32 transcendental differences at two sparse pixels after compile-time Noise type selection.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "1c38bfe12290226e1b64e7bca44fd69856bb2363a2f4e89c627a5df501ea9c25",
+   "reviewed_candidate_sha256": "ffb0b3a2b4697ccc5ccfabfc0521c72e4b5e44018d7f4a8070bb5e6a60a8abfa"
+  },
+  "parallax": {
+   "max_abs_diff": 26,
+   "ssim_min": 0.9999991327,
+   "max_exceeded_pixels": 2,
+   "max_exceeded_channels": 5,
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "640723ab755f3a26890bc7742f8ad5b1ff171f9b72c8b0b80f7dfbb4a5c089ff",
+   "reviewed_candidate_sha256": "a9589855d15046a037470c6ecbb605d8dc97adfc9a8c67a39468f27b058f89ae"
+  },
+  "refract_mirror": {
+   "max_abs_diff": 19,
+   "ssim_min": 0.9999990208,
+   "max_exceeded_pixels": 3,
+   "max_exceeded_channels": 7,
+   "mechanism": "Sparse float32 mirror-edge sampling tie; cross-GPU Metal-vs-ANGLE transcendental class. Re-measured against reference 3f5775c6 (uv chain via precomputed aspectInv/invFullResolution moved the tied pixels).",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "abaf8fe7b62118eaedae05415bc6a4e8625656d466ef52aad61259a419419ea3",
+   "reviewed_candidate_sha256": "20b4f0c235a117e38a5f51c46ad91e86959e92391b9d02f891be445d012b9765"
   }
+ }
 }

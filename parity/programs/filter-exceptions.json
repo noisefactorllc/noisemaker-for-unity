@@ -1,124 +1,258 @@
 {
-  "schema_version": 1,
-  "cases": {
-    "filter__convolutionFeedback": {
-      "max_abs_diff": 8,
-      "max_mean_abs_diff": 0.02,
-      "ssim_min": 0.9999,
-      "max_exceeded_pixels": 770,
-      "max_exceeded_channels": 776,
-      "mechanism": "Iterative kernel convolution feedback accumulation; float32 accumulation drift on sparse high-gradient edges (770 of 65536 pixels, 1.2%)."
-    },
-    "filter__crt": {
-      "max_abs_diff": 24,
-      "max_mean_abs_diff": 0.03,
-      "ssim_min": 0.9999,
-      "max_exceeded_pixels": 812,
-      "max_exceeded_channels": 991,
-      "mechanism": "Scanline/phosphor-mask color math boundary ties at beam-intensity transitions (812 sparse pixels along mask rows)."
-    },
-    "filter__degauss": {
-      "max_abs_diff": 8,
-      "ssim_min": 0.9999,
-      "max_exceeded_pixels": 175,
-      "max_exceeded_channels": 175,
-      "mechanism": "Barrel-warp bilinear resample UV boundary ties at high-curvature pixels (175 single-channel flips)."
-    },
-    "filter__fibers": {
-      "max_abs_diff": 18.0,
-      "max_mean_abs_diff": 0.3702735900878906,
-      "ssim_min": 0.9984417898,
-      "max_exceeded_pixels": 12182,
-      "max_exceeded_channels": 24006,
-      "mechanism": "Identical seeded worm paths; CPU round-stroke coverage and premultiplied byte compositing differ from software Canvas."
-    },
-    "filter__lensWarp": {
-      "max_abs_diff": 3,
-      "ssim_min": 0.9999,
-      "max_exceeded_pixels": 1,
-      "max_exceeded_channels": 3,
-      "allowed_exceeded_pixels": [[178, 225]],
-      "mechanism": "Lens displacement UV bilinear tie at exactly one high-distortion pixel [178, 225]."
-    },
-    "filter__octaveWarp": {
-      "max_abs_diff": 17,
-      "max_mean_abs_diff": 0.001,
-      "ssim_min": 0.9999,
-      "max_exceeded_pixels": 16,
-      "max_exceeded_channels": 27,
-      "mechanism": "Octaved domain-warp bilinear resample UV ties at warped-gradient crossing pixels (16 sparse flips)."
-    },
-    "filter__reindex": {
-      "max_abs_diff": 37,
-      "max_mean_abs_diff": 0.003,
-      "ssim_min": 0.9999,
-      "max_exceeded_pixels": 14,
-      "max_exceeded_channels": 36,
-      "mechanism": "Palette reindex nearest-entry lookup tie at color-distance boundaries (14 sparse flips)."
-    },
-    "filter__rotate": {
-      "max_abs_diff": 34,
-      "max_mean_abs_diff": 0.02,
-      "ssim_min": 0.9999,
-      "max_exceeded_pixels": 112,
-      "max_exceeded_channels": 290,
-      "mechanism": "Rotation resample bilinear UV ties concentrated at frame corners where the rotated domain leaves bounds (112 flips)."
-    },
-    "filter__scanlineError": {
-      "max_abs_diff": 205,
-      "max_mean_abs_diff": 0.02,
-      "ssim_min": 0.999,
-      "max_exceeded_pixels": 12,
-      "max_exceeded_channels": 36,
-      "mechanism": "Scanline displacement floor() boundary tie: combined_error lands within 1 ULP of a shift-quantization boundary in 12 scattered rows, displacing the sampled texel by one pixel (all 3 channels)."
-    },
-    "filter__scratches": {
-      "max_abs_diff": 16.0,
-      "max_mean_abs_diff": 0.062290191650390625,
-      "ssim_min": 0.9992522108,
-      "max_exceeded_pixels": 1552,
-      "max_exceeded_channels": 4656,
-      "mechanism": "CPU hairline coverage and accumulated premultiplied byte blending differ from software Canvas."
-    },
-    "filter__spiral": {
-      "max_abs_diff": 15,
-      "max_mean_abs_diff": 0.007,
-      "ssim_min": 0.9999,
-      "max_exceeded_pixels": 231,
-      "max_exceeded_channels": 424,
-      "mechanism": "Spiral angle-warp bilinear resample UV ties at high-curvature arms (231 sparse flips)."
-    },
-    "filter__step": {
-      "max_abs_diff": 9,
-      "max_mean_abs_diff": 0.001,
-      "ssim_min": 0.9999,
-      "max_exceeded_pixels": 11,
-      "max_exceeded_channels": 11,
-      "mechanism": "Step/threshold quantization boundary tie at 11 scattered level-crossing pixels."
-    },
-    "filter__strayHair": {
-      "max_abs_diff": 4.0,
-      "max_mean_abs_diff": 0.000583648681640625,
-      "ssim_min": 0.9999819221,
-      "max_exceeded_pixels": 28,
-      "max_exceeded_channels": 48,
-      "mechanism": "Skia software Canvas2D stroke coverage and Unity CPU supersampled capsule rasterization differ at anti-aliased edge pixels."
-    },
-    "filter__tunnel": {
-      "max_abs_diff": 13,
-      "max_mean_abs_diff": 0.004,
-      "ssim_min": 0.9999,
-      "max_exceeded_pixels": 140,
-      "max_exceeded_channels": 240,
-      "mechanism": "Tunnel radial UV warp bilinear resample ties at depth-gradient boundaries (140 sparse flips)."
-    },
-    "filter__wormhole": {
-      "max_abs_diff": 197,
-      "max_mean_abs_diff": 0.41,
-      "ssim_min": 0.996,
-      "max_exceeded_pixels": 478,
-      "max_exceeded_channels": 1381,
-      "mechanism": "Strong radial wormhole UV warp displacement boundary ties: 478 sparse pixels sample an adjacent texel (all 3 channels)."
-    }
+ "schema_version": 1,
+ "cases": {
+  "filter__convolutionFeedback": {
+   "max_abs_diff": 8,
+   "max_mean_abs_diff": 0.02,
+   "ssim_min": 0.9999,
+   "max_exceeded_pixels": 770,
+   "max_exceeded_channels": 776,
+   "mechanism": "Iterative kernel convolution feedback accumulation; float32 accumulation drift on sparse high-gradient edges (770 of 65536 pixels, 1.2%).",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "bed68b7989161e85489d783ca67dae99d1139a7c31b009887734b926b0827b74",
+   "reviewed_candidate_sha256": "dd881179fe6b06a35286ab628d8ce63916f41d22ccc82e52cdee011dd6908db9"
+  },
+  "filter__crt": {
+   "max_abs_diff": 24,
+   "max_mean_abs_diff": 0.03,
+   "ssim_min": 0.9999,
+   "max_exceeded_pixels": 812,
+   "max_exceeded_channels": 991,
+   "mechanism": "Scanline/phosphor-mask color math boundary ties at beam-intensity transitions (812 sparse pixels along mask rows).",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "f04d9f6c2d2af06b66bf4fc8f99ea569a0068fffc5ab948e3ba1d255acda5754",
+   "reviewed_candidate_sha256": "64339dac07f4f8dc414d524439a97516651e0ba9193979bfffff7aaf05918aed"
+  },
+  "filter__degauss": {
+   "max_abs_diff": 8,
+   "ssim_min": 0.9999,
+   "max_exceeded_pixels": 175,
+   "max_exceeded_channels": 175,
+   "mechanism": "Barrel-warp bilinear resample UV boundary ties at high-curvature pixels (175 single-channel flips).",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "416472a5748f820a825c5598578cd64a8f088ec8284b93ac34f6f8e735943822",
+   "reviewed_candidate_sha256": "1db468a0d362af4ec8360c316e0ff1a0169c79df7356d2a3d8d9fa80ea2b02c0"
+  },
+  "filter__fibers": {
+   "max_abs_diff": 18.0,
+   "max_mean_abs_diff": 0.3702735900878906,
+   "ssim_min": 0.9984417898,
+   "max_exceeded_pixels": 12182,
+   "max_exceeded_channels": 24006,
+   "mechanism": "Identical seeded worm paths; CPU round-stroke coverage and premultiplied byte compositing differ from software Canvas.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "be6fdcb0ba95323fc37e3f2d1dffcba3675e157b9cb046c8140186f6d8841038",
+   "reviewed_candidate_sha256": "c2ffba474a6141d0c8ca0755eac0f42f4846c501f83a316fd933b56778d261ec"
+  },
+  "filter__lensWarp": {
+   "max_abs_diff": 3,
+   "ssim_min": 0.9999,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "mechanism": "Lens displacement UV bilinear tie at exactly one high-distortion pixel [178, 225].",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "98f77122c50ae87c1f4c0822c7cb5180d4604d27dfcc3507a0fd9de0c9eb7c11",
+   "reviewed_candidate_sha256": "7b6912675ab52ba32d6cac81c9254c25e1245c50d7e8a2da1c3040239737cda5"
+  },
+  "filter__octaveWarp": {
+   "max_abs_diff": 17,
+   "max_mean_abs_diff": 0.001,
+   "ssim_min": 0.9999,
+   "max_exceeded_pixels": 16,
+   "max_exceeded_channels": 27,
+   "mechanism": "Octaved domain-warp bilinear resample UV ties at warped-gradient crossing pixels (16 sparse flips).",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "fc0462e051cad4d12ca997b057046df56b5dc0d0ec288a90400ebb8a6bd75d1b",
+   "reviewed_candidate_sha256": "aae5f008190409de44a0b3e92001001176030c28c2ff9db71dd01b354ea7d138"
+  },
+  "filter__reindex": {
+   "max_abs_diff": 37,
+   "max_mean_abs_diff": 0.003,
+   "ssim_min": 0.9999,
+   "max_exceeded_pixels": 14,
+   "max_exceeded_channels": 36,
+   "mechanism": "Palette reindex nearest-entry lookup tie at color-distance boundaries (14 sparse flips).",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "2c3e4467327697b6e171b690fac7221cbfa207a4ac9ed471b5d12563f95458b2",
+   "reviewed_candidate_sha256": "35409285b94c3638ead296383e31327421a7f460be93233d41061ef80b7b535d"
+  },
+  "filter__rotate": {
+   "max_abs_diff": 34,
+   "max_mean_abs_diff": 0.02,
+   "ssim_min": 0.9999,
+   "max_exceeded_pixels": 112,
+   "max_exceeded_channels": 290,
+   "mechanism": "Rotation resample bilinear UV ties concentrated at frame corners where the rotated domain leaves bounds (112 flips).",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "80bd0638c7f2c85a40259e3f46da49e70a28e8ee7c2014954f6267dc90157ca7",
+   "reviewed_candidate_sha256": "ee6be48941553f30044fd2e49fa9cd4305a68c8a8a936182bcb6abb0f3edeb08"
+  },
+  "filter__scanlineError": {
+   "max_abs_diff": 205,
+   "max_mean_abs_diff": 0.02,
+   "ssim_min": 0.999,
+   "max_exceeded_pixels": 12,
+   "max_exceeded_channels": 36,
+   "mechanism": "Scanline displacement floor() boundary tie: combined_error lands within 1 ULP of a shift-quantization boundary in 12 scattered rows, displacing the sampled texel by one pixel (all 3 channels).",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "d15ea1df46da61de79996aeba3915d67181af1412dce7390d7ebce7a80db9813",
+   "reviewed_candidate_sha256": "44f81b99e05ab01a3c8649c18902ab709e9104055c5c3ff399fe4e7e50026f87"
+  },
+  "filter__scratches": {
+   "max_abs_diff": 16.0,
+   "max_mean_abs_diff": 0.062290191650390625,
+   "ssim_min": 0.9992522108,
+   "max_exceeded_pixels": 1552,
+   "max_exceeded_channels": 4656,
+   "mechanism": "CPU hairline coverage and accumulated premultiplied byte blending differ from software Canvas.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "544b0debbdf8cfa517c4285caf8da5444c636d7ef80c88b899e87d979c32b9ce",
+   "reviewed_candidate_sha256": "c73bc8b71a8c78bbddcf820f043a3408f42953eae3ee688686a920ec797784b0"
+  },
+  "filter__spiral": {
+   "max_abs_diff": 15,
+   "max_mean_abs_diff": 0.007,
+   "ssim_min": 0.9999,
+   "max_exceeded_pixels": 231,
+   "max_exceeded_channels": 424,
+   "mechanism": "Spiral angle-warp bilinear resample UV ties at high-curvature arms (231 sparse flips).",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "0d17cb52fb69a39e545709187c7ecbe2502e91ba9919fc723f9c8ef6ffd54b4a",
+   "reviewed_candidate_sha256": "3bd26118bb5bed0264158510454c392e1cf7062a8e2c5fc08ad0284a7353ff1e"
+  },
+  "filter__step": {
+   "max_abs_diff": 9,
+   "max_mean_abs_diff": 0.001,
+   "ssim_min": 0.9999,
+   "max_exceeded_pixels": 11,
+   "max_exceeded_channels": 11,
+   "mechanism": "Step/threshold quantization boundary tie at 11 scattered level-crossing pixels.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "28fc89bd7b9008d40b209c6b7a0de4f34ff8cc256d78430f35305e4a67b9f24c",
+   "reviewed_candidate_sha256": "08eb991a29341dcf797e3e02e3140ca93aab1e7049237a26643da4f5c2faca3b"
+  },
+  "filter__strayHair": {
+   "max_abs_diff": 4.0,
+   "max_mean_abs_diff": 0.000583648681640625,
+   "ssim_min": 0.9999819221,
+   "max_exceeded_pixels": 28,
+   "max_exceeded_channels": 48,
+   "mechanism": "Skia software Canvas2D stroke coverage and Unity CPU supersampled capsule rasterization differ at anti-aliased edge pixels.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "93de8c41c762b772afe4278ffd89cc2c33d160a02136ba669a6da72f0a6e5d66",
+   "reviewed_candidate_sha256": "5d7d2410be9d0c5ca8be42f96168f6f41816269ed69d32811f9c65fdf36b7b41"
+  },
+  "filter__tunnel": {
+   "max_abs_diff": 13,
+   "max_mean_abs_diff": 0.004,
+   "ssim_min": 0.9999,
+   "max_exceeded_pixels": 140,
+   "max_exceeded_channels": 240,
+   "mechanism": "Tunnel radial UV warp bilinear resample ties at depth-gradient boundaries (140 sparse flips).",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "6dce030c9a065ef2f666a60ee3f5f778a81e93bb28978d493d1504bdc7bfad0e",
+   "reviewed_candidate_sha256": "2e5b7b0e9d12b296ae25e470120945e0ca4f713444eb50c0a74f8c33f157808a"
+  },
+  "filter__wormhole": {
+   "max_abs_diff": 197,
+   "max_mean_abs_diff": 0.41,
+   "ssim_min": 0.996,
+   "max_exceeded_pixels": 478,
+   "max_exceeded_channels": 1381,
+   "mechanism": "Strong radial wormhole UV warp displacement boundary ties: 478 sparse pixels sample an adjacent texel (all 3 channels).",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "28cf65b9491a21fa298b8867285ec8835c91e15fba3574b683abb1d8b8241317",
+   "reviewed_candidate_sha256": "5762d8efba930a67b89e8fb09c460538e07bd16bc01a4ecda422f12170bed67d"
   }
+ }
 }

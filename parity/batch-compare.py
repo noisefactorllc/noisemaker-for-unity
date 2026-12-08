@@ -29,6 +29,7 @@ REQUIRED_EXCEPTION_FIELDS = {
 }
 OPTIONAL_EXCEPTION_FIELDS = {
     "allowed_exceeded_pixels",
+    "allowed_exceeded_pixels_ref",
     "max_mean_abs_diff",
     "mechanism",
     "reviewed_golden_sha256",
@@ -38,13 +39,13 @@ OPTIONAL_EXCEPTION_FIELDS = {
 }
 # A reviewed near verdict passes its case without a fresh visual review, so
 # its entry records what that review examined: both captures, the capture
-# protocol, the authority, and the exact pixels over tolerance.
+# protocol, and the authority. The captures are pinned by hash, so the
+# observed pixel set they imply is pinned with them.
 REVIEWED_VERDICT_FIELDS = {
     "reviewed_golden_sha256",
     "reviewed_candidate_sha256",
     "protocol",
     "authority",
-    "allowed_exceeded_pixels",
 }
 
 
@@ -219,8 +220,12 @@ def load_exceptions(path, compared_names, global_ssim_min):
 
         if "protocol" in bounds:
             value = bounds["protocol"]
-            if not isinstance(value, dict) or set(value) != {"size", "time", "frames", "backend"}:
-                invalid(f"case {name!r} protocol must have exactly size, time, frames and backend")
+            base = {"size", "time", "frames", "backend"}
+            extended = {"mesh", "tile_x", "tile_y", "full_width", "full_height", "render_scale"}
+            if (not isinstance(value, dict) or not base <= set(value)
+                    or not set(value) <= base | extended):
+                invalid("protocol must contain size, time, frames and backend, and only those "
+                        "plus mesh, tile, full-size and render-scale fields")
             if type(value["size"]) is not int or value["size"] <= 0:
                 invalid(f"case {name!r} protocol size must be a positive integer")
             if isinstance(value["time"], bool) or not isinstance(value["time"], (int, float)) \
@@ -230,9 +235,15 @@ def load_exceptions(path, compared_names, global_ssim_min):
                 invalid(f"case {name!r} protocol frames must be a positive integer")
             if not isinstance(value["backend"], str) or not value["backend"].strip():
                 invalid(f"case {name!r} protocol backend must be a nonempty string")
+            if "mesh" in value and (not isinstance(value["mesh"], str) or not value["mesh"].strip()):
+                invalid(f"case {name!r} protocol mesh must be a nonempty string")
+            for field in ("tile_x", "tile_y", "full_width", "full_height"):
+                if field in value and (type(value[field]) is not int or value[field] < 0):
+                    invalid(f"case {name!r} protocol {field} must be a nonnegative integer")
+            if "render_scale" in value and (type(value["render_scale"]) is not int or value["render_scale"] <= 0):
+                invalid(f"case {name!r} protocol render_scale must be a positive integer")
 
-        if "allowed_exceeded_pixels" in bounds:
-            coordinates = bounds["allowed_exceeded_pixels"]
+        def validate_coordinates(coordinates):
             if not isinstance(coordinates, list):
                 invalid(f"case {name!r} allowed_exceeded_pixels must be an array")
             seen = set()
@@ -246,10 +257,38 @@ def load_exceptions(path, compared_names, global_ssim_min):
                     invalid(f"case {name!r} coordinates must be unique")
                 seen.add(key)
 
+        if "allowed_exceeded_pixels" in bounds and "allowed_exceeded_pixels_ref" in bounds:
+            invalid(f"case {name!r} must not carry both allowed_exceeded_pixels and allowed_exceeded_pixels_ref")
+        if "allowed_exceeded_pixels_ref" in bounds:
+            reference = bounds["allowed_exceeded_pixels_ref"]
+            if (not isinstance(reference, str) or not reference.strip()
+                    or reference.strip("/") != reference or ".." in reference):
+                invalid(f"case {name!r} allowed_exceeded_pixels_ref must be a plain relative file name")
+            try:
+                payload = json.loads((path.parent / reference).read_text())
+            except (OSError, ValueError):
+                invalid(f"case {name!r} allowed_exceeded_pixels_ref {reference!r} must name readable JSON")
+            validate_coordinates(payload)
+            bounds["allowed_exceeded_pixels"] = payload
+        elif "allowed_exceeded_pixels" in bounds:
+            validate_coordinates(bounds["allowed_exceeded_pixels"])
+
         if fields & {"reviewed_golden_sha256", "reviewed_candidate_sha256"}:
             unbound = REVIEWED_VERDICT_FIELDS - fields
+            if "allowed_exceeded_pixels_ref" in bounds:
+                unbound -= {"allowed_exceeded_pixels"}
             if unbound:
                 invalid(f"case {name!r} has a reviewed near verdict without: {', '.join(sorted(unbound))}")
+            pixels = bounds.get("allowed_exceeded_pixels")
+            if pixels is not None and not pixels:
+                invalid(f"case {name!r} reviewed near verdict must pin at least one exceeded pixel")
+
+        if "allowed_exceeded_pixels_ref" in bounds:
+            # scripts/parity-summary re-serializes these bounds into the
+            # filtered document it hands to the comparator; with the pixel
+            # set already resolved inline, drop the reference so that
+            # document still loads as valid.
+            bounds.pop("allowed_exceeded_pixels_ref")
 
         validated[name] = bounds
 

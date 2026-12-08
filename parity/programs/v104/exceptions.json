@@ -1,35 +1,50 @@
 {
-  "schema_version": 1,
-  "cases": {
-    "mandala_large_format": {
-      "max_abs_diff": 255,
-      "ssim_min": 0.999999,
-      "max_exceeded_pixels": 1,
-      "max_exceeded_channels": 3,
-      "allowed_exceeded_pixels": [
-        [126, 109]
-      ]
-    },
-    "strokes_smudge": {
-      "max_abs_diff": 2,
-      "ssim_min": 0.999999,
-      "max_exceeded_pixels": 1,
-      "max_exceeded_channels": 1,
-      "allowed_exceeded_pixels": [
-        [37, 23]
-      ]
-    },
-    "strokes_sumi_e": {
-      "max_abs_diff": 2,
-      "ssim_min": 0.999999,
-      "max_exceeded_pixels": 4,
-      "max_exceeded_channels": 4,
-      "allowed_exceeded_pixels": [
-        [107, 1],
-        [48, 35],
-        [48, 75],
-        [82, 124]
-      ]
-    }
+ "schema_version": 1,
+ "cases": {
+  "mandala_large_format": {
+   "max_abs_diff": 255,
+   "ssim_min": 0.999999,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 127,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "353235504e1394eeed57dc80cd12413c8a7abfcf49cd6d9366acd02c1ffaf706",
+   "reviewed_candidate_sha256": "d71aebe8b29763a0b84a0cf1afcc06901f267191a74975d1beb8d45a80741f70"
+  },
+  "strokes_smudge": {
+   "max_abs_diff": 2,
+   "ssim_min": 0.999999,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 1,
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 127,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "be71ca85c0a754e4022c583413ef61a237d8ac44ccd4d16a9a981c60f09707bf",
+   "reviewed_candidate_sha256": "c7435bb7700ec1b7059fadf8e9090357fc663e86a030ddb803eef38092efd0ef"
+  },
+  "strokes_sumi_e": {
+   "max_abs_diff": 2,
+   "ssim_min": 0.999999,
+   "max_exceeded_pixels": 4,
+   "max_exceeded_channels": 4,
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 127,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "447d64955ddd33342701d1305b46fb034c1411d78238b2ea92ff9bde79b7ad37",
+   "reviewed_candidate_sha256": "6d0667784d1eabda0adccf65be8cca600c6f851bf9b125f614f3943517ec6992"
   }
+ }
 }

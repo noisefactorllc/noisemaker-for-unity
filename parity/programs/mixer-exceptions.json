@@ -1,12 +1,21 @@
 {
-  "schema_version": 1,
-  "cases": {
-    "mixer__distortion": {
-      "max_abs_diff": 26,
-      "ssim_min": 0.9999,
-      "max_exceeded_pixels": 11,
-      "max_exceeded_channels": 27,
-      "mechanism": "Sparse bilinear displacement UV tie at Voronoi cell boundary pixels."
-    }
+ "schema_version": 1,
+ "cases": {
+  "mixer__distortion": {
+   "max_abs_diff": 26,
+   "ssim_min": 0.9999,
+   "max_exceeded_pixels": 11,
+   "max_exceeded_channels": 27,
+   "mechanism": "Sparse bilinear displacement UV tie at Voronoi cell boundary pixels.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "620b1cff00335c0f4b1380b7391ea3d4d69c5b562c9f1f95be8376a7bb8e7c65",
+   "reviewed_candidate_sha256": "b3087c7c3f2cd819ccefdb99ba6dc24567e77419768f31c097cd2ae215d8e84e"
   }
+ }
 }

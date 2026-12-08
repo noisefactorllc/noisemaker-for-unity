@@ -668,12 +668,20 @@ def reviewed_binding_holds(bounds, protocol, authority):
     """A reviewed near verdict holds only for the authority and protocol it records.
 
     The entry records each protocol field that differs from the default; a
-    field it leaves out must have its default value in this run.
+    field it leaves out must have its default value in this run. The mesh is
+    recorded and compared by file name, because the catalog builds the mesh
+    path from the checkout root and that path differs between machines.
     """
     recorded, actual, default = bounds.get("protocol"), asdict(protocol), asdict(Protocol())
     if bounds.get("authority") != authority or not isinstance(recorded, dict) or not set(recorded) <= set(actual):
         return False
-    return all(recorded[key] == value if key in recorded else value == default[key]
+
+    def matches(key, recorded_value, value):
+        if key == "mesh":
+            return os.path.basename(str(recorded_value)) == os.path.basename(str(value))
+        return recorded_value == value
+
+    return all(matches(key, recorded[key], value) if key in recorded else value == default[key]
                for key, value in actual.items())
 
 

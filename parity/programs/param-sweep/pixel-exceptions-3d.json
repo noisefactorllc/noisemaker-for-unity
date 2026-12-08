@@ -7,7 +7,16 @@
    "ssim_min": 0.9996927738,
    "max_exceeded_pixels": 215,
    "max_exceeded_channels": 645,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "814f57103a838c2f397bc90bed4263ac3cfe4259661c59b587466da5c018ee1c",
+   "reviewed_candidate_sha256": "e970bd0a3f0df4f5c70e579b3139d7806f55a401be207ccb1d2baa717d9bb4f5"
   },
   "filter3d__palette3d__alpha__mid": {
    "max_abs_diff": 30.0,
@@ -15,7 +24,16 @@
    "ssim_min": 0.9999978384,
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "d989bae88b1151d22322869cafe4b4245ce54c7173efe81eb001d90ae3e60923",
+   "reviewed_candidate_sha256": "39f461bf497759188c3b098228113c76e72877f663e102ebeaa17afbbf980238"
   },
   "synth3d__cellularAutomata3d__ruleIndex__rule678": {
    "max_abs_diff": 166.0,
@@ -23,7 +41,16 @@
    "ssim_min": 0.9986336238,
    "max_exceeded_pixels": 1122,
    "max_exceeded_channels": 3366,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9994)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9994)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "3efc84847440a49cefb9391e2c06541a799ec1e6a5bc3ed60cb915ae778f61a8",
+   "reviewed_candidate_sha256": "2f0795fdf8fb49441af0245f28b9113a03dc33fa83905ba066af2f638feb8593"
   },
   "synth3d__cellularAutomata3d__speed__mid": {
    "max_abs_diff": 3.0,
@@ -31,7 +58,16 @@
    "ssim_min": 0.9999999774,
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "717039e14605063a0e46be1fb2686ed4b27eeceeb5f516c05a4c5a20c8a12dec",
+   "reviewed_candidate_sha256": "c259ad21be5f56d8ea814196b1d149c65d761f80875adce7d3bd90be7b13c375"
   },
   "synth3d__cellularAutomata3d__volumeSize__x128": {
    "max_abs_diff": 13.0,
@@ -39,7 +75,16 @@
    "ssim_min": 0.9999996361,
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "09cf0b0fa66777781b03216e6c20a938da29dbac03f305592a1c7d9e27825bf0",
+   "reviewed_candidate_sha256": "2d5e712e0aa4ab20d70032e77d5a591b0d0e0d699731b6cc2a25d81e74da56f8"
   },
   "synth3d__flythrough3d__bailout__mid": {
    "max_abs_diff": 189.0,
@@ -47,7 +92,16 @@
    "ssim_min": 0.993898332118988,
    "max_exceeded_pixels": 4552,
    "max_exceeded_channels": 9677,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9938)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9938)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "e1f34ddf0bda6c74cca7c258530d68e329fa485032ed6871a22d61b3b390b1d8",
+   "reviewed_candidate_sha256": "3cf123323677f12e6c61e3bb4a426e1a4982b8efbe1b3083b3fde84cfa9397b6"
   },
   "synth3d__flythrough3d__power__mid": {
    "max_abs_diff": 165.0,
@@ -55,7 +109,16 @@
    "ssim_min": 0.9958822961,
    "max_exceeded_pixels": 3655,
    "max_exceeded_channels": 7779,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9958)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9958)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "e25a82a5f0b19b408b2e02efb27f1180840de5d213afb4451459290f6c8b4790",
+   "reviewed_candidate_sha256": "d0abc3558a8f393c5c31157586188926c4a624cfd43644d52b1269b323485564"
   },
   "synth3d__flythrough3d__seed__mid": {
    "max_abs_diff": 189.0,
@@ -63,7 +126,16 @@
    "ssim_min": 0.994370927,
    "max_exceeded_pixels": 4629,
    "max_exceeded_channels": 9678,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9943)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9943)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "1fc4e1772e1eda33bea79e53ef111da5917dfaa5d24bdbcd65d19171e5f9a46a",
+   "reviewed_candidate_sha256": "a7efd945b32b07180674ff2a1e1af75c0a3654a3a5ec284a610c327b1d956361"
   },
   "synth3d__flythrough3d__voiSize__mid": {
    "max_abs_diff": 160.0,
@@ -71,7 +143,16 @@
    "ssim_min": 0.9964681849,
    "max_exceeded_pixels": 2331,
    "max_exceeded_channels": 4519,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9964)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9964)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "186f9a1166beb7cf391ffe0c02858ebb520b01f1197c876667cbdc361b19e605",
+   "reviewed_candidate_sha256": "d05d4177b636cd496779ce9ebfc3dba6e7be988bb1cd72e82cacfa035b9dffbf"
   },
   "synth3d__flythrough3d__volumeSize__x128": {
    "max_abs_diff": 191.0,
@@ -79,7 +160,16 @@
    "ssim_min": 0.9900928007,
    "max_exceeded_pixels": 7310,
    "max_exceeded_channels": 16435,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.99)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.99)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "70ae154ab3cfda8d5270b181fdf0a91ea4d0e450c07b57f59a62c514768f3c2c",
+   "reviewed_candidate_sha256": "fbad0a790f8df113a337ee40c2182db2efa7b73686024b4b72b06725bb87571b"
   },
   "synth3d__fractal3d__colorMode__iteration": {
    "max_abs_diff": 3.0,
@@ -87,7 +177,16 @@
    "ssim_min": 0.9999999522,
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 1,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "1c7071b96222628daf91bab5288841dd366d8d93ec9367d3378d930510257378",
+   "reviewed_candidate_sha256": "3e1786abe36aef96b74df19cbe89e59cca6d46f940e386dd908956081ad77dc1"
   },
   "synth3d__fractal3d__colorMode__orbitTrap": {
    "max_abs_diff": 3.0,
@@ -95,7 +194,16 @@
    "ssim_min": 0.9999999522,
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 1,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "1c7071b96222628daf91bab5288841dd366d8d93ec9367d3378d930510257378",
+   "reviewed_candidate_sha256": "3e1786abe36aef96b74df19cbe89e59cca6d46f940e386dd908956081ad77dc1"
   },
   "synth3d__fractal3d__iterations__mid": {
    "max_abs_diff": 9.0,
@@ -103,7 +211,16 @@
    "ssim_min": 0.9999995081,
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "38bb3c7ed3459109bf9e38d3a6366f7a623b1466843663a49edd2743a9d0f000",
+   "reviewed_candidate_sha256": "c0bd0118c382ebe6066a2e48701e9a883baf91a33f7d603c41df4f264df96b12"
   },
   "synth3d__fractal3d__volumeSize__x128": {
    "max_abs_diff": 164.0,
@@ -111,7 +228,16 @@
    "ssim_min": 0.9992130213,
    "max_exceeded_pixels": 329,
    "max_exceeded_channels": 987,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9992)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9992)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "5c23136dad4edcba36f913f67e3ac422805df2f6ddb364e6a6b1aa0749ab475b",
+   "reviewed_candidate_sha256": "789ca7addae2ef146dafff8bbb8e4dcdb1f078ec8f5f0b8d11acee64e72894be"
   },
   "synth3d__noise3d__octaves__mid": {
    "max_abs_diff": 3.0,
@@ -119,7 +245,16 @@
    "ssim_min": 0.9999999494,
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "67dd6f7c3a0ee799f00f520b13c1bbde812204510bdcd437afa898ccf1463987",
+   "reviewed_candidate_sha256": "1adf32a92b8c40f58243d9f4554abf9bc9d1af129f7f14cccc3f156d24cdb8e4"
   },
   "synth3d__shape3d__colorMode__rgb": {
    "max_abs_diff": 15.0,
@@ -127,7 +262,16 @@
    "ssim_min": 0.9999995494,
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "befb42b8e9a772947b830fe39587139506647dec609a1b1f51974c6c8e5114b9",
+   "reviewed_candidate_sha256": "2077d89472072e8dd55bfbb45fa6402cf45979af6c29704141c82498c32ecd8f"
   },
   "synth3d__shape3d__loopAOffset__tetrahedron": {
    "max_abs_diff": 8.0,
@@ -135,7 +279,16 @@
    "ssim_min": 0.9999998588,
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "741bcd3cf0d5b066f0110397137860e3090613bd8875f4c65e2773581015ed26",
+   "reviewed_candidate_sha256": "0b82d49387e08ee9809c312015d24e378d6afe22ee1cb00836186ab4aa1a5dd2"
   }
  }
 }

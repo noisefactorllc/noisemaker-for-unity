@@ -1,133 +1,293 @@
 {
-  "schema_version": 1,
-  "cases": {
-    "classicNoisedeck__coalesce": {
-      "max_abs_diff": 5,
-      "max_mean_abs_diff": 0.000229,
-      "ssim_min": 0.999999,
-      "max_exceeded_pixels": 2,
-      "max_exceeded_channels": 4,
-      "mechanism": "Two sparse nonlinear blend rounding ties at the tolerance boundary after compile-time Noise type selection."
-    },
-    "classicNoisedeck__shapeMixer": {
-      "max_abs_diff": 2,
-      "max_mean_abs_diff": 0.000306,
-      "ssim_min": 0.999999,
-      "max_exceeded_pixels": 1,
-      "max_exceeded_channels": 1,
-      "mechanism": "Sparse shape-mask threshold rounding tie."
-    },
-    "filter3d__flow3d": {
-      "max_abs_diff": 110.0,
-      "max_mean_abs_diff": 0.005126953125,
-      "ssim_min": 0.9998905418,
-      "max_exceeded_pixels": 2,
-      "max_exceeded_channels": 6,
-      "mechanism": "Sparse volume-advection sample rounding ties."
-    },
-    "filter__convolutionFeedback": {
-      "max_abs_diff": 5,
-      "max_mean_abs_diff": 0.001648,
-      "ssim_min": 0.999999,
-      "max_exceeded_pixels": 15,
-      "max_exceeded_channels": 15,
-      "mechanism": "Repeated exp and weighted-sum rounding accumulates over feedback frames."
-    },
-    "filter__degauss": {
-      "max_abs_diff": 4,
-      "max_mean_abs_diff": 0.000962,
-      "ssim_min": 0.999999,
-      "max_exceeded_pixels": 7,
-      "max_exceeded_channels": 7,
-      "mechanism": "Sparse channel displacement sampling rounding ties."
-    },
-    "filter__fibers": {
-      "max_abs_diff": 50,
-      "max_mean_abs_diff": 1.0,
-      "ssim_min": 0.9994,
-      "max_exceeded_pixels": 5600,
-      "max_exceeded_channels": 12300,
-      "mechanism": "Identical seeded worm paths; CPU round-stroke coverage and premultiplied byte compositing differ from software Canvas."
-    },
-    "filter__rotate": {
-      "max_abs_diff": 74.0,
-      "max_mean_abs_diff": 0.011810302734375,
-      "ssim_min": 0.9999238983,
-      "max_exceeded_pixels": 13,
-      "max_exceeded_channels": 38,
-      "mechanism": "Sparse wrap-resampling coordinate rounding ties."
-    },
-    "filter__scanlineError": {
-      "max_abs_diff": 134,
-      "max_mean_abs_diff": 0.012681,
-      "ssim_min": 0.999828,
-      "max_exceeded_pixels": 3,
-      "max_exceeded_channels": 9,
-      "mechanism": "Sparse scanline error threshold ties."
-    },
-    "filter__scratches": {
-      "max_abs_diff": 22,
-      "max_mean_abs_diff": 0.086,
-      "ssim_min": 0.99995,
-      "max_exceeded_pixels": 660,
-      "max_exceeded_channels": 1160,
-      "mechanism": "CPU hairline coverage and accumulated premultiplied byte blending differ from software Canvas."
-    },
-    "filter__strayHair": {
-      "max_abs_diff": 8,
-      "max_mean_abs_diff": 0.0027,
-      "ssim_min": 0.99999,
-      "max_exceeded_pixels": 15,
-      "max_exceeded_channels": 34,
-      "mechanism": "Identical seeded hair path; accumulated premultiplied byte rounding differs on 15 covered pixels."
-    },
-    "filter__unsharpMask": {
-      "max_abs_diff": 3,
-      "max_mean_abs_diff": 0.000596,
-      "ssim_min": 0.999999,
-      "max_exceeded_pixels": 7,
-      "max_exceeded_channels": 7,
-      "mechanism": "Sparse convolution accumulation rounding ties."
-    },
-    "mixer__uvRemap": {
-      "max_abs_diff": 42,
-      "max_mean_abs_diff": 0.009644,
-      "ssim_min": 0.999953,
-      "max_exceeded_pixels": 16,
-      "max_exceeded_channels": 40,
-      "mechanism": "Gradient-derived UVs on image diagonals select neighboring input texels at a rounding boundary; Gradient already uses nm_atan2."
-    },
-    "points__lenia": {
-      "max_abs_diff": 234.0,
-      "max_mean_abs_diff": 0.3682098388671875,
-      "ssim_min": 0.9945624056,
-      "max_exceeded_pixels": 138,
-      "max_exceeded_channels": 341,
-      "mechanism": "Particle Lenia continuous-state convolution energy gradient amplifies cross-backend rounding."
-    },
-    "points__physarum": {
-      "max_abs_diff": 253,
-      "max_mean_abs_diff": 3.719193,
-      "ssim_min": 0.925892,
-      "max_exceeded_pixels": 846,
-      "max_exceeded_channels": 2322,
-      "mechanism": "Slime-mold sensor steering feedback amplifies cross-backend rounding."
-    },
-    "render__pointsBillboardRender": {
-      "max_abs_diff": 2,
-      "max_mean_abs_diff": 6.2e-05,
-      "ssim_min": 0.999999,
-      "max_exceeded_pixels": 2,
-      "max_exceeded_channels": 2,
-      "mechanism": "Sparse billboard raster coverage rounding ties."
-    },
-    "synth__newton": {
-      "max_abs_diff": 249,
-      "max_mean_abs_diff": 0.030121,
-      "ssim_min": 0.999365,
-      "max_exceeded_pixels": 4,
-      "max_exceeded_channels": 12,
-      "mechanism": "Sparse Newton root-basin boundary classification ties."
-    }
+ "schema_version": 1,
+ "cases": {
+  "classicNoisedeck__coalesce": {
+   "max_abs_diff": 5,
+   "max_mean_abs_diff": 0.000229,
+   "ssim_min": 0.999999,
+   "max_exceeded_pixels": 2,
+   "max_exceeded_channels": 4,
+   "mechanism": "Two sparse nonlinear blend rounding ties at the tolerance boundary after compile-time Noise type selection.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj"
+   },
+   "reviewed_golden_sha256": "34bccb9f7e96c30b271a71916149bf177dc86f510dc6b6e218b37987081802c9",
+   "reviewed_candidate_sha256": "cc6e090ffd6f5a158ed7ae66bab19c0a138b93bd62b9dc563daa08553ee7a58b"
+  },
+  "classicNoisedeck__shapeMixer": {
+   "max_abs_diff": 2,
+   "max_mean_abs_diff": 0.000306,
+   "ssim_min": 0.999999,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 1,
+   "mechanism": "Sparse shape-mask threshold rounding tie.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj"
+   },
+   "reviewed_golden_sha256": "37eb792538cfc4517c077cb8dbf865bd34fe0980cfca90aa179275b047c268c2",
+   "reviewed_candidate_sha256": "1077f912ef59fe9db4a23be8e4c275cd59b4e9b2b7914bc70d963e48f1c82c68"
+  },
+  "filter3d__flow3d": {
+   "max_abs_diff": 110.0,
+   "max_mean_abs_diff": 0.005126953125,
+   "ssim_min": 0.9998905418,
+   "max_exceeded_pixels": 2,
+   "max_exceeded_channels": 6,
+   "mechanism": "Sparse volume-advection sample rounding ties.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj"
+   },
+   "reviewed_golden_sha256": "9a04bba532968f40fdec5c996b1689291995edb2bdbc94d0e9ae9c6b445bb01f",
+   "reviewed_candidate_sha256": "66cd5362ece2a644102de9f07c871fc381105a91f1b5e25a4bb136390066a66e"
+  },
+  "filter__convolutionFeedback": {
+   "max_abs_diff": 5,
+   "max_mean_abs_diff": 0.001648,
+   "ssim_min": 0.999999,
+   "max_exceeded_pixels": 15,
+   "max_exceeded_channels": 15,
+   "mechanism": "Repeated exp and weighted-sum rounding accumulates over feedback frames.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj"
+   },
+   "reviewed_golden_sha256": "bc6b0be8aa83e517b7dbbd6bd96f6c73a2180f09294aa67e81f344348d6c87d7",
+   "reviewed_candidate_sha256": "a23414de3957eba2d63e320576828965d97964e812a3276c3e1c696e01028db7"
+  },
+  "filter__degauss": {
+   "max_abs_diff": 4,
+   "max_mean_abs_diff": 0.000962,
+   "ssim_min": 0.999999,
+   "max_exceeded_pixels": 7,
+   "max_exceeded_channels": 7,
+   "mechanism": "Sparse channel displacement sampling rounding ties.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj"
+   },
+   "reviewed_golden_sha256": "4bdf308f220c9a9366465a1c1e225e13f217ca10f09138829392bfcd469be393",
+   "reviewed_candidate_sha256": "5e554b367f8aa08c38ef9f75e3a0a789671a4e9636e62f7b57d204e23f8a6343"
+  },
+  "filter__fibers": {
+   "max_abs_diff": 50,
+   "max_mean_abs_diff": 1.0,
+   "ssim_min": 0.9994,
+   "max_exceeded_pixels": 5600,
+   "max_exceeded_channels": 12300,
+   "mechanism": "Identical seeded worm paths; CPU round-stroke coverage and premultiplied byte compositing differ from software Canvas.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj"
+   },
+   "reviewed_golden_sha256": "a6263baf12c460a1e8de35e17f1c7abe7ec507ef22ccb2c443c8ccf4788ab5a9",
+   "reviewed_candidate_sha256": "5e8bb5b4dad3408a3385ecd6b7dee279e94ced5481cb63b30eb3b80b08418fcf"
+  },
+  "filter__rotate": {
+   "max_abs_diff": 74.0,
+   "max_mean_abs_diff": 0.011810302734375,
+   "ssim_min": 0.9999238983,
+   "max_exceeded_pixels": 13,
+   "max_exceeded_channels": 38,
+   "mechanism": "Sparse wrap-resampling coordinate rounding ties.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj"
+   },
+   "reviewed_golden_sha256": "d12dd087c5168a4e02d786a206c79cfb460dd55dc829dfc0fdcf52a984bd3ed3",
+   "reviewed_candidate_sha256": "263a3f61d85f920510c9a5dc90c4a2411538e2ddf5f7b70f12d2a7fe4a609d10"
+  },
+  "filter__scanlineError": {
+   "max_abs_diff": 134,
+   "max_mean_abs_diff": 0.012681,
+   "ssim_min": 0.999828,
+   "max_exceeded_pixels": 3,
+   "max_exceeded_channels": 9,
+   "mechanism": "Sparse scanline error threshold ties.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj"
+   },
+   "reviewed_golden_sha256": "42ef717319c5c730943fe1613a524efd688ae033a9f8d8c6e4ae822388769123",
+   "reviewed_candidate_sha256": "66cb46af34e1f7487d285c67d20567aeba07597400db1037fc21213cd67d62fe"
+  },
+  "filter__scratches": {
+   "max_abs_diff": 22,
+   "max_mean_abs_diff": 0.086,
+   "ssim_min": 0.99995,
+   "max_exceeded_pixels": 660,
+   "max_exceeded_channels": 1160,
+   "mechanism": "CPU hairline coverage and accumulated premultiplied byte blending differ from software Canvas.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj"
+   },
+   "reviewed_golden_sha256": "d99edcfc4f81865d78af6a3e845c35078ef73599571157048ebadfafbae3f852",
+   "reviewed_candidate_sha256": "61d52f93c44c5f59e6f1ef5366034601d606ff486e718c8dfea460efdc926a4c"
+  },
+  "filter__strayHair": {
+   "max_abs_diff": 8,
+   "max_mean_abs_diff": 0.0027,
+   "ssim_min": 0.99999,
+   "max_exceeded_pixels": 15,
+   "max_exceeded_channels": 34,
+   "mechanism": "Identical seeded hair path; accumulated premultiplied byte rounding differs on 15 covered pixels.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj"
+   },
+   "reviewed_golden_sha256": "527c69c6d997621f34655c8a814ab6966c86e07536f5c653b2bd98db2eec3843",
+   "reviewed_candidate_sha256": "399f12bbd57795f37abe43a1a55f89531df63496f1ee47b6d456365e6cf73a0d"
+  },
+  "filter__unsharpMask": {
+   "max_abs_diff": 3,
+   "max_mean_abs_diff": 0.000596,
+   "ssim_min": 0.999999,
+   "max_exceeded_pixels": 7,
+   "max_exceeded_channels": 7,
+   "mechanism": "Sparse convolution accumulation rounding ties.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj"
+   },
+   "reviewed_golden_sha256": "0d06586607a5dd3d0f9eb2419f5321b66838e4bc61a89a008866b3b43f6390fb",
+   "reviewed_candidate_sha256": "4c534e9d202bf81a414d0c3364d616244371178142f0508438c3bd9a87f5ad1a"
+  },
+  "mixer__uvRemap": {
+   "max_abs_diff": 42,
+   "max_mean_abs_diff": 0.009644,
+   "ssim_min": 0.999953,
+   "max_exceeded_pixels": 16,
+   "max_exceeded_channels": 40,
+   "mechanism": "Gradient-derived UVs on image diagonals select neighboring input texels at a rounding boundary; Gradient already uses nm_atan2.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj"
+   },
+   "reviewed_golden_sha256": "42feb2e0518e1f10bdc0d459c7dfe6149d1092b1e094e95a53ed079303edbb88",
+   "reviewed_candidate_sha256": "c90ed006ce3a676507b8d25e7ef8e758bd5a07b1a27fde6763768d6cff472817"
+  },
+  "points__lenia": {
+   "max_abs_diff": 234.0,
+   "max_mean_abs_diff": 0.3682098388671875,
+   "ssim_min": 0.9945624056,
+   "max_exceeded_pixels": 138,
+   "max_exceeded_channels": 341,
+   "mechanism": "Particle Lenia continuous-state convolution energy gradient amplifies cross-backend rounding.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj"
+   },
+   "reviewed_golden_sha256": "21ea1ddf7a5838a4a09cd32a800587b7156e31bda66ac62a2c3eceb78e186f5a",
+   "reviewed_candidate_sha256": "508cb2dda21e2c1120b1f0daba5b85603d64f0b73535823480d588b06c44e621"
+  },
+  "points__physarum": {
+   "max_abs_diff": 253,
+   "max_mean_abs_diff": 3.719193,
+   "ssim_min": 0.925892,
+   "max_exceeded_pixels": 846,
+   "max_exceeded_channels": 2322,
+   "mechanism": "Slime-mold sensor steering feedback amplifies cross-backend rounding.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj"
+   },
+   "reviewed_golden_sha256": "3649bf8666dfb00cbcfce629b36ab3b7c085b4b11aff3a73be6a78afaf31fb2a",
+   "reviewed_candidate_sha256": "2b486ab11cbfdcee2749bc1f3da6d18b9f83c797dcde3f6b43d6efdf7d0c24fd"
+  },
+  "render__pointsBillboardRender": {
+   "max_abs_diff": 2,
+   "max_mean_abs_diff": 6.2e-05,
+   "ssim_min": 0.999999,
+   "max_exceeded_pixels": 2,
+   "max_exceeded_channels": 2,
+   "mechanism": "Sparse billboard raster coverage rounding ties.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj"
+   },
+   "reviewed_golden_sha256": "08eed75b52a2bfe0e3ebe4f30afe1b54b25e464cd49221aa23e40c2173a95d54",
+   "reviewed_candidate_sha256": "d9b02cddc171ff1c449a87ac506be52c4846f90e789f148c057b91dcb53ce6df"
+  },
+  "synth__newton": {
+   "max_abs_diff": 249,
+   "max_mean_abs_diff": 0.030121,
+   "ssim_min": 0.999365,
+   "max_exceeded_pixels": 4,
+   "max_exceeded_channels": 12,
+   "mechanism": "Sparse Newton root-basin boundary classification ties.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj"
+   },
+   "reviewed_golden_sha256": "6932817e1e4af2bbb68a572e681508551c4ecaf9ff0897799c92b2477df7bc68",
+   "reviewed_candidate_sha256": "d04182d21d53cf916863ae19347aaa503afd7579c1b9148c4684658f08fe42ba"
   }
+ }
 }

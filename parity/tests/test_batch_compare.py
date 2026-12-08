@@ -2,6 +2,7 @@ import copy
 import importlib.machinery
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,24 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "parity" / "batch-compare.py"
+
+
+def _load_script(path, name):
+    loader = importlib.machinery.SourceFileLoader(name, str(path))
+    spec = importlib.util.spec_from_loader(name, loader)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    loader.exec_module(module)
+    return module
+
+
+COMPARE = _load_script(SCRIPT, "parity_batch_compare_under_test")
+REVIEWED_VERDICT_FIELDS = COMPARE.REVIEWED_VERDICT_FIELDS
+REFERENCE_SHA = re.search(
+    r"REFERENCE_SHA=\"([0-9a-f]{40})\"",
+    (ROOT / "scripts" / "test").read_text(),
+).group(1)
+
 THREE_D_MANIFEST = ROOT / "parity" / "programs" / "3d-manifest.tsv"
 THREE_D_EXCEPTIONS = ROOT / "parity" / "programs" / "3d-exceptions.json"
 THREE_D_FIXTURES = {
@@ -278,6 +297,48 @@ def exception_document(case_name="sample", **overrides):
     return {"schema_version": 1, "cases": {case_name: bounds}}
 
 
+BINDING_FIELDS = {"reviewed_golden_sha256", "reviewed_candidate_sha256", "protocol", "authority"}
+PIXEL_FIELDS = {"allowed_exceeded_pixels"}
+PROTOCOL_BASE = {"size", "time", "frames", "backend"}
+PROTOCOL_EXTENDED = {"mesh", "tile_x", "tile_y", "full_width", "full_height", "render_scale"}
+
+
+def strip_recorded_bindings(policy):
+    """Drop each recorded verdict's binding fields, including its pinned pixel
+    set, so the bounds assertion below compares the measured bounds alone; the
+    grader itself validates the bindings and exercises them end to end."""
+    for bounds in policy["cases"].values():
+        bound = "reviewed_golden_sha256" in bounds or "reviewed_candidate_sha256" in bounds
+        for field in BINDING_FIELDS:
+            bounds.pop(field, None)
+        if bound:
+            for field in PIXEL_FIELDS:
+                bounds.pop(field, None)
+
+
+def assert_recorded_bindings(test, policy):
+    """A recorded verdict binds the repository's declared parity pin and carries the whole field set.
+
+    Returns the names of the cases that carry a recorded verdict, so each
+    policy test can pin that set exactly.
+    """
+    recorded = []
+    for name, bounds in policy["cases"].items():
+        if not ({"reviewed_golden_sha256", "reviewed_candidate_sha256"} & set(bounds)):
+            continue
+        required = set(REVIEWED_VERDICT_FIELDS)
+        if "allowed_exceeded_pixels_ref" in bounds:
+            required -= {"allowed_exceeded_pixels"}
+            required |= {"allowed_exceeded_pixels_ref"}
+        present = (BINDING_FIELDS & set(bounds)) | (PIXEL_FIELDS & set(bounds))
+        test.assertEqual(required, present, name)
+        test.assertEqual(REFERENCE_SHA, bounds["authority"], name)
+        protocol = bounds["protocol"]
+        test.assertTrue(PROTOCOL_BASE <= set(protocol) <= PROTOCOL_BASE | PROTOCOL_EXTENDED, name)
+        recorded.append(name)
+    return recorded
+
+
 class BatchCompareContractTests(unittest.TestCase):
     def setUp(self):
         self.temporary_directory = tempfile.TemporaryDirectory()
@@ -387,7 +448,7 @@ class BatchCompareContractTests(unittest.TestCase):
         completed, data = self.compare("--exceptions", str(bound))
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assert_single_result(data, "ALLOWED_NEAR")
-        for field in sorted({*REVIEWED_BINDING, "allowed_exceeded_pixels"}):
+        for field in sorted(REVIEWED_BINDING):
             with self.subTest(missing=field):
                 document = exception_document(**REVIEWED_BINDING)
                 document["cases"]["sample"].pop(field)
@@ -397,6 +458,90 @@ class BatchCompareContractTests(unittest.TestCase):
                 self.assertIsNone(data)
                 self.assertIn("reviewed near verdict without", completed.stderr)
                 self.assertIn(field, completed.stderr)
+
+    def test_reviewed_near_verdict_records_extended_protocol_fields(self):
+        self.write_pair([(3, 4, (129, 127, 127, 255))])
+        binding = {**REVIEWED_BINDING,
+                   "protocol": {**REVIEWED_BINDING["protocol"], "mesh": "cube.obj",
+                                "tile_x": 37, "tile_y": 23,
+                                "full_width": 256, "full_height": 256}}
+        bound = self.write_exception(exception_document(**binding), "bound.json")
+        completed, data = self.compare("--exceptions", str(bound))
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assert_single_result(data, "ALLOWED_NEAR")
+
+    def test_reviewed_near_verdict_can_reference_its_pixel_set(self):
+        self.write_pair([(3, 4, (129, 127, 127, 255))])
+        binding = {**REVIEWED_BINDING, "allowed_exceeded_pixels_ref": "sample.pixels.json"}
+        document = exception_document(**binding)
+        document["cases"]["sample"].pop("allowed_exceeded_pixels")
+        self.write_exception(json.dumps([[3, 4]]), "sample.pixels.json")
+        bound = self.write_exception(document, "bound.json")
+
+        completed, data = self.compare("--exceptions", str(bound))
+
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assert_single_result(data, "ALLOWED_NEAR")
+
+        # a companion that does not pin the observed set refuses the capture
+        self.write_exception(json.dumps([[5, 6]]), "sample.pixels.json")
+        completed, data = self.compare("--exceptions", str(bound))
+        self.assert_single_result(data, "NEAR")
+
+    def test_resolved_pixel_reference_round_trips_through_a_filtered_document(self):
+        self.write_pair([(3, 4, (129, 127, 127, 255))])
+        binding = {**REVIEWED_BINDING, "allowed_exceeded_pixels_ref": "sample.pixels.json"}
+        document = exception_document(**binding)
+        document["cases"]["sample"].pop("allowed_exceeded_pixels")
+        self.write_exception(json.dumps([[3, 4]]), "sample.pixels.json")
+        bound = self.write_exception(document, "bound.json")
+
+        loaded = COMPARE.load_exceptions(bound, {"sample"}, 0.98)
+        self.assertNotIn("allowed_exceeded_pixels_ref", loaded["sample"])
+
+        filtered = self.root / "filtered.json"
+        filtered.write_text(json.dumps({"schema_version": 1, "cases": loaded}))
+        reloaded = COMPARE.load_exceptions(filtered, {"sample"}, 0.98)
+        self.assertEqual(reloaded["sample"]["allowed_exceeded_pixels"], [[3, 4]])
+        self.assertNotIn("allowed_exceeded_pixels_ref", reloaded["sample"])
+        self.assertEqual(
+            reloaded["sample"]["reviewed_golden_sha256"], binding["reviewed_golden_sha256"]
+        )
+
+        completed, data = self.compare("--exceptions", str(filtered))
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assert_single_result(data, "ALLOWED_NEAR")
+
+    def test_pixel_set_reference_is_validated(self):
+        self.write_pair([(3, 4, (129, 127, 127, 255))])
+        binding = {**REVIEWED_BINDING, "allowed_exceeded_pixels_ref": "missing.pixels.json"}
+        document = exception_document(**binding)
+        document["cases"]["sample"].pop("allowed_exceeded_pixels")
+        bound = self.write_exception(document, "bound.json")
+
+        completed, data = self.compare("--exceptions", str(bound))
+
+        self.assertEqual(completed.returncode, 2)
+        self.assertIsNone(data)
+        self.assertIn("must name readable JSON", completed.stderr)
+
+        # both forms together are a configuration error
+        document["cases"]["sample"]["allowed_exceeded_pixels"] = [[3, 4]]
+        both = self.write_exception(document, "both.json")
+        completed, data = self.compare("--exceptions", str(both))
+        self.assertEqual(completed.returncode, 2)
+        self.assertIsNone(data)
+        self.assertIn("must not carry both", completed.stderr)
+
+        # a companion that is not a coordinate array is a configuration error
+        broken = exception_document(**{**REVIEWED_BINDING, "allowed_exceeded_pixels_ref": "bad.pixels.json"})
+        broken["cases"]["sample"].pop("allowed_exceeded_pixels")
+        self.write_exception('{"nope": 1}', "bad.pixels.json")
+        bad = self.write_exception(broken, "bad-bound.json")
+        completed, data = self.compare("--exceptions", str(bad))
+        self.assertEqual(completed.returncode, 2)
+        self.assertIsNone(data)
+        self.assertIn("must be an array", completed.stderr)
 
     def test_committed_reviewed_near_verdicts_carry_their_binding(self):
         loader = importlib.machinery.SourceFileLoader("unity_batch_compare", str(SCRIPT))
@@ -416,7 +561,9 @@ class BatchCompareContractTests(unittest.TestCase):
     def test_exception_rejects_duplicate_json_keys(self):
         self.write_pair([(3, 4, (129, 127, 127, 255))])
         bounds = json.dumps(exception_document()["cases"]["sample"])
-        stricter_bounds = json.dumps(exception_document(max_abs_diff=1)["cases"]["sample"])
+        stricter = exception_document()["cases"]["sample"]
+        stricter["max_abs_diff"] = 1
+        stricter_bounds = json.dumps(stricter)
         documents = {
             "schema_version": (
                 '{"schema_version":2,"schema_version":1,"cases":{"sample":' + bounds + '}}'
@@ -669,6 +816,16 @@ class BatchCompareContractTests(unittest.TestCase):
         invalid("boolean schema version", lambda d: d.update(schema_version=True))
         invalid("missing root key", lambda d: d.pop("cases"))
         invalid("extra root key", lambda d: d.update(extra=True))
+        invalid(
+            "reviewed verdict without pinned pixels",
+            lambda d: d["cases"]["sample"].update(
+                reviewed_golden_sha256="a" * 64,
+                reviewed_candidate_sha256="b" * 64,
+                protocol={"size": 16, "time": 0.25, "frames": 1, "backend": "webgl2"},
+                authority="c" * 64,
+                allowed_exceeded_pixels=[],
+            ),
+        )
         invalid("cases is not an object", lambda d: d.update(cases=[]))
         invalid("empty case name", lambda d: d.update(cases={"": d["cases"]["sample"]}))
         invalid("case is not an object", lambda d: d.update(cases={"sample": []}))
@@ -752,6 +909,35 @@ class BatchCompareContractTests(unittest.TestCase):
             lambda d: d["cases"]["sample"].update(
                 allowed_exceeded_pixels=[[3, 4], [3, 4]]
             ),
+        )
+        invalid(
+            "protocol missing backend",
+            lambda d: d["cases"]["sample"].update(protocol={"size": 16, "time": 0.25, "frames": 1}),
+        )
+        invalid(
+            "protocol extra field",
+            lambda d: d["cases"]["sample"].update(
+                protocol={"size": 16, "time": 0.25, "frames": 1, "backend": "webgl2", "pixels": 1}),
+        )
+        invalid(
+            "protocol empty mesh",
+            lambda d: d["cases"]["sample"].update(
+                protocol={"size": 16, "time": 0.25, "frames": 1, "backend": "webgl2", "mesh": ""}),
+        )
+        invalid(
+            "protocol negative tile",
+            lambda d: d["cases"]["sample"].update(
+                protocol={"size": 16, "time": 0.25, "frames": 1, "backend": "webgl2", "tile_x": -1}),
+        )
+        invalid(
+            "protocol fractional full width",
+            lambda d: d["cases"]["sample"].update(
+                protocol={"size": 16, "time": 0.25, "frames": 1, "backend": "webgl2", "full_width": 1.5}),
+        )
+        invalid(
+            "protocol zero render scale",
+            lambda d: d["cases"]["sample"].update(
+                protocol={"size": 16, "time": 0.25, "frames": 1, "backend": "webgl2", "render_scale": 0}),
         )
 
         for index, (label, document) in enumerate(invalid_documents):
@@ -864,6 +1050,13 @@ class Repository3dPolicyContractTests(unittest.TestCase):
         policy = json.loads(THREE_D_EXCEPTIONS.read_text())
         self.assertEqual(1, policy["schema_version"])
         self.assertEqual(
+            [
+                "synth3dFlythrough3d",
+            ],
+            assert_recorded_bindings(self, policy),
+        )
+        strip_recorded_bindings(policy)
+        self.assertEqual(
             {
                 "synth3dFlythrough3d": {
                     "max_abs_diff": 189,
@@ -935,6 +1128,13 @@ class RepositoryClassicPolicyContractTests(unittest.TestCase):
         policy = json.loads(CLASSIC_EXCEPTIONS.read_text())
         self.assertEqual(1, policy["schema_version"])
         self.assertEqual(
+            [
+                "classicNoisedeck__fractal",
+            ],
+            assert_recorded_bindings(self, policy),
+        )
+        strip_recorded_bindings(policy)
+        self.assertEqual(
             {
                 "classicNoisedeck__fractal": {
                     "max_abs_diff": 148,
@@ -974,7 +1174,7 @@ class RepositoryClassicPolicyContractTests(unittest.TestCase):
         self.assertEqual(0, completed.returncode, completed.stderr)
         self.assertIsNotNone(report)
         assert report is not None
-        self.assertEqual({"PASS": 18, "ALLOWED_NEAR": 1}, report["counts"])
+        self.assertEqual({"ALLOWED_NEAR": 1, "PASS": 18}, report["counts"])
         self.assertEqual([], report["unused_exceptions"])
 
 
@@ -1007,8 +1207,15 @@ class RepositorySynthPolicyContractTests(unittest.TestCase):
         policy = json.loads(SYNTH_EXCEPTIONS.read_text())
         self.assertEqual(1, policy["schema_version"])
         self.assertEqual(
+            [
+                "synth__newton",
+            ],
+            assert_recorded_bindings(self, policy),
+        )
+        strip_recorded_bindings(policy)
+        self.assertEqual(
             {
-                "synth__newton": {
+            "synth__newton": {
                     "max_abs_diff": 252,
                     "max_mean_abs_diff": 0.11,
                     "ssim_min": 0.92,
@@ -1049,7 +1256,7 @@ class RepositorySynthPolicyContractTests(unittest.TestCase):
         self.assertEqual(0, completed.returncode, completed.stderr)
         self.assertIsNotNone(report)
         assert report is not None
-        self.assertEqual({"PASS": 14, "ALLOWED_NEAR": 1}, report["counts"])
+        self.assertEqual({"ALLOWED_NEAR": 1, "PASS": 14}, report["counts"])
         self.assertEqual([], report["unused_exceptions"])
 
 
@@ -1081,6 +1288,13 @@ class RepositoryMixerPolicyContractTests(unittest.TestCase):
 
         policy = json.loads(MIXER_EXCEPTIONS.read_text())
         self.assertEqual(1, policy["schema_version"])
+        self.assertEqual(
+            [
+                "mixer__distortion",
+            ],
+            assert_recorded_bindings(self, policy),
+        )
+        strip_recorded_bindings(policy)
         self.assertEqual(
             {
                 "mixer__distortion": {
@@ -1121,7 +1335,7 @@ class RepositoryMixerPolicyContractTests(unittest.TestCase):
         self.assertEqual(0, completed.returncode, completed.stderr)
         self.assertIsNotNone(report)
         assert report is not None
-        self.assertEqual({"PASS": 11, "ALLOWED_NEAR": 1}, report["counts"])
+        self.assertEqual({"ALLOWED_NEAR": 1, "PASS": 11}, report["counts"])
         self.assertEqual([], report["unused_exceptions"])
 
 
@@ -1155,6 +1369,20 @@ class RepositoryPointsPolicyContractTests(unittest.TestCase):
 
         policy = json.loads(POINTS_EXCEPTIONS.read_text())
         self.assertEqual(1, policy["schema_version"])
+        self.assertEqual(
+            [
+                "points__buddhabrot",
+                "points__dla",
+                "points__flock",
+                "points__flow",
+                "points__hydraulic",
+                "points__lenia",
+                "points__life",
+                "points__physarum",
+            ],
+            assert_recorded_bindings(self, policy),
+        )
+        strip_recorded_bindings(policy)
         self.assertEqual(
             {
                 "points__buddhabrot": {
@@ -1234,8 +1462,19 @@ class RepositoryPointsPolicyContractTests(unittest.TestCase):
             for name in POINTS_FIXTURES:
                 # attractor/physical are byte-exact strict PASSes; the other eight
                 # carry a single mad=2 pixel so every exception is exercised once
-                # (above the tol-1 PASS bound, inside each measured policy).
-                changed = [(0, 0, (129, 127, 127, 255))] if name in POINTS_EXCEPTION_CASES else None
+                # (above the tol-1 PASS bound, inside each measured policy). Cases
+                # with allowed_exceeded_pixels pin the diff to their exact
+                # coordinate; the recorded verdicts refuse every other capture.
+                pinned = {
+                    "points__dla": (189, 232),
+                }
+                if name in pinned:
+                    x, y = pinned[name]
+                    changed = [(x, y, (129, 127, 127, 255))]
+                elif name in POINTS_EXCEPTION_CASES:
+                    changed = [(0, 0, (129, 127, 127, 255))]
+                else:
+                    changed = None
                 write_png(gold / f"{name}.golden.png", (127, 127, 127, 255), size=(256, 256))
                 write_png(cand / f"{name}.png", (127, 127, 127, 255), size=(256, 256), changed=changed)
 
@@ -1254,7 +1493,7 @@ class RepositoryPointsPolicyContractTests(unittest.TestCase):
         self.assertEqual(0, completed.returncode, completed.stderr)
         self.assertIsNotNone(report)
         assert report is not None
-        self.assertEqual({"PASS": 2, "ALLOWED_NEAR": 8}, report["counts"])
+        self.assertEqual({"ALLOWED_NEAR": 8, "PASS": 2}, report["counts"])
         self.assertEqual([], report["unused_exceptions"])
 
 
@@ -1287,6 +1526,28 @@ class RepositoryFilterPolicyContractTests(unittest.TestCase):
         policy = json.loads(FILTER_EXCEPTIONS.read_text())
         self.assertEqual(1, policy["schema_version"])
         self.assertEqual(set(policy["cases"]), FILTER_EXCEPTION_CASES)
+        self.assertEqual(1, policy["schema_version"])
+        self.assertEqual(
+            [
+                "filter__convolutionFeedback",
+                "filter__crt",
+                "filter__degauss",
+                "filter__fibers",
+                "filter__lensWarp",
+                "filter__octaveWarp",
+                "filter__reindex",
+                "filter__rotate",
+                "filter__scanlineError",
+                "filter__scratches",
+                "filter__spiral",
+                "filter__step",
+                "filter__strayHair",
+                "filter__tunnel",
+                "filter__wormhole",
+            ],
+            assert_recorded_bindings(self, policy),
+        )
+        strip_recorded_bindings(policy)
         self.assertEqual(
             {
                 "filter__convolutionFeedback": {
@@ -1341,7 +1602,6 @@ class RepositoryFilterPolicyContractTests(unittest.TestCase):
                     "ssim_min": 0.9999,
                     "max_exceeded_pixels": 1,
                     "max_exceeded_channels": 3,
-                    "allowed_exceeded_pixels": [[178, 225]],
                     "mechanism": "Lens displacement UV bilinear tie at exactly one high-distortion pixel [178, 225].",
                 },
                 "filter__octaveWarp": {
@@ -1426,6 +1686,8 @@ class RepositoryFilterPolicyContractTests(unittest.TestCase):
                 # allowed_exceeded_pixels pin the diff to their exact coordinate.
                 pinned = {
                     "filter__lensWarp": (178, 225),
+                    "filter__reindex": (233, 59),
+                    "filter__spiral": (34, 66),
                 }
                 if name in pinned:
                     x, y = pinned[name]
@@ -1452,7 +1714,7 @@ class RepositoryFilterPolicyContractTests(unittest.TestCase):
         self.assertEqual(0, completed.returncode, completed.stderr)
         self.assertIsNotNone(report)
         assert report is not None
-        self.assertEqual({"PASS": 61, "ALLOWED_NEAR": 15}, report["counts"])
+        self.assertEqual({"ALLOWED_NEAR": 15, "PASS": 61}, report["counts"])
         self.assertEqual([], report["unused_exceptions"])
 
 

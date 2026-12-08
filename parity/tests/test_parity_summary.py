@@ -137,6 +137,29 @@ class ParitySummaryTests(unittest.TestCase):
                     self.assertFalse(self.summary.reviewed_binding_holds(
                         bound, dataclasses.replace(near_case.protocol, **{field: value}), binding["authority"]))
 
+    def test_reviewed_binding_holds_records_extended_protocol_fields(self):
+        base = {"size": 128, "time": 0.25, "frames": 8, "backend": "webgl2"}
+        authority = "c" * 40
+        protocol = self.summary.Protocol(size=128, mesh="/any/checkout/parity/programs/upstream-cases/cube.obj",
+                                         tile_x=37, tile_y=23, full_width=256, full_height=256)
+        binding = {**base, "mesh": "cube.obj", "tile_x": 37, "tile_y": 23,
+                   "full_width": 256, "full_height": 256}
+        bounds = {"authority": authority, "protocol": binding}
+        self.assertTrue(self.summary.reviewed_binding_holds(bounds, protocol, authority))
+        # A changed tile, mesh file or size breaks the binding.
+        self.assertFalse(self.summary.reviewed_binding_holds(
+            {**bounds, "protocol": {**binding, "tile_x": 38}}, protocol, authority))
+        self.assertFalse(self.summary.reviewed_binding_holds(
+            {**bounds, "protocol": {**binding, "mesh": "sphere.obj"}}, protocol, authority))
+        self.assertFalse(self.summary.reviewed_binding_holds(
+            {**bounds, "protocol": {**binding, "size": 256}}, protocol, authority))
+        # Leaving out a non-default extended field breaks the binding.
+        self.assertFalse(self.summary.reviewed_binding_holds(
+            {**bounds, "protocol": dict(base)}, protocol, authority))
+        # The mesh binds by file name, so another checkout path still holds.
+        moved = dataclasses.replace(protocol, mesh="/other/place/upstream-cases/cube.obj")
+        self.assertTrue(self.summary.reviewed_binding_holds(bounds, moved, authority))
+
     def test_import_budget_kills_a_slow_import_and_banks_the_library(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)

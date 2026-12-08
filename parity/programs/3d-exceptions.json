@@ -1,13 +1,22 @@
 {
-  "schema_version": 1,
-  "cases": {
-    "synth3dFlythrough3d": {
-      "max_abs_diff": 189,
-      "max_mean_abs_diff": 0.581727,
-      "ssim_min": 0.993903,
-      "max_exceeded_pixels": 4695,
-      "max_exceeded_channels": 9851,
-      "mechanism": "Collision-avoidance camera-origin amplification of float32 transcendental and distance-estimator gradient drift; only 62 foreground-mask pixels flip."
-    }
+ "schema_version": 1,
+ "cases": {
+  "synth3dFlythrough3d": {
+   "max_abs_diff": 189,
+   "max_mean_abs_diff": 0.581727,
+   "ssim_min": 0.993903,
+   "max_exceeded_pixels": 4695,
+   "max_exceeded_channels": 9851,
+   "mechanism": "Collision-avoidance camera-origin amplification of float32 transcendental and distance-estimator gradient drift; only 62 foreground-mask pixels flip.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "b895f8a44e3adab52f7095217a2788c96a1cc92455f8996cac41c87bcb8173f3",
+   "reviewed_candidate_sha256": "e8f74dedf05537d31596de05aa64ccd74801c965af0abe96aa8e573e51b96eaa"
   }
+ }
 }

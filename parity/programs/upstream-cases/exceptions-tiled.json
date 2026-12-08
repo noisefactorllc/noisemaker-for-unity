@@ -1,133 +1,357 @@
 {
-  "schema_version": 1,
-  "cases": {
-    "filter3d__flow3d": {
-      "max_abs_diff": 130.0,
-      "max_mean_abs_diff": 0.01171875,
-      "ssim_min": 0.9998238706,
-      "max_exceeded_pixels": 8,
-      "max_exceeded_channels": 24,
-      "mechanism": "Sparse volume-advection sample rounding ties."
-    },
-    "filter__convolutionFeedback": {
-      "max_abs_diff": 6,
-      "max_mean_abs_diff": 0.006806,
-      "ssim_min": 0.999998,
-      "max_exceeded_pixels": 79,
-      "max_exceeded_channels": 79,
-      "mechanism": "Repeated exp and weighted-sum rounding accumulates over feedback frames."
-    },
-    "filter__crt": {
-      "max_abs_diff": 26,
-      "max_mean_abs_diff": 0.046601,
-      "ssim_min": 0.999977,
-      "max_exceeded_pixels": 466,
-      "max_exceeded_channels": 545,
-      "mechanism": "A ring around the centre selects a neighboring colour texel at a truncation boundary."
-    },
-    "filter__degauss": {
-      "max_abs_diff": 2,
-      "max_mean_abs_diff": 0.000275,
-      "ssim_min": 0.999999,
-      "max_exceeded_pixels": 3,
-      "max_exceeded_channels": 3,
-      "mechanism": "Sparse channel displacement sampling rounding ties."
-    },
-    "filter__fibers": {
-      "max_abs_diff": 50,
-      "max_mean_abs_diff": 1.0,
-      "ssim_min": 0.9994,
-      "max_exceeded_pixels": 5600,
-      "max_exceeded_channels": 12300,
-      "mechanism": "Identical seeded worm paths; CPU round-stroke coverage and premultiplied byte compositing differ from software Canvas."
-    },
-    "filter__rotate": {
-      "max_abs_diff": 15.0,
-      "max_mean_abs_diff": 0.00408935546875,
-      "ssim_min": 0.9999937846,
-      "max_exceeded_pixels": 13,
-      "max_exceeded_channels": 37,
-      "mechanism": "Sparse wrap-resampling coordinate rounding ties."
-    },
-    "filter__scanlineError": {
-      "max_abs_diff": 255,
-      "max_mean_abs_diff": 0.037003,
-      "ssim_min": 0.998926,
-      "max_exceeded_pixels": 6,
-      "max_exceeded_channels": 18,
-      "mechanism": "Sparse scanline error threshold ties."
-    },
-    "filter__scratches": {
-      "max_abs_diff": 22,
-      "max_mean_abs_diff": 0.067,
-      "ssim_min": 0.99992,
-      "max_exceeded_pixels": 730,
-      "max_exceeded_channels": 910,
-      "mechanism": "CPU hairline coverage and accumulated premultiplied byte blending differ from software Canvas."
-    },
-    "filter__strayHair": {
-      "max_abs_diff": 8,
-      "max_mean_abs_diff": 0.0027,
-      "ssim_min": 0.99999,
-      "max_exceeded_pixels": 15,
-      "max_exceeded_channels": 34,
-      "mechanism": "Identical seeded hair path; accumulated premultiplied byte rounding differs on 15 covered pixels."
-    },
-    "filter__unsharpMask": {
-      "max_abs_diff": 2,
-      "max_mean_abs_diff": 0.000718,
-      "ssim_min": 0.999999,
-      "max_exceeded_pixels": 8,
-      "max_exceeded_channels": 8,
-      "mechanism": "Sparse convolution accumulation rounding ties."
-    },
-    "mixer__uvRemap": {
-      "max_abs_diff": 21,
-      "max_mean_abs_diff": 0.004593,
-      "ssim_min": 0.999999,
-      "max_exceeded_pixels": 11,
-      "max_exceeded_channels": 19,
-      "mechanism": "Gradient-derived UVs on image diagonals select neighboring input texels at a rounding boundary; Gradient already uses nm_atan2."
-    },
-    "points__hydraulic": {
-      "max_abs_diff": 255.0,
-      "max_mean_abs_diff": 45.467681884765625,
-      "ssim_min": 0.1004146557,
-      "max_exceeded_pixels": 12345,
-      "max_exceeded_channels": 36130,
-      "mechanism": "Hydraulic erosion droplet trajectory float32 integration tie."
-    },
-    "points__lenia": {
-      "max_abs_diff": 251.0,
-      "max_mean_abs_diff": 10.029449462890625,
-      "ssim_min": 0.8036618517,
-      "max_exceeded_pixels": 2473,
-      "max_exceeded_channels": 6637,
-      "mechanism": "Particle Lenia continuous-state convolution energy gradient amplifies cross-backend rounding."
-    },
-    "points__physarum": {
-      "max_abs_diff": 251,
-      "max_mean_abs_diff": 3.632721,
-      "ssim_min": 0.928172,
-      "max_exceeded_pixels": 826,
-      "max_exceeded_channels": 2270,
-      "mechanism": "Slime-mold sensor steering feedback amplifies cross-backend rounding."
-    },
-    "render__pointsBillboardRender": {
-      "max_abs_diff": 6,
-      "max_mean_abs_diff": 0.000107,
-      "ssim_min": 0.999999,
-      "max_exceeded_pixels": 1,
-      "max_exceeded_channels": 1,
-      "mechanism": "Sparse billboard raster coverage rounding ties."
-    },
-    "synth__newton": {
-      "max_abs_diff": 245,
-      "max_mean_abs_diff": 0.021241,
-      "ssim_min": 0.999546,
-      "max_exceeded_pixels": 5,
-      "max_exceeded_channels": 15,
-      "mechanism": "Sparse Newton root-basin boundary classification ties."
-    }
+ "schema_version": 1,
+ "cases": {
+  "filter3d__flow3d": {
+   "max_abs_diff": 130.0,
+   "max_mean_abs_diff": 0.01171875,
+   "ssim_min": 0.9998238706,
+   "max_exceeded_pixels": 8,
+   "max_exceeded_channels": 24,
+   "mechanism": "Sparse volume-advection sample rounding ties.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj",
+    "tile_x": 37,
+    "tile_y": 23,
+    "full_width": 256,
+    "full_height": 256
+   },
+   "reviewed_golden_sha256": "71cb0d0259ea11fa809da15fb4ea37d620b6802d96abc62752556103d1e60f22",
+   "reviewed_candidate_sha256": "6dbe997be8abcc557fc5900fad6b1d5cf374e82beda86be9e514a57a5c25c50b"
+  },
+  "filter__convolutionFeedback": {
+   "max_abs_diff": 6,
+   "max_mean_abs_diff": 0.006806,
+   "ssim_min": 0.999998,
+   "max_exceeded_pixels": 79,
+   "max_exceeded_channels": 79,
+   "mechanism": "Repeated exp and weighted-sum rounding accumulates over feedback frames.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj",
+    "tile_x": 37,
+    "tile_y": 23,
+    "full_width": 256,
+    "full_height": 256
+   },
+   "reviewed_golden_sha256": "6d78119dd6fc344c2b4e8e4330ec02d90f77f75d276793ad8473e266ef401791",
+   "reviewed_candidate_sha256": "1dcd2fb5f67adac4f34673c86872cfc9e637a96cdd3fa1a719424524ed8d3e63"
+  },
+  "filter__crt": {
+   "max_abs_diff": 26,
+   "max_mean_abs_diff": 0.046601,
+   "ssim_min": 0.999977,
+   "max_exceeded_pixels": 466,
+   "max_exceeded_channels": 545,
+   "mechanism": "A ring around the centre selects a neighboring colour texel at a truncation boundary.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj",
+    "tile_x": 37,
+    "tile_y": 23,
+    "full_width": 256,
+    "full_height": 256
+   },
+   "reviewed_golden_sha256": "3ec4fa55de235dd407ddf3092f1504522eb758df9c6b429c074df25a7e4c821c",
+   "reviewed_candidate_sha256": "c14ecffe9bb7d00495667ac2a1570dd8eb42157c3c4143a4e0020176b424256f"
+  },
+  "filter__degauss": {
+   "max_abs_diff": 2,
+   "max_mean_abs_diff": 0.000275,
+   "ssim_min": 0.999999,
+   "max_exceeded_pixels": 3,
+   "max_exceeded_channels": 3,
+   "mechanism": "Sparse channel displacement sampling rounding ties.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj",
+    "tile_x": 37,
+    "tile_y": 23,
+    "full_width": 256,
+    "full_height": 256
+   },
+   "reviewed_golden_sha256": "430d7e5068e73afb33036b8e016ffa72aa251eb3dd1fa12435ca1d5c4b8bf59c",
+   "reviewed_candidate_sha256": "b05746ec85deae7f7932b5167e4d35097d68b5e3a29cbb6bc74c11abf8b9a730"
+  },
+  "filter__fibers": {
+   "max_abs_diff": 50,
+   "max_mean_abs_diff": 1.0,
+   "ssim_min": 0.9994,
+   "max_exceeded_pixels": 5600,
+   "max_exceeded_channels": 12300,
+   "mechanism": "Identical seeded worm paths; CPU round-stroke coverage and premultiplied byte compositing differ from software Canvas.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj",
+    "tile_x": 37,
+    "tile_y": 23,
+    "full_width": 256,
+    "full_height": 256
+   },
+   "reviewed_golden_sha256": "6f76fc9db1535642d822e001ff05baccd0be3cf2c70f21f316a0d955019b3b1d",
+   "reviewed_candidate_sha256": "359fbc7b0bfa83f9937dbd632acff63e8a99cded6e46466c6148e5e6231858bb"
+  },
+  "filter__rotate": {
+   "max_abs_diff": 15.0,
+   "max_mean_abs_diff": 0.00408935546875,
+   "ssim_min": 0.9999937846,
+   "max_exceeded_pixels": 13,
+   "max_exceeded_channels": 37,
+   "mechanism": "Sparse wrap-resampling coordinate rounding ties.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj",
+    "tile_x": 37,
+    "tile_y": 23,
+    "full_width": 256,
+    "full_height": 256
+   },
+   "reviewed_golden_sha256": "8c55bb62d5d5a3cfcd5f793d34900423ff207edfd420b0496e8f656dcd77bc0e",
+   "reviewed_candidate_sha256": "fc3b906461367f3129f60b1092f79c9818b10771906dab0194cdf5ca880f389e"
+  },
+  "filter__scanlineError": {
+   "max_abs_diff": 255,
+   "max_mean_abs_diff": 0.037003,
+   "ssim_min": 0.998926,
+   "max_exceeded_pixels": 6,
+   "max_exceeded_channels": 18,
+   "mechanism": "Sparse scanline error threshold ties.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj",
+    "tile_x": 37,
+    "tile_y": 23,
+    "full_width": 256,
+    "full_height": 256
+   },
+   "reviewed_golden_sha256": "cf647d13a807ace63360f4dd922f33fde9abc16f3795f263fafc7bf7ffe675a1",
+   "reviewed_candidate_sha256": "b75aae6d404379aff9301cd5e0d935c60d7c8cdb45ed19a814c981d20399abfb"
+  },
+  "filter__scratches": {
+   "max_abs_diff": 22,
+   "max_mean_abs_diff": 0.067,
+   "ssim_min": 0.99992,
+   "max_exceeded_pixels": 730,
+   "max_exceeded_channels": 910,
+   "mechanism": "CPU hairline coverage and accumulated premultiplied byte blending differ from software Canvas.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj",
+    "tile_x": 37,
+    "tile_y": 23,
+    "full_width": 256,
+    "full_height": 256
+   },
+   "reviewed_golden_sha256": "7a19dd275116b056b5e9cfdd3d0a2a713ef6d1d0e59add97530eba46b06c3875",
+   "reviewed_candidate_sha256": "ec4b9a75c70594f7aea55552a0d5abd78d5ab689ec0220d95ad684d1065804fb"
+  },
+  "filter__strayHair": {
+   "max_abs_diff": 8,
+   "max_mean_abs_diff": 0.0027,
+   "ssim_min": 0.99999,
+   "max_exceeded_pixels": 15,
+   "max_exceeded_channels": 34,
+   "mechanism": "Identical seeded hair path; accumulated premultiplied byte rounding differs on 15 covered pixels.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj",
+    "tile_x": 37,
+    "tile_y": 23,
+    "full_width": 256,
+    "full_height": 256
+   },
+   "reviewed_golden_sha256": "8af6cce5ddaa4d590a964296e4e5b716cd0dbd82c1c08889d78ad23f532f481f",
+   "reviewed_candidate_sha256": "d01fc13c537d8604f292635139751139f94748d0514d79c483f10ed2f00716a5"
+  },
+  "filter__unsharpMask": {
+   "max_abs_diff": 2,
+   "max_mean_abs_diff": 0.000718,
+   "ssim_min": 0.999999,
+   "max_exceeded_pixels": 8,
+   "max_exceeded_channels": 8,
+   "mechanism": "Sparse convolution accumulation rounding ties.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj",
+    "tile_x": 37,
+    "tile_y": 23,
+    "full_width": 256,
+    "full_height": 256
+   },
+   "reviewed_golden_sha256": "73b24094d385ebd87b1b4928ace6340bfbbd4b1b586dc82874e930d84d64d7e6",
+   "reviewed_candidate_sha256": "4941700dcb408ab9ed168bfbf22e4e95792edbfedd88a69cb34c4cb890c991e9"
+  },
+  "mixer__uvRemap": {
+   "max_abs_diff": 21,
+   "max_mean_abs_diff": 0.004593,
+   "ssim_min": 0.999999,
+   "max_exceeded_pixels": 11,
+   "max_exceeded_channels": 19,
+   "mechanism": "Gradient-derived UVs on image diagonals select neighboring input texels at a rounding boundary; Gradient already uses nm_atan2.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj",
+    "tile_x": 37,
+    "tile_y": 23,
+    "full_width": 256,
+    "full_height": 256
+   },
+   "reviewed_golden_sha256": "b0c9d32ed0c7126bfd8162dbb9a45bdea4f299e8928df246c4bcfff45231034b",
+   "reviewed_candidate_sha256": "735e5a5dbd6f662b4d749fe2c77753eaea2bdca66d464c0f63a39d8b2d9461a9"
+  },
+  "points__hydraulic": {
+   "max_abs_diff": 255.0,
+   "max_mean_abs_diff": 45.467681884765625,
+   "ssim_min": 0.1004146557,
+   "max_exceeded_pixels": 12345,
+   "max_exceeded_channels": 36130,
+   "mechanism": "Hydraulic erosion droplet trajectory float32 integration tie.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj",
+    "tile_x": 37,
+    "tile_y": 23,
+    "full_width": 256,
+    "full_height": 256
+   },
+   "reviewed_golden_sha256": "9214b753e057ec75b1a8ff158fd1d025ae1778197eaeec2a56e33ca8cafe52c6",
+   "reviewed_candidate_sha256": "981633b7c135aa1bda9b8b7f631e1c561e76699f9246c5569e8915fa8cb3309b"
+  },
+  "points__lenia": {
+   "max_abs_diff": 251.0,
+   "max_mean_abs_diff": 10.029449462890625,
+   "ssim_min": 0.8036618517,
+   "max_exceeded_pixels": 2473,
+   "max_exceeded_channels": 6637,
+   "mechanism": "Particle Lenia continuous-state convolution energy gradient amplifies cross-backend rounding.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj",
+    "tile_x": 37,
+    "tile_y": 23,
+    "full_width": 256,
+    "full_height": 256
+   },
+   "reviewed_golden_sha256": "7a198f824c56e50dc611bc1262b4337628a04a3a7f786eba272e7c90930ceda5",
+   "reviewed_candidate_sha256": "08b4b251f2c1878ebe31ceab4a4176b87bce38e46e314f1c7da54751edf1cee6"
+  },
+  "points__physarum": {
+   "max_abs_diff": 251,
+   "max_mean_abs_diff": 3.632721,
+   "ssim_min": 0.928172,
+   "max_exceeded_pixels": 826,
+   "max_exceeded_channels": 2270,
+   "mechanism": "Slime-mold sensor steering feedback amplifies cross-backend rounding.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj",
+    "tile_x": 37,
+    "tile_y": 23,
+    "full_width": 256,
+    "full_height": 256
+   },
+   "reviewed_golden_sha256": "33ebce1de77867c426070d19edfe460a17af623463bc3bf3d2e33968f8b76f56",
+   "reviewed_candidate_sha256": "6c9ea6442860f45aafb0f6ad4eaa88c06414639c573b4bba681e1f101e867bd4"
+  },
+  "render__pointsBillboardRender": {
+   "max_abs_diff": 6,
+   "max_mean_abs_diff": 0.000107,
+   "ssim_min": 0.999999,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 1,
+   "mechanism": "Sparse billboard raster coverage rounding ties.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj",
+    "tile_x": 37,
+    "tile_y": 23,
+    "full_width": 256,
+    "full_height": 256
+   },
+   "reviewed_golden_sha256": "f1a56256021e91a7b60ce76c5e896c7c51b98173d18249cb506b1e1984277006",
+   "reviewed_candidate_sha256": "0d8072362f5fcb317e792d8340ef5e398187c33d3bdacd30ad67e162d0729e36"
+  },
+  "synth__newton": {
+   "max_abs_diff": 245,
+   "max_mean_abs_diff": 0.021241,
+   "ssim_min": 0.999546,
+   "max_exceeded_pixels": 5,
+   "max_exceeded_channels": 15,
+   "mechanism": "Sparse Newton root-basin boundary classification ties.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 128,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "mesh": "cube.obj",
+    "tile_x": 37,
+    "tile_y": 23,
+    "full_width": 256,
+    "full_height": 256
+   },
+   "reviewed_golden_sha256": "00f77b75652f5ab06cae4297af6ffcd7a7f640e67caeec9e77ea4b70369db742",
+   "reviewed_candidate_sha256": "0dcc767e62b33170b73033d9b086d1450d2d459ab8ae64ff274ed8e7d33d434d"
   }
+ }
 }

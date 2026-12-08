@@ -7,7 +7,16 @@
    "ssim_min": 0.9999999656,
    "max_exceeded_pixels": 3,
    "max_exceeded_channels": 7,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "93cde540d1c74c9bbfa6a027716d04e2b811037047400d747d9b17236ec41444",
+   "reviewed_candidate_sha256": "07426f4a41262a42ce251eb88e7186c660d461b3d4a537095b124082d347f3db"
   },
   "filter__chrome__distortion__mid": {
    "max_abs_diff": 76.0,
@@ -15,7 +24,16 @@
    "ssim_min": 0.9999918582,
    "max_exceeded_pixels": 19,
    "max_exceeded_channels": 52,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "4759e9bc7bfea7c9c32a3143bbdfd29840de449e8e3e48bd0d36d94b5715e83d",
+   "reviewed_candidate_sha256": "80fa63d1ee58f818cb1f9b66c74394e902ce3a4d9cefdc4a581f5ee2468b142a"
   },
   "filter__convolutionFeedback__blurRadius__mid": {
    "max_abs_diff": 8.0,
@@ -23,7 +41,16 @@
    "ssim_min": 0.9999964833259583,
    "max_exceeded_pixels": 748,
    "max_exceeded_channels": 751,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "e89dafa45da56ab45550a473c7c75015bc43f6bd954790d114e9547bbceac68e",
+   "reviewed_candidate_sha256": "01ba65d62528ee965a0bb525e4ce7ceb1c392625de7c610fe293c8a8b92e4b52"
   },
   "filter__convolutionFeedback__sharpenAmount__mid": {
    "max_abs_diff": 3.0,
@@ -31,7 +58,16 @@
    "ssim_min": 0.9999993164,
    "max_exceeded_pixels": 61,
    "max_exceeded_channels": 61,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "13c2205b585d280330dc21020804d4956f8d0e09e08a52692f98fe6831f01217",
+   "reviewed_candidate_sha256": "d9350417a456186ddf4f5c89fdc83af14a91c5b859342ed38cb50abcd6bfb339"
   },
   "filter__convolutionFeedback__sharpenRadius__mid": {
    "max_abs_diff": 7.0,
@@ -39,7 +75,16 @@
    "ssim_min": 0.999998173,
    "max_exceeded_pixels": 504,
    "max_exceeded_channels": 504,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "bbe418c6708015febe560cbdb1c7ccbc23b113dc3ce7845850e2bb984d8fc1ad",
+   "reviewed_candidate_sha256": "9f05a502440b9c0eec5da7d269f8915cdd41ee6c22a21197e6a1138fd89a5793"
   },
   "filter__crt__alpha__mid": {
    "max_abs_diff": 48.0,
@@ -47,7 +92,16 @@
    "ssim_min": 0.9999688267707825,
    "max_exceeded_pixels": 949,
    "max_exceeded_channels": 1366,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "75d5007c3f6ad262e8dcfeb62a745eb377d6c685fb55f99677e9da63ff42fdd5",
+   "reviewed_candidate_sha256": "77c2daf8c64759e5e0b1b687e781140346cca2aedac87d7c677301032d99cf2e"
   },
   "filter__crt__speed__mid": {
    "max_abs_diff": 28.0,
@@ -55,7 +109,16 @@
    "ssim_min": 0.9999878406524658,
    "max_exceeded_pixels": 829,
    "max_exceeded_channels": 1023,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "b3986ea56d0b3e734a84048e76da67d04b9a891dc8b0854dcfa609344a7fca12",
+   "reviewed_candidate_sha256": "c611b8c1e4505b17e253757e59f15ab9014922d4351ca3fdbdd30ff44a1cda61"
   },
   "filter__degauss__direction__mid": {
    "max_abs_diff": 9.0,
@@ -63,7 +126,16 @@
    "ssim_min": 0.999999809,
    "max_exceeded_pixels": 206,
    "max_exceeded_channels": 206,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "ddac0674203cb4d64241389fd6cb9a247d354bc7905ffecfa11279971ab0513a",
+   "reviewed_candidate_sha256": "3186c216f10f4010d5b5722674ee452012c17617a243b975590a1ea2fd853bda"
   },
   "filter__degauss__displacement__mid": {
    "max_abs_diff": 17.0,
@@ -71,7 +143,16 @@
    "ssim_min": 0.9999991059303284,
    "max_exceeded_pixels": 495,
    "max_exceeded_channels": 495,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "31e6f49790ccd6fe30f4817f9dbc20c04a5d9e5696357a06f4ce5b866105c6ae",
+   "reviewed_candidate_sha256": "886f5527cd6620efa6f913e1e21b95a34b8ec6a529b11154b0af7c420867caa2"
   },
   "filter__degauss__seed__mid": {
    "max_abs_diff": 251.0,
@@ -79,7 +160,16 @@
    "ssim_min": 0.9994404155,
    "max_exceeded_pixels": 6924,
    "max_exceeded_channels": 7526,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9994)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9994)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "4da042e00f702005f5d63d6bad158dfed439812d61dd80ec463301d0900ee1e5",
+   "reviewed_candidate_sha256": "fdb8e3609f3d566c20076ffe731b82d930d9e1e27b41f7f00cf450f249c6208a"
   },
   "filter__degauss__speed__mid": {
    "max_abs_diff": 14.0,
@@ -87,7 +177,16 @@
    "ssim_min": 0.9999994039535522,
    "max_exceeded_pixels": 507,
    "max_exceeded_channels": 507,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "da7ee671de1d08c61b0fba5f479b7291b462787aca2774edddf10a5bce4a84f5",
+   "reviewed_candidate_sha256": "46880200d702d32d978dc4000f81efe96688efdeaf0ecfcaef70faa4b0e175a9"
   },
   "filter__dither__type__errorDiffusion": {
    "max_abs_diff": 85.0,
@@ -95,7 +194,16 @@
    "ssim_min": 0.9995263203,
    "max_exceeded_pixels": 158,
    "max_exceeded_channels": 158,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9995)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9995)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "6081be99c47807152f71d5e701fe6269b2f2174491bddd588a0e9d5dc77adef2",
+   "reviewed_candidate_sha256": "dbde2a4be124372bc5568c403d43f7f364ef577e403b80ed4521674ff4d39910"
   },
   "filter__edge__amount__mid": {
    "max_abs_diff": 15.0,
@@ -103,7 +211,16 @@
    "ssim_min": 0.9999975562095642,
    "max_exceeded_pixels": 107,
    "max_exceeded_channels": 107,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "4c5e299afea62e1084aff6237a08ac8f6d515db02802714a810140978829bb76",
+   "reviewed_candidate_sha256": "f5536d9d8cd157638beb4d1cd1c28c1fd74691f69d909365bc674afa06d0578b"
   },
   "filter__edge__blend__add": {
    "max_abs_diff": 7.0,
@@ -111,7 +228,16 @@
    "ssim_min": 0.9999993443489075,
    "max_exceeded_pixels": 70,
    "max_exceeded_channels": 70,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "b9cdb355f3b262f4cd4eb51ce68b7fe3eaa701b2841b1edf157fe55fddb220a9",
+   "reviewed_candidate_sha256": "eb860d96b5bdf01f3afb826c21832ffcde8a571e92c8448e2b1912da15c5e7f9"
   },
   "filter__edge__blend__darken": {
    "max_abs_diff": 6.0,
@@ -119,7 +245,16 @@
    "ssim_min": 0.9999987483024597,
    "max_exceeded_pixels": 96,
    "max_exceeded_channels": 96,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "40f6f76e3419f7dde8d050b3ead8c3fba80052590081fdb9b8a029837cba9ead",
+   "reviewed_candidate_sha256": "c08e55d85a13fd5fd3e6cc99e8f07e20a5a2d34f59bc32095839057867ab1497"
   },
   "filter__edge__blend__difference": {
    "max_abs_diff": 6.0,
@@ -127,7 +262,16 @@
    "ssim_min": 0.9999979734420776,
    "max_exceeded_pixels": 123,
    "max_exceeded_channels": 123,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "7b726f6a00198848888a0bd6e86068bf0df25acd940b30f7fc7a156dc04075f9",
+   "reviewed_candidate_sha256": "6af90dd041b3d81998cd8641483db48423d8576063c71baa943539506f6b8f35"
   },
   "filter__edge__blend__dodge": {
    "max_abs_diff": 10.0,
@@ -135,7 +279,16 @@
    "ssim_min": 0.9999994039535522,
    "max_exceeded_pixels": 50,
    "max_exceeded_channels": 50,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "2697f8090c351fa23be41ec171095cfa217d17a3b333e8d54708f999b7e4b86a",
+   "reviewed_candidate_sha256": "d6d489a234b1c72214adf11f85825d7cc689c03e982056b5ccc6b48aa03a504b"
   },
   "filter__edge__blend__lighten": {
    "max_abs_diff": 6.0,
@@ -143,7 +296,16 @@
    "ssim_min": 0.9999997019767761,
    "max_exceeded_pixels": 25,
    "max_exceeded_channels": 25,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "d112841361ff7eec00b4b2870fb3303d986bf7177017a1d54006ed6200531a7c",
+   "reviewed_candidate_sha256": "a4e663dbb4fc5f7fc00171b6fd5a3021f9030867fcbe18e9baa5ee9cabe80fc3"
   },
   "filter__edge__blend__multiply": {
    "max_abs_diff": 6.0,
@@ -151,7 +313,16 @@
    "ssim_min": 0.9999991655349731,
    "max_exceeded_pixels": 77,
    "max_exceeded_channels": 77,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "0b254fda574b7e66d3c29da7eedd2307c7c784b779a9f958b3d007c50f781c7f",
+   "reviewed_candidate_sha256": "86c3cf18465271e2c42559f4dbac0f126f04e2ed41eaaefa3f7fb312076b7bb5"
   },
   "filter__edge__blend__overlay": {
    "max_abs_diff": 6.0,
@@ -159,7 +330,16 @@
    "ssim_min": 0.9999995827674866,
    "max_exceeded_pixels": 92,
    "max_exceeded_channels": 92,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "f1d75915b172f021cfd480d34e77b35ad9726bc544603566a4be162301eea699",
+   "reviewed_candidate_sha256": "f00fa8942d039e9b417f7fc51683049be6b87cbb43066e83fcde16c2faf40d44"
   },
   "filter__edge__blend__screen": {
    "max_abs_diff": 3.0,
@@ -167,7 +347,16 @@
    "ssim_min": 0.9999997411,
    "max_exceeded_pixels": 70,
    "max_exceeded_channels": 70,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "39f885c35de5629e9af91eb7810be2cf3a1ad5c833426378fdbed8d726ab5043",
+   "reviewed_candidate_sha256": "f05f1e3e60f22176bd91241cc8b1ef61f3733cf39a4ccc61df3142b8ed40424e"
   },
   "filter__edge__channel__luminance": {
    "max_abs_diff": 5.0,
@@ -175,7 +364,16 @@
    "ssim_min": 0.9999990891,
    "max_exceeded_pixels": 45,
    "max_exceeded_channels": 135,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "943d38de06fbdd4c90cd4359ecc03968b7a3dc442166b5d4bb8ec4381e403f99",
+   "reviewed_candidate_sha256": "61d77202a8b7ec97098b67a181a1389283cde4521b9a21176109ce0632ecd031"
   },
   "filter__edge__invert__on": {
    "max_abs_diff": 6.0,
@@ -183,7 +381,16 @@
    "ssim_min": 0.9999988675117493,
    "max_exceeded_pixels": 117,
    "max_exceeded_channels": 117,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "30e93be485268577a104726be4a19658bd624aebaf47f4135bca7b1cd48d861b",
+   "reviewed_candidate_sha256": "f567e4ada31f4e755bea7f76a9dd817ab2a96b4f8c66b611777d7bafada1bd38"
   },
   "filter__edge__kernel__fine": {
    "max_abs_diff": 2.0,
@@ -191,7 +398,16 @@
    "ssim_min": 0.9999991059303284,
    "max_exceeded_pixels": 117,
    "max_exceeded_channels": 117,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "cb926cf4ce09feab6fca0c95983b7b5ec73a7f3fbf64ee31550b2e5d8014ca1a",
+   "reviewed_candidate_sha256": "aaddf5e4c5ee9ce82be13b3c62603777c672688112ad1cefe94e7720e21b6d80"
   },
   "filter__edge__mix__mid": {
    "max_abs_diff": 4.0,
@@ -199,7 +415,16 @@
    "ssim_min": 0.9999994671,
    "max_exceeded_pixels": 93,
    "max_exceeded_channels": 93,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "89c37f0222322894e68f996bffb0eb06d64c00a2fccaa121f1224085af4c26c2",
+   "reviewed_candidate_sha256": "78d1154c1b2ccc3eb17e4ff87a97b86421c1b4a6391c7a517b841befa448660d"
   },
   "filter__edge__size__kernel7x7": {
    "max_abs_diff": 13.0,
@@ -207,7 +432,16 @@
    "ssim_min": 0.9999991489,
    "max_exceeded_pixels": 57,
    "max_exceeded_channels": 57,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "11677c949a42141b1f529a14550363eeaab2a7b1c67fb392afddfecdcd599ef3",
+   "reviewed_candidate_sha256": "8d4bb30cf6a0abcaaf9a86ce9cfd54bc272b3ba465b14b1b2fc8dc39fb030f43"
   },
   "filter__edge__threshold__mid": {
    "max_abs_diff": 21.0,
@@ -215,7 +449,16 @@
    "ssim_min": 0.9999981119,
    "max_exceeded_pixels": 51,
    "max_exceeded_channels": 68,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "c675c57ff60528a7a341ca1cafc42359a5761908114fb6bc24036cb9fd4c62ac",
+   "reviewed_candidate_sha256": "e93f06e7bcf012aa3c6b9b9333fb1134bb6de1ce2889dd741a3b647cecfbad6e"
   },
   "filter__feedback__refractAAmt__mid": {
    "max_abs_diff": 247.0,
@@ -223,7 +466,16 @@
    "ssim_min": 0.9874027967453003,
    "max_exceeded_pixels": 1628,
    "max_exceeded_channels": 4641,
-   "mechanism": "iterated feedback-buffer float32 chaos (corr(gold,cand)=0.9871)"
+   "mechanism": "iterated feedback-buffer float32 chaos (corr(gold,cand)=0.9871)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "650862422833ceda7e30c9527fcb79b1bdfab9dfc12ab8dc7eb641b0b18c5061",
+   "reviewed_candidate_sha256": "bbe7dc12ee5ba10aac16972b128b5459d322bd204e39481b1d8e79e47f9f9f3f"
   },
   "filter__fibers__alpha__mid": {
    "max_abs_diff": 37.0,
@@ -231,7 +483,16 @@
    "ssim_min": 0.9984253777,
    "max_exceeded_pixels": 17152,
    "max_exceeded_channels": 38171,
-   "mechanism": "Identical seeded worm paths; CPU round-stroke coverage and premultiplied byte compositing differ from software Canvas."
+   "mechanism": "Identical seeded worm paths; CPU round-stroke coverage and premultiplied byte compositing differ from software Canvas.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "26304c2e6d27ef0e933b6b75c478a2f1ba31fc1796c37be4dd2ac82bd5345bc9",
+   "reviewed_candidate_sha256": "d3a05c619c0b4663d276df09086b47e0e819b3ff0d6eb1d57f409b26b92b325d"
   },
   "filter__fibers__density__mid": {
    "max_abs_diff": 18.0,
@@ -239,7 +500,16 @@
    "ssim_min": 0.9984417898,
    "max_exceeded_pixels": 12182,
    "max_exceeded_channels": 24006,
-   "mechanism": "Identical seeded worm paths; CPU round-stroke coverage and premultiplied byte compositing differ from software Canvas."
+   "mechanism": "Identical seeded worm paths; CPU round-stroke coverage and premultiplied byte compositing differ from software Canvas.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "be6fdcb0ba95323fc37e3f2d1dffcba3675e157b9cb046c8140186f6d8841038",
+   "reviewed_candidate_sha256": "c2ffba474a6141d0c8ca0755eac0f42f4846c501f83a316fd933b56778d261ec"
   },
   "filter__fibers__seed__mid": {
    "max_abs_diff": 20.0,
@@ -247,7 +517,16 @@
    "ssim_min": 0.9983896376,
    "max_exceeded_pixels": 12124,
    "max_exceeded_channels": 24093,
-   "mechanism": "Identical seeded worm paths; CPU round-stroke coverage and premultiplied byte compositing differ from software Canvas."
+   "mechanism": "Identical seeded worm paths; CPU round-stroke coverage and premultiplied byte compositing differ from software Canvas.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "95ed5cbf005879fc1f169af3111d4c3f4cb912094a8ca15ace74573f96ac6686",
+   "reviewed_candidate_sha256": "2e251f319dd269fd95f11befeae2bb8e593c72f93cd343cf3ff5042c3760df9e"
   },
   "filter__grade__preset__solarize": {
    "max_abs_diff": 9.0,
@@ -255,7 +534,16 @@
    "ssim_min": 0.9999998547,
    "max_exceeded_pixels": 20,
    "max_exceeded_channels": 21,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "b9ba8c164b97694072fa34611709fef31385efb9d52259be5b8e55651554bdb6",
+   "reviewed_candidate_sha256": "088e9db4a7a25d81c312431765fdc5f58c84a75def24dcda36754d7dfc8d1a61"
   },
   "filter__halftone__cyanAngle__mid": {
    "max_abs_diff": 55.0,
@@ -263,7 +551,16 @@
    "ssim_min": 0.9999971985816956,
    "max_exceeded_pixels": 17,
    "max_exceeded_channels": 29,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "8c1b4b4dd967f3caa0817c52bbaf93568cd2b0e3f615b6ab7cf8b0479f8fcdf1",
+   "reviewed_candidate_sha256": "bf990bb886de85b0869aef123ca9da127bf07db7db577d979caf13cae8dab71e"
   },
   "filter__halftone__magentaAngle__mid": {
    "max_abs_diff": 55.0,
@@ -271,7 +568,16 @@
    "ssim_min": 0.9999966025352478,
    "max_exceeded_pixels": 17,
    "max_exceeded_channels": 30,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "d44c7b159a0b1f47fa25958584497a46072be387ce4adbd9720f6bdc4fd99b65",
+   "reviewed_candidate_sha256": "250638fd911df236330f64fcffbe004d08e17a28a6449a95de97c060adcc6259"
   },
   "filter__halftone__mode__mono": {
    "max_abs_diff": 55.0,
@@ -279,7 +585,16 @@
    "ssim_min": 0.999962086,
    "max_exceeded_pixels": 82,
    "max_exceeded_channels": 240,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "dc668c99579a24e1d8262e7c869455ac6aa21533410bb7938ae756d0d46f58fb",
+   "reviewed_candidate_sha256": "0fc26f10459591b0645df30c8132c4153d9d4b18ec35d03d9f1ce8efaa961ea5"
   },
   "filter__halftone__pattern__line": {
    "max_abs_diff": 236.0,
@@ -287,7 +602,16 @@
    "ssim_min": 0.993414,
    "max_exceeded_pixels": 221,
    "max_exceeded_channels": 663,
-   "mechanism": "45-degree line-screen boundary ties: 212/221 differing pixels lie on golden edges; reference WebGL2 and WebGPU agree exactly"
+   "mechanism": "45-degree line-screen boundary ties: 212/221 differing pixels lie on golden edges; reference WebGL2 and WebGPU agree exactly",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "b5bb7eec6106aab95017ec06abbd6d00e0f2c49005c175c24a4f7097ff97e752",
+   "reviewed_candidate_sha256": "1337279c16c30561e6cf8e4f04bffeb28c4931163788b548a1a050a0eb64dbbf"
   },
   "filter__halftone__sharpness__mid": {
    "max_abs_diff": 43.0,
@@ -295,7 +619,16 @@
    "ssim_min": 0.9999895246,
    "max_exceeded_pixels": 64,
    "max_exceeded_channels": 139,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "af72a7e770f7c941fa496fd4a77eb17fc694fd30676ede902fd99dceb2fe18d2",
+   "reviewed_candidate_sha256": "82663eba8a8963e8d125aae3f25d5dc59e7a0fe72257faf2b3ad2b3fc6f227b3"
   },
   "filter__halftone__yellowAngle__mid": {
    "max_abs_diff": 55.0,
@@ -303,7 +636,16 @@
    "ssim_min": 0.9999971373,
    "max_exceeded_pixels": 17,
    "max_exceeded_channels": 28,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "538bd0d757bef51f3fd2c7e79a1deed1fe670675bc57d3311922507101f58938",
+   "reviewed_candidate_sha256": "3dcdaa824799464648acb3cfa826edf10f934278138c727060f9409f4d1859eb"
   },
   "filter__hatch__balance__mid": {
    "max_abs_diff": 220.0,
@@ -311,7 +653,16 @@
    "ssim_min": 0.9997802904,
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9998)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9998)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "0691857357c2f5c2acf85d20462365d058871a91007b3187b37d3a6b30f34a0d",
+   "reviewed_candidate_sha256": "25dd0fe42d238ed3c7cf2530e883fe2c85c1027606058fe323fe0daae163f900"
   },
   "filter__hatch__direction__leftDiag": {
    "max_abs_diff": 220.0,
@@ -319,7 +670,16 @@
    "ssim_min": 0.9999374747276306,
    "max_exceeded_pixels": 2,
    "max_exceeded_channels": 6,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "154ded5b0458e05b55ffd5ee78d9b2a28e743568d3f32822d4968248d39e1076",
+   "reviewed_candidate_sha256": "53a996faf719606caf44c7ece0fc14e3956895a92b0b446fec6a03b1c434369a"
   },
   "filter__hatch__direction__vertical": {
    "max_abs_diff": 220.0,
@@ -327,7 +687,16 @@
    "ssim_min": 0.9998746514320374,
    "max_exceeded_pixels": 4,
    "max_exceeded_channels": 12,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "ba3624e8b05a4fdd91953379e1e898f762ecec7f47bcab6bcf43b8ed6cd2ecdf",
+   "reviewed_candidate_sha256": "473041e2bc6f703fdfc1a5b932e42f73307a4f575642bbedcf704bb8aed4dfda"
   },
   "filter__hatch__mode__chalkCharcoal": {
    "max_abs_diff": 110.0,
@@ -335,7 +704,16 @@
    "ssim_min": 0.9999536684,
    "max_exceeded_pixels": 4,
    "max_exceeded_channels": 12,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "108bb1f2c8512ac22d9634b4ae04c32f78856dcb606b98d334d282246f3cdfc6",
+   "reviewed_candidate_sha256": "1196b58a0576497f0644d9b4eb81a957f758dd3de3b05fb429909807ae645e7d"
   },
   "filter__hatch__mode__charcoal": {
    "max_abs_diff": 170.0,
@@ -343,7 +721,16 @@
    "ssim_min": 0.9999502897262573,
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "1cedcb4f6fee63ece3628cf9ee2f804fd69d1097aadd7f5f57f46e00f3cf77bc",
+   "reviewed_candidate_sha256": "2785fc2ac021b4c92c327d4dd42a59450987fe196bc9c0a59331de7d0ec4ac20"
   },
   "filter__hatch__mode__coloredPencil": {
    "max_abs_diff": 238.0,
@@ -351,7 +738,16 @@
    "ssim_min": 0.9988027765,
    "max_exceeded_pixels": 62,
    "max_exceeded_channels": 184,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9988)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9988)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "ec9e4ad11a75a6e52e88eb48b9339b187ec21dc692e9e6e184220665ebf5d02f",
+   "reviewed_candidate_sha256": "ff6d4d86e6fd8f2b56a001ecb950bace0f91ff391fb67d7f899bf937a3b778e4"
   },
   "filter__hatch__mode__conte": {
    "max_abs_diff": 41.0,
@@ -359,7 +755,16 @@
    "ssim_min": 0.9999253749847412,
    "max_exceeded_pixels": 531,
    "max_exceeded_channels": 1503,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "4ac336682f08b1ad05db300eabaf1993e9e82a103870bf876ba5113cc1fafe5c",
+   "reviewed_candidate_sha256": "2fde23c58d7197c5274c4d7a5fb5200eaf3fbf8286174b10fd3a5f96178c8241"
   },
   "filter__hatch__pressure__mid": {
    "max_abs_diff": 220.0,
@@ -367,7 +772,16 @@
    "ssim_min": 0.9999046325683594,
    "max_exceeded_pixels": 3,
    "max_exceeded_channels": 9,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "b86fa93c86dfb76af37119dcbf5e7d9f8405d8dcc0611d448ccf6970cdd708dc",
+   "reviewed_candidate_sha256": "0217fde5371e0b60b7a06084b6c9f80bae7e005ebb4d0d3f08224c8d6973a0c0"
   },
   "filter__hatch__strokeLength__mid": {
    "max_abs_diff": 220.0,
@@ -375,7 +789,16 @@
    "ssim_min": 0.9999370726,
    "max_exceeded_pixels": 2,
    "max_exceeded_channels": 6,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "8b6490cc8714b4d055671f3274db8aaf49a6d91cce889457cae581504fe4fc70",
+   "reviewed_candidate_sha256": "179f43b652f3b35653e44e2d086e8104a13045d7a34a7f7a102692a134bb0496"
   },
   "filter__historicPalette__smoothness__mid": {
    "max_abs_diff": 2.0,
@@ -383,7 +806,16 @@
    "ssim_min": 0.9999999217,
    "max_exceeded_pixels": 25,
    "max_exceeded_channels": 29,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "3d724240002456b2c400e4521e4b63dc64c9e2fec64eae78738d4a54976f0d7d",
+   "reviewed_candidate_sha256": "98a09a0fbc370131583d49e5ce4d55952ce8aa3332840a67811fa602e06ef7df"
   },
   "filter__lensWarp__displacement__mid": {
    "max_abs_diff": 7.0,
@@ -391,7 +823,16 @@
    "ssim_min": 0.9999999417,
    "max_exceeded_pixels": 3,
    "max_exceeded_channels": 5,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "0dd86db73bc082185af2b4b329a45999140d59f3239ca4a5beb7e5a599ff83ff",
+   "reviewed_candidate_sha256": "3e7283465f086cba3ca52322e0064d77c6c71ddf1169b11f809a148516297241"
   },
   "filter__lighting__reflection__mid": {
    "max_abs_diff": 26.0,
@@ -399,7 +840,16 @@
    "ssim_min": 0.9999886751174927,
    "max_exceeded_pixels": 127,
    "max_exceeded_channels": 279,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "0efb3793b9944f023ad97726d9679dfc1aefb1004fc219feb0553f79def6ed9b",
+   "reviewed_candidate_sha256": "a76f3f146ac4c93b20367bf0265c4de3a55b25182a59084e48fe3f053298a274"
   },
   "filter__lighting__refraction__mid": {
    "max_abs_diff": 32.0,
@@ -407,7 +857,16 @@
    "ssim_min": 0.9999862313270569,
    "max_exceeded_pixels": 180,
    "max_exceeded_channels": 407,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "1d7d92caba4ecb3652647399bfb0ab55faf2f61b5bcd9af780e0bc58fff45f4c",
+   "reviewed_candidate_sha256": "028dd23de690d92e8b0219149ca191e471c4ef54ad8eabed787364e8faab0fdf"
   },
   "filter__mosaicTiles__groutWidth__mid": {
    "max_abs_diff": 51.0,
@@ -415,7 +874,16 @@
    "ssim_min": 0.9999948124,
    "max_exceeded_pixels": 3,
    "max_exceeded_channels": 8,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "5e2c08ed6ee8441f3a864969c87ff6371b8ec13c9a4e7abeee63cad25944125b",
+   "reviewed_candidate_sha256": "4f0a31850ef2dfcf58d5c6247176b3822ea370ba0caf17b299cb7f2079369374"
   },
   "filter__mosaicTiles__relief__mid": {
    "max_abs_diff": 51.0,
@@ -423,7 +891,16 @@
    "ssim_min": 0.9999967217445374,
    "max_exceeded_pixels": 3,
    "max_exceeded_channels": 8,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "a86f9e46c785462eac0f7aca74ef5c0704dcc38ffafe50891629960baa5b4c62",
+   "reviewed_candidate_sha256": "2b76924e512685bbf2281b58fbfc1a334cb80b330033e5ed4f78b737e3734aa8"
   },
   "filter__mosaicTiles__seed__mid": {
    "max_abs_diff": 75.0,
@@ -431,7 +908,16 @@
    "ssim_min": 0.999999463558197,
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "1cde2f00595fab068dfc84d2c599968dca4fdc5dd70d7014370e42bdd8ab75af",
+   "reviewed_candidate_sha256": "4dbd9c4937a940a082f7922869272dad3512f452707fe9bbfcd8b4b9f95b6cdd"
   },
   "filter__octaveWarp__antialias__false": {
    "max_abs_diff": 41.0,
@@ -439,7 +925,16 @@
    "ssim_min": 0.9999975098,
    "max_exceeded_pixels": 4,
    "max_exceeded_channels": 12,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "6598204a638c3ae47118d774a8fabc811e42d328adead77bd3acfa8cbeebe2d8",
+   "reviewed_candidate_sha256": "f6bc3dd18ee7099a7adc4b9ebf62abc86228b3f18c62340230fe715a1805ea6c"
   },
   "filter__octaveWarp__displacement__mid": {
    "max_abs_diff": 10.0,
@@ -447,7 +942,16 @@
    "ssim_min": 0.9999994039535522,
    "max_exceeded_pixels": 44,
    "max_exceeded_channels": 69,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "d42f9691db2d14f8381412f4405a136f6a8adee0d7f6613eef7d103e7ab43ceb",
+   "reviewed_candidate_sha256": "e34bcb2f61de0fcf2b9761ecb549d1a27fd36b8e6c8acb9dbd186a03870281e7"
   },
   "filter__octaveWarp__freq__mid": {
    "max_abs_diff": 9.0,
@@ -455,7 +959,16 @@
    "ssim_min": 0.9999997615814209,
    "max_exceeded_pixels": 10,
    "max_exceeded_channels": 16,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "e11abff98f11bd60b9c0823ea20f77fa464838cc5ea42c464ab0f5294e207cc2",
+   "reviewed_candidate_sha256": "c24e9fa2afce637612b1d3f8d689dce861eb1a6277610f2ba485636bb331e0de"
   },
   "filter__octaveWarp__octaves__mid": {
    "max_abs_diff": 9.0,
@@ -463,7 +976,16 @@
    "ssim_min": 0.9999995827674866,
    "max_exceeded_pixels": 25,
    "max_exceeded_channels": 38,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "4eb0cca969603381f6528b7deb3157e29241c1df4eddd8ce2e2f9ffa31b2dfd9",
+   "reviewed_candidate_sha256": "6e01183a49e788bfb828efbfde27357193dedb93a4cf3e8fdd166ff3e5f59ea4"
   },
   "filter__octaveWarp__seed__mid": {
    "max_abs_diff": 7.0,
@@ -471,7 +993,16 @@
    "ssim_min": 0.9999999403953552,
    "max_exceeded_pixels": 5,
    "max_exceeded_channels": 12,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "1a146969e24b64db98a076069534023bfaabcaf7b38e08be5845107648e5e770",
+   "reviewed_candidate_sha256": "f7cac86154495de56f6e514569cc266eec843c231a14337c8656a9dd8b11ab23"
   },
   "filter__octaveWarp__speed__mid": {
    "max_abs_diff": 11.0,
@@ -479,7 +1010,16 @@
    "ssim_min": 0.9999995634,
    "max_exceeded_pixels": 21,
    "max_exceeded_channels": 39,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "6aedb03f99372c1d66b806f4f76cadeb677043f6ecedac57c8c46078a20f5d97",
+   "reviewed_candidate_sha256": "7b624bc26160ccc552772f42058f47b341df2b38aeae1b77177996f845c709ac"
   },
   "filter__octaveWarp__wrap__clamp": {
    "max_abs_diff": 17.0,
@@ -487,7 +1027,16 @@
    "ssim_min": 0.9999995374,
    "max_exceeded_pixels": 9,
    "max_exceeded_channels": 15,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "827f2dbbce70dfa4ccfac1679b352c0bdabe88b9ab8bbcfb5480259e05809ab4",
+   "reviewed_candidate_sha256": "96ae87ff7d503a639c9b5d4b2879ab8212ee18ecd2eba36bbf3844be64a919ac"
   },
   "filter__octaveWarp__wrap__repeat": {
    "max_abs_diff": 17.0,
@@ -495,7 +1044,16 @@
    "ssim_min": 0.9999995231628418,
    "max_exceeded_pixels": 9,
    "max_exceeded_channels": 15,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "490096389d381faffb0a46aee251bb5ed94f3b6bf4630ecc8b6ad5cba6405c4e",
+   "reviewed_candidate_sha256": "bd5434422b44a2d8ce7a6c6fc24233b61928d709911e9e1f22c83905f1ba220d"
   },
   "filter__oilPaint__detail__mid": {
    "max_abs_diff": 205.0,
@@ -503,7 +1061,16 @@
    "ssim_min": 0.9999524354934692,
    "max_exceeded_pixels": 94,
    "max_exceeded_channels": 168,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "d97cd9edf97d4bddea226bc7e738dfc1c03f6e6e2aecb79492a3ef98b7860a72",
+   "reviewed_candidate_sha256": "4f5cc26f4ee529a68ff53686155b72f68a901dae8bd590654b46ca7a4354b962"
   },
   "filter__oilPaint__mode__dryBrush": {
    "max_abs_diff": 73.0,
@@ -511,7 +1078,16 @@
    "ssim_min": 0.999988005,
    "max_exceeded_pixels": 30,
    "max_exceeded_channels": 63,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "36c3eb4099e436a065d050c9cf8bd5caec5121deb489585caad8d33c0c53b624",
+   "reviewed_candidate_sha256": "37412b51ec21e2f7de4ad2c93cbb879c9cb20fa85bd4b81c44b6fbfdea74592d"
   },
   "filter__oilPaint__mode__facet": {
    "max_abs_diff": 64.0,
@@ -519,7 +1095,16 @@
    "ssim_min": 0.9999910043,
    "max_exceeded_pixels": 15,
    "max_exceeded_channels": 42,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "c8264edbffee6b737157a68fa756d2c9bfe612433a0f6d317ba047c38f5e69e9",
+   "reviewed_candidate_sha256": "5cf049903ef0dc11cfc3808dac37943f53cdf2035b8805a00695962f38505ca4"
   },
   "filter__oilPaint__mode__fresco": {
    "max_abs_diff": 80.0,
@@ -527,7 +1112,16 @@
    "ssim_min": 0.9999874830245972,
    "max_exceeded_pixels": 50,
    "max_exceeded_channels": 111,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "acad5ec540f387bcc1077aaa361b5349bf5c12303bcca62d4664c9d5140819a1",
+   "reviewed_candidate_sha256": "d408d9a481553227ff4b89a28ec1d9f63d95ec65bfc8088fc2b42c46dbc1d99d"
   },
   "filter__oilPaint__mode__knife": {
    "max_abs_diff": 48.0,
@@ -535,7 +1129,16 @@
    "ssim_min": 0.9999983676,
    "max_exceeded_pixels": 37,
    "max_exceeded_channels": 75,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "981a2d52f33a89593c1ab493b521a4fbd1780146602a6ce2709b5aecd146b477",
+   "reviewed_candidate_sha256": "c9759ce01ebe2fc10657f268b3d0ff09f7dc1aaf1fd9c99004a93570c29a22dd"
   },
   "filter__oilPaint__mode__sponge": {
    "max_abs_diff": 77.0,
@@ -543,7 +1146,16 @@
    "ssim_min": 0.9999962449073792,
    "max_exceeded_pixels": 9,
    "max_exceeded_channels": 21,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "814d97fa943bfc4fbfb76ded471400b3515f8d4092f909a7ca7e62626b2abde4",
+   "reviewed_candidate_sha256": "e69ffd77b7ff6f3bc875bfec54bcf9cb2ece09b470b66d09d3e21abb2079bbf2"
   },
   "filter__oilPaint__seed__mid": {
    "max_abs_diff": 77.0,
@@ -551,7 +1163,16 @@
    "ssim_min": 0.999996,
    "max_exceeded_pixels": 8,
    "max_exceeded_channels": 21,
-   "mechanism": "eight sponge fbm hash pixels differ under Metal float32 arithmetic; reference WebGL2 and WebGPU agree exactly"
+   "mechanism": "eight sponge fbm hash pixels differ under Metal float32 arithmetic; reference WebGL2 and WebGPU agree exactly",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "9622b05d21b51e2dc301f88dca740bb54c360debf4e405d21757a90c02ea5875",
+   "reviewed_candidate_sha256": "569d43a1a51f9e59866eae112e8a11ddb47de0423eddd2d4f616c7af3d06e03e"
   },
   "filter__oilPaint__size__mid": {
    "max_abs_diff": 177.0,
@@ -559,7 +1180,16 @@
    "ssim_min": 0.9999547522,
    "max_exceeded_pixels": 90,
    "max_exceeded_channels": 145,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "2cb92b0efef71fa9d4739cd3aaa1d011a5451e7bf8874b3be2161ef3d8ba0d9e",
+   "reviewed_candidate_sha256": "3235a315ca140f6c71c586bcf1a15dad57b292904a1528548f347a352c6fd983"
   },
   "filter__oilPaint__texture__mid": {
    "max_abs_diff": 159.0,
@@ -567,7 +1197,16 @@
    "ssim_min": 0.9999769926071167,
    "max_exceeded_pixels": 91,
    "max_exceeded_channels": 160,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "6e315232815566f2fccaa0398a26a3a6300ca3312cc1521f7995158c9f81e438",
+   "reviewed_candidate_sha256": "3036fb64f1afa958e73068115a7a8d43419979f27f49f9bc38212b481184c63d"
   },
   "filter__palette__repeat__mid": {
    "max_abs_diff": 2.0,
@@ -575,7 +1214,16 @@
    "ssim_min": 0.9999997615814209,
    "max_exceeded_pixels": 31,
    "max_exceeded_channels": 34,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "64cf675e1a51e5d504b4ecc7f88e9e38244a2d9583e40be3cf25819e4e0793d8",
+   "reviewed_candidate_sha256": "599e26a1903629700eeb10027f261726939e922aa9dd96472c4b49928b21f226"
   },
   "filter__photocopy__darkness__mid": {
    "max_abs_diff": 7.0,
@@ -583,7 +1231,16 @@
    "ssim_min": 0.9999989867210388,
    "max_exceeded_pixels": 17,
    "max_exceeded_channels": 50,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "bf92cc01ea39478b9c1c39fb22350a622a334514b6be0a58834d489e0a2b2f35",
+   "reviewed_candidate_sha256": "abcb45b9332c23e5a46579a2f39fe8631e0b3e286c45e1b1081d6f7c874815f3"
   },
   "filter__photocopy__detail__mid": {
    "max_abs_diff": 9.0,
@@ -591,7 +1248,16 @@
    "ssim_min": 0.9999987483024597,
    "max_exceeded_pixels": 17,
    "max_exceeded_channels": 36,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "2d5f8c713e09bf9f68bd197305e05668782b6aaa4a4f628e0c71d21ee9e8ed4c",
+   "reviewed_candidate_sha256": "48e9f445d2714354870ec3e011728873eff447fc0b1aa5009c0448562d598d7d"
   },
   "filter__plasticWrap__detail__mid": {
    "max_abs_diff": 21.0,
@@ -599,7 +1265,16 @@
    "ssim_min": 0.9999935030937195,
    "max_exceeded_pixels": 85,
    "max_exceeded_channels": 180,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "670ab8af0c6465c27c716596dcbdee60dced7fb739a90393c1e1cacd0f8b7b3a",
+   "reviewed_candidate_sha256": "62131a3421ea8b3c68d3f6f8aa880a296a565c33924c5abac3c352d983742e8d"
   },
   "filter__polar__antialias__false": {
    "max_abs_diff": 66.0,
@@ -607,7 +1282,16 @@
    "ssim_min": 0.9998796582221985,
    "max_exceeded_pixels": 312,
    "max_exceeded_channels": 850,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "560fcde0cbf9791d061824e8c2d7d1ef29fb68721f5184b465c714693c818023",
+   "reviewed_candidate_sha256": "ae85f103334b03d4c257b86c80ee1c20d233518f6e6cbf884d189c53d3e9b411"
   },
   "filter__polar__scale__mid": {
    "max_abs_diff": 15.0,
@@ -615,7 +1299,16 @@
    "ssim_min": 0.9999987023,
    "max_exceeded_pixels": 66,
    "max_exceeded_channels": 130,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "34f1e01a1efc8d808ece44368b36205efc8a2bea225fd2de5c8aeb9065f25753",
+   "reviewed_candidate_sha256": "ea6b2cffed96b1088a269d3f7e7e0b9c5ab426aa439646d815ac09d8d686d671"
   },
   "filter__pondRipples__amount__mid": {
    "max_abs_diff": 6.0,
@@ -623,7 +1316,16 @@
    "ssim_min": 0.9999999255,
    "max_exceeded_pixels": 4,
    "max_exceeded_channels": 7,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "e74c1eb51887d8ab14c3a8d57dc86214cee55301dc4bed88e7cf04317bfd50cc",
+   "reviewed_candidate_sha256": "56fb5d2b986d5d76e1a3abb9aecb96fd555eaed6d88b19dbb74eeeaba5cda8e6"
   },
   "filter__pondRipples__speed__mid": {
    "max_abs_diff": 9.0,
@@ -631,7 +1333,16 @@
    "ssim_min": 0.9999997236,
    "max_exceeded_pixels": 13,
    "max_exceeded_channels": 28,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "52bd8704476d3df0e4b261547d33f1e1063eb3ea2fe9177958f646cc54081bf3",
+   "reviewed_candidate_sha256": "ac8a0284dd09c9a5caaf84bbfd5b6fa0d640a41b5c7e0c4dc37c0ad8d6b005f0"
   },
   "filter__pondRipples__style__aroundCenter": {
    "max_abs_diff": 8.0,
@@ -639,7 +1350,16 @@
    "ssim_min": 0.9999997615814209,
    "max_exceeded_pixels": 18,
    "max_exceeded_channels": 33,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "c39ef6ccfe2bc37504d20c4ab382e69247528a30f4d3740be5077ee64867f649",
+   "reviewed_candidate_sha256": "95f694b81bc7a3125d59ebc769239990d909593aed6756bbd62de46cfa5f67a8"
   },
   "filter__reindex__displacement__mid": {
    "max_abs_diff": 155.0,
@@ -647,7 +1367,16 @@
    "ssim_min": 0.9999821186065674,
    "max_exceeded_pixels": 16,
    "max_exceeded_channels": 42,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "30cf96621855b7261f02210f79574e7110e89ba7d0570a4d92a6dab3ab0fc797",
+   "reviewed_candidate_sha256": "2bc72def8f094beec32c6b59d47b76c49cb940b9cad525fa812577c39770bf21"
   },
   "filter__relief__smoothness__mid": {
    "max_abs_diff": 3.0,
@@ -655,7 +1384,16 @@
    "ssim_min": 0.9999978162,
    "max_exceeded_pixels": 26,
    "max_exceeded_channels": 74,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "fb3b8b2cd1381cf56d2ddcd974eaa476ed905686d04c8922961f9f8a60cc72af",
+   "reviewed_candidate_sha256": "4e4ebf4bad29f6263536d34884a080225c63dd53426874ea056832ec01493061"
   },
   "filter__rotate__wrap__clamp": {
    "max_abs_diff": 25.0,
@@ -663,7 +1401,16 @@
    "ssim_min": 0.999994695186615,
    "max_exceeded_pixels": 27,
    "max_exceeded_channels": 71,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "5b2007ee78d815083c94b17763528f59fac54be498357fe1484f97059292e56c",
+   "reviewed_candidate_sha256": "8ee0ad0375dddb827bc49a2b1cc28dacecbd58197fd858711c2c0313396476d8"
   },
   "filter__rotate__wrap__mirror": {
    "max_abs_diff": 34.0,
@@ -671,7 +1418,16 @@
    "ssim_min": 0.9999767541885376,
    "max_exceeded_pixels": 112,
    "max_exceeded_channels": 299,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "923b9d8bc9bb7879c13fc7f5c608b50201a8330b74aac5bff3ec8b17caf5e0cc",
+   "reviewed_candidate_sha256": "3f18591bd798ba87886cf0697ac00e53dbc84e393d6f55de07266222a28b9f04"
   },
   "filter__scanlineError__distortion__mid": {
    "max_abs_diff": 235.0,
@@ -679,7 +1435,16 @@
    "ssim_min": 0.9994860282,
    "max_exceeded_pixels": 27,
    "max_exceeded_channels": 79,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9995)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9995)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "07956fa7c9b9222efe448a961eb4c48930f1239e8f0b8bed57e1eb6fcecd73b1",
+   "reviewed_candidate_sha256": "636176c82a72f3c196713156976e033394103d242a5f9bb6b73a30530ca1782b"
   },
   "filter__scanlineError__noise__mid": {
    "max_abs_diff": 255.0,
@@ -687,7 +1452,16 @@
    "ssim_min": 0.9994500394,
    "max_exceeded_pixels": 12,
    "max_exceeded_channels": 36,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9994)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9994)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "373f395b24c5a9b44927abe5df75d768fbc614e6c009c90e65f45c72d0f84f73",
+   "reviewed_candidate_sha256": "8367aabcb728e009539232873599e3477d7e4ee4fd6be92258d01b6fb24611c1"
   },
   "filter__scanlineError__speed__mid": {
    "max_abs_diff": 249.0,
@@ -695,7 +1469,16 @@
    "ssim_min": 0.9988871216773987,
    "max_exceeded_pixels": 35,
    "max_exceeded_channels": 105,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9989)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9989)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "629cabbbed67819e86f648f38ddd330a24eabb29d7420180ee1ed26d831150f1",
+   "reviewed_candidate_sha256": "b72f52dd5151479710c74900b06ac653550e56bd3094d94df1378a3f47b89a25"
   },
   "filter__scanlineError__timeOffset__mid": {
    "max_abs_diff": 222.0,
@@ -703,7 +1486,16 @@
    "ssim_min": 0.9993373186,
    "max_exceeded_pixels": 19,
    "max_exceeded_channels": 57,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9993)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9993)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "96c8246cb6c4d0205320cce588c6e618263c67f1d60f43a2e28a0a13beef5455",
+   "reviewed_candidate_sha256": "cc0527dd8f86f96f924c91c370151902de38d8befdd585f3ee1abce339082cda"
   },
   "filter__scatter__mode__anisotropic": {
    "max_abs_diff": 124.0,
@@ -711,7 +1503,16 @@
    "ssim_min": 0.9996272623,
    "max_exceeded_pixels": 1694,
    "max_exceeded_channels": 4343,
-   "mechanism": "Anisotropic-only: the luminance-gradient projection leaves the offset a plain float (not a 1/256 px multiple), so floor(offset + 0.5) texel selection flips where the gradient's low-order bits round differently between the reference WebGL2 backend and Unity/Metal. Every non-anisotropic mode is integer-exact after the PCG3D reseed (noisemaker 7aa54b54)."
+   "mechanism": "Anisotropic-only: the luminance-gradient projection leaves the offset a plain float (not a 1/256 px multiple), so floor(offset + 0.5) texel selection flips where the gradient's low-order bits round differently between the reference WebGL2 backend and Unity/Metal. Every non-anisotropic mode is integer-exact after the PCG3D reseed (noisemaker 7aa54b54).",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "0d7da1f01c2ccf19d4c1b78c63d5bb8d1aef52ddec09c0da7326037c3e9440a8",
+   "reviewed_candidate_sha256": "46a6f2b90cbca28dc3e8f3e94e59901474cab69f5ff0db294e9870c9f070fab3"
   },
   "filter__scratches__alpha__mid": {
    "max_abs_diff": 11.0,
@@ -719,7 +1520,16 @@
    "ssim_min": 0.9993137512,
    "max_exceeded_pixels": 734,
    "max_exceeded_channels": 2202,
-   "mechanism": "CPU hairline coverage and accumulated premultiplied byte blending differ from software Canvas."
+   "mechanism": "CPU hairline coverage and accumulated premultiplied byte blending differ from software Canvas.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "cba003edecad932f42c882c320b7c5772b8156491689e4253e7c98596913ad1a",
+   "reviewed_candidate_sha256": "8684e5aef7e477e269412c77bca7e7043f02aa7c1829a9474b84333849653f54"
   },
   "filter__scratches__density__mid": {
    "max_abs_diff": 16.0,
@@ -727,7 +1537,16 @@
    "ssim_min": 0.9992378367,
    "max_exceeded_pixels": 2118,
    "max_exceeded_channels": 6354,
-   "mechanism": "CPU hairline coverage and accumulated premultiplied byte blending differ from software Canvas."
+   "mechanism": "CPU hairline coverage and accumulated premultiplied byte blending differ from software Canvas.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "2226520fe0e53d63766b865b2810760489fa0a8bb2ea2e5b38b18a3a9079b6e4",
+   "reviewed_candidate_sha256": "5fa428a44ae3ce0fc9b83850aa2c60940bdac5867e0e800aa53af0eec4d39324"
   },
   "filter__scratches__seed__mid": {
    "max_abs_diff": 34.0,
@@ -735,7 +1554,16 @@
    "ssim_min": 0.9993130332,
    "max_exceeded_pixels": 1494,
    "max_exceeded_channels": 4482,
-   "mechanism": "CPU hairline coverage and accumulated premultiplied byte blending differ from software Canvas."
+   "mechanism": "CPU hairline coverage and accumulated premultiplied byte blending differ from software Canvas.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "5e593e922321f42ff77999b061f5fad75737e86d16be66061eefb3c4dd054925",
+   "reviewed_candidate_sha256": "e399f640fac3688838d4694667d9c93741414a019397ab38cc819bd8704e6dc1"
   },
   "filter__spiral__aspectLens__false": {
    "max_abs_diff": 6.0,
@@ -743,7 +1571,18 @@
    "ssim_min": 0.999999,
    "max_exceeded_pixels": 9,
    "max_exceeded_channels": 15,
-   "mechanism": "non-square 512x256 tile: sparse float32 warp/sampling ties; the reference parameter effect is observable"
+   "mechanism": "non-square 512x256 tile: sparse float32 warp/sampling ties; the reference parameter effect is observable",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "full_width": 512,
+    "full_height": 256
+   },
+   "reviewed_golden_sha256": "6588adedb9f484e9237f2deeef1d77996629a3791b3939175f08e1789913aa34",
+   "reviewed_candidate_sha256": "764942f0a789cd60e5f45b9aaa42af7fc3c4466b2d325e75a365db1338e1a142"
   },
   "filter__spiral__rotation__mid": {
    "max_abs_diff": 15.0,
@@ -751,7 +1590,16 @@
    "ssim_min": 0.9999963641166687,
    "max_exceeded_pixels": 234,
    "max_exceeded_channels": 434,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "4a2f7b76ccffca4aa229d14f345c57c8a8f2f4f91003e40a61d6e00e1ebf5f56",
+   "reviewed_candidate_sha256": "b2c7effe31b2a5e0cf51f4c95a814079fea6941ec8d6cdfc69e912713eec0f60"
   },
   "filter__spiral__speed__mid": {
    "max_abs_diff": 15.0,
@@ -759,7 +1607,16 @@
    "ssim_min": 0.9999964614,
    "max_exceeded_pixels": 236,
    "max_exceeded_channels": 436,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "9fccee0416025ed9ee56e26204c61c71e57855ac06da11558003ed099d0b4b69",
+   "reviewed_candidate_sha256": "30fdb56a8667f1b87c6ab36b8111e3f027676dc2f842b036dfd6188681d77343"
   },
   "filter__spiral__wrap__clamp": {
    "max_abs_diff": 15.0,
@@ -767,7 +1624,16 @@
    "ssim_min": 0.9999966621398926,
    "max_exceeded_pixels": 220,
    "max_exceeded_channels": 398,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "4aafad4fbe2702661f87510ab14e89122d8c41fbb9c7aa59364d2e9114c14f41",
+   "reviewed_candidate_sha256": "bd199dcd2e898d5d0756bbda5e0a72afb34f9d0dd90be026684789a309f2b908"
   },
   "filter__spiral__wrap__repeat": {
    "max_abs_diff": 15.0,
@@ -775,7 +1641,16 @@
    "ssim_min": 0.9999968234,
    "max_exceeded_pixels": 230,
    "max_exceeded_channels": 417,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "b2ec89b3d911c011f569af6dc372de39c46ad392923881af7791dce8ebe2f33c",
+   "reviewed_candidate_sha256": "bb16dcd785cf0c76cc543ee59860e4e7cfeac9bc48aa408b5b386730dbc81bde"
   },
   "filter__stamp__smoothness__mid": {
    "max_abs_diff": 2.0,
@@ -783,7 +1658,16 @@
    "ssim_min": 0.9999999944,
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 2,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "a1d13a5e5af97720a1fc2e6c4c0605ef991a7992e86664a9fac71a713ee9a113",
+   "reviewed_candidate_sha256": "df44851ff45a9616166e2374d8a17cd5ae6b013364825a1a3a1e300f38dac7ff"
   },
   "filter__step__threshold__mid": {
    "max_abs_diff": 18.0,
@@ -791,7 +1675,16 @@
    "ssim_min": 0.9999932050704956,
    "max_exceeded_pixels": 24,
    "max_exceeded_channels": 24,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "681320ea85fcf35abde92e679b6f20c2999290c81a39ce1d12599b00ae02bd07",
+   "reviewed_candidate_sha256": "57e97d526e30ab070f78f73ed171af1d1a91b1395b21d5addda6d57055be4ef9"
   },
   "filter__strayHair__alpha__mid": {
    "max_abs_diff": 8.0,
@@ -799,7 +1692,16 @@
    "ssim_min": 0.9999377214,
    "max_exceeded_pixels": 34,
    "max_exceeded_channels": 79,
-   "mechanism": "Skia software Canvas2D stroke coverage and Unity CPU supersampled capsule rasterization differ at anti-aliased edge pixels."
+   "mechanism": "Skia software Canvas2D stroke coverage and Unity CPU supersampled capsule rasterization differ at anti-aliased edge pixels.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "d763b79cd2e95d53aa8669c45eff9522e5e31846bf6cfe9f2b31b85e07e5456f",
+   "reviewed_candidate_sha256": "849049780636fd8f1cf736883b21ae730aaf190b1cbf30b828962015cb760364"
   },
   "filter__strayHair__density__mid": {
    "max_abs_diff": 4.0,
@@ -807,7 +1709,16 @@
    "ssim_min": 0.9999819221,
    "max_exceeded_pixels": 28,
    "max_exceeded_channels": 48,
-   "mechanism": "Skia software Canvas2D stroke coverage and Unity CPU supersampled capsule rasterization differ at anti-aliased edge pixels."
+   "mechanism": "Skia software Canvas2D stroke coverage and Unity CPU supersampled capsule rasterization differ at anti-aliased edge pixels.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "93de8c41c762b772afe4278ffd89cc2c33d160a02136ba669a6da72f0a6e5d66",
+   "reviewed_candidate_sha256": "5d7d2410be9d0c5ca8be42f96168f6f41816269ed69d32811f9c65fdf36b7b41"
   },
   "filter__strayHair__seed__mid": {
    "max_abs_diff": 11.0,
@@ -815,7 +1726,16 @@
    "ssim_min": 0.9999833629,
    "max_exceeded_pixels": 6,
    "max_exceeded_channels": 13,
-   "mechanism": "Skia software Canvas2D stroke coverage and Unity CPU supersampled capsule rasterization differ at anti-aliased edge pixels."
+   "mechanism": "Skia software Canvas2D stroke coverage and Unity CPU supersampled capsule rasterization differ at anti-aliased edge pixels.",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "224937bd2858b6d17b1a559f859d6a9ae559daa65c80a17e28c6233116d2bc2d",
+   "reviewed_candidate_sha256": "e167fdd42ef1748aa1ec69f9a1aaffc17fe3d56738c5d2a124e147111bef6c26"
   },
   "filter__strokes__balance__mid": {
    "max_abs_diff": 2.0,
@@ -823,7 +1743,16 @@
    "ssim_min": 0.9999997019767761,
    "max_exceeded_pixels": 43,
    "max_exceeded_channels": 43,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "17810254825e343035b73fb7c04e23aab3e42dfc118c6303540b0955c2e86dce",
+   "reviewed_candidate_sha256": "f130389f6dca9c6ff13a8277fb6a29fc90f4ccbb503f499f8a78e59fc30d203c"
   },
   "filter__strokes__intensity__mid": {
    "max_abs_diff": 2.0,
@@ -831,7 +1760,16 @@
    "ssim_min": 0.999999,
    "max_exceeded_pixels": 106,
    "max_exceeded_channels": 109,
-   "mechanism": "localized float32 rounding: 106 pixels differ; reference WebGL2 and WebGPU agree exactly"
+   "mechanism": "localized float32 rounding: 106 pixels differ; reference WebGL2 and WebGPU agree exactly",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "67858271bfd8e7d7e61613ce0b5126e49a145f9fc6c04d61d66c26a2bd8bea05",
+   "reviewed_candidate_sha256": "da44451f6b750656c1fa2484af64fa0b896f5f894defa8fe894dee066bac370b"
   },
   "filter__strokes__length__mid": {
    "max_abs_diff": 2.0,
@@ -839,7 +1777,16 @@
    "ssim_min": 0.9999997615814209,
    "max_exceeded_pixels": 39,
    "max_exceeded_channels": 39,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "92f2e597c48dd3ae4bae95c0269a56eb5b5059e9f58ddf5cbe5917dcc5b8e900",
+   "reviewed_candidate_sha256": "a3fe540d12ef2c3ea3f187067cf71a3da8daba181d109068389c704922078de1"
   },
   "filter__strokes__mode__dark": {
    "max_abs_diff": 2.0,
@@ -847,7 +1794,16 @@
    "ssim_min": 0.9999999628,
    "max_exceeded_pixels": 33,
    "max_exceeded_channels": 33,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "0b8cc6a29504c33e64c50ca32e87d01f502fcd26635f5bfb0b0ae9ec455a20ea",
+   "reviewed_candidate_sha256": "dc412648036828370bad6ea586da9462805d02fc70ee20ea456c30688eb8e61f"
   },
   "filter__strokes__mode__smudge": {
    "max_abs_diff": 54.0,
@@ -855,7 +1811,16 @@
    "ssim_min": 0.999930202960968,
    "max_exceeded_pixels": 2393,
    "max_exceeded_channels": 3559,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "3dfa0d75320382125543d7b29650f866e7b9f0b1ab66fce439cca785e0a87b66",
+   "reviewed_candidate_sha256": "2ea6130ef138c80122de295320efd3a00edefbeff2e1f9fade00118322961006"
   },
   "filter__strokes__mode__sprayed": {
    "max_abs_diff": 2.0,
@@ -863,7 +1828,16 @@
    "ssim_min": 0.9999995827674866,
    "max_exceeded_pixels": 93,
    "max_exceeded_channels": 96,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "aa3fc808a0a9f758be4a1197e5e7ec04ae2759cf92b21f228e2169175509b3ae",
+   "reviewed_candidate_sha256": "f4a61334de16adac2e06743531037aac435b4bf6d1a93a955225e0fdd5a6455e"
   },
   "filter__strokes__mode__sumiE": {
    "max_abs_diff": 2.0,
@@ -871,7 +1845,16 @@
    "ssim_min": 0.9999998764,
    "max_exceeded_pixels": 30,
    "max_exceeded_channels": 30,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "70b6746e07864ce668075b7e272cfa7fc71bc220b4d415020479300f4af08b2b",
+   "reviewed_candidate_sha256": "96150bfd445cfa1f4bd954e9d64d2a4706fc198a10001641364eed1914bfeeda"
   },
   "filter__strokes__sharpness__mid": {
    "max_abs_diff": 3.0,
@@ -879,7 +1862,16 @@
    "ssim_min": 0.9999997615814209,
    "max_exceeded_pixels": 58,
    "max_exceeded_channels": 58,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "004eede057a30d564b736cf61997d891bf4450df56ccd0c068d9cdcec3828177",
+   "reviewed_candidate_sha256": "3582a2d83f020db4b078b15b7ff5401b29a3abe7556f1115d203ac619931ee09"
   },
   "filter__tile__angle__mid": {
    "max_abs_diff": 48.0,
@@ -887,7 +1879,16 @@
    "ssim_min": 0.9997086827,
    "max_exceeded_pixels": 1585,
    "max_exceeded_channels": 4110,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9997)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9997)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "1765bdb28bbeb2eba034cafec9f4cb54156b6242041b7302d928bd217dbd06d3",
+   "reviewed_candidate_sha256": "fde33f1d15dc4850281fdd283937ad0763b60e67ca9503a2fc0f17ebdd2194a8"
   },
   "filter__tile__symmetry__rotate2": {
    "max_abs_diff": 74.0,
@@ -895,7 +1896,16 @@
    "ssim_min": 0.9895949363708496,
    "max_exceeded_pixels": 47388,
    "max_exceeded_channels": 122856,
-   "mechanism": "rotationally symmetric tiling hash ties (corr(gold,cand)=0.9895)"
+   "mechanism": "rotationally symmetric tiling hash ties (corr(gold,cand)=0.9895)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "9ac832ca2f75b454b81e1dac0ce7c1f550657c86ffb4547fb0bd6067a287ac3c",
+   "reviewed_candidate_sha256": "1452aa5b97320e9b9083f07e0bbee0dc7b39f3db5bd4cc427eef5dd7fcde327c"
   },
   "filter__tile__symmetry__rotate4": {
    "max_abs_diff": 62.0,
@@ -903,7 +1913,16 @@
    "ssim_min": 0.9903607369,
    "max_exceeded_pixels": 47628,
    "max_exceeded_channels": 121316,
-   "mechanism": "rotationally symmetric tiling hash ties (corr(gold,cand)=0.9902)"
+   "mechanism": "rotationally symmetric tiling hash ties (corr(gold,cand)=0.9902)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "8904037263befd5587bd02fdc6a2c3fa299d62dbf6795f57e007b987703a55d6",
+   "reviewed_candidate_sha256": "40fd445885201df378a73afa62ef9d9bbcb8424568c6858ecfbd6e4cc9af2309"
   },
   "filter__tile__symmetry__rotate6": {
    "max_abs_diff": 59.0,
@@ -911,7 +1930,16 @@
    "ssim_min": 0.9981746077537537,
    "max_exceeded_pixels": 11448,
    "max_exceeded_channels": 28434,
-   "mechanism": "rotationally symmetric tiling hash ties (corr(gold,cand)=0.9981)"
+   "mechanism": "rotationally symmetric tiling hash ties (corr(gold,cand)=0.9981)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "fd3d4055d9f36a6b68e00920ed9b441c2326139dbfbf37aa7843e2c80ab5773f",
+   "reviewed_candidate_sha256": "730aeb0bd9abf0e56c9b307ab5ef706d8e45570511141cabe8cded548cec6227"
   },
   "filter__tunnel__antialias__false": {
    "max_abs_diff": 34.0,
@@ -919,7 +1947,16 @@
    "ssim_min": 0.9999783039093018,
    "max_exceeded_pixels": 186,
    "max_exceeded_channels": 498,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "1208ce773b11c28ac8a62fe8df10ebea35a060b1609c41c643f2adbc0ab84045",
+   "reviewed_candidate_sha256": "427875df2feb80ebdba914a2c6b1538f2312ef26d7f9edaf840aa939925d0545"
   },
   "filter__tunnel__aspectLens__false": {
    "max_abs_diff": 4.0,
@@ -927,7 +1964,18 @@
    "ssim_min": 0.999999,
    "max_exceeded_pixels": 2,
    "max_exceeded_channels": 3,
-   "mechanism": "non-square 512x256 tile: sparse float32 warp/sampling ties; the reference parameter effect is observable"
+   "mechanism": "non-square 512x256 tile: sparse float32 warp/sampling ties; the reference parameter effect is observable",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2",
+    "full_width": 512,
+    "full_height": 256
+   },
+   "reviewed_golden_sha256": "0cddce8f15db602567c19e93f56d1a224fc6c9794ba256deb4267a20104a6645",
+   "reviewed_candidate_sha256": "cf3925c49b0a144ac321b40069bae2bb1a654b26f6c9517ab807eb577e679f99"
   },
   "filter__tunnel__center__mid": {
    "max_abs_diff": 13.0,
@@ -935,7 +1983,16 @@
    "ssim_min": 0.9999960064888,
    "max_exceeded_pixels": 156,
    "max_exceeded_channels": 286,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "a6fbbab12ac913e4812a9341c6b42744d32101d99aa6c58828b7b448a55fa581",
+   "reviewed_candidate_sha256": "779dab5f15126871484830e233274cd7ee0da982a68efda658991651253dd868"
   },
   "filter__tunnel__rotation__mid": {
    "max_abs_diff": 13.0,
@@ -943,7 +2000,16 @@
    "ssim_min": 0.9999973773956299,
    "max_exceeded_pixels": 143,
    "max_exceeded_channels": 248,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "e1464782b97926b7423ff383d80bbac040e7d3885a451f0f0803adac446e0615",
+   "reviewed_candidate_sha256": "76bfe13f807cf8ee4103941e93e2c25d111c66ab05f424d6ad24d6852d2d02c1"
   },
   "filter__tunnel__shape__hexagon": {
    "max_abs_diff": 13.0,
@@ -951,7 +2017,16 @@
    "ssim_min": 0.9999948066,
    "max_exceeded_pixels": 257,
    "max_exceeded_channels": 451,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "6ce1fac8537e49d9bffa854bbcede4a6032478e3c7b26fe5c246ee6e74bdcc77",
+   "reviewed_candidate_sha256": "923c2451db9bcb4abb85ce23b17e35ca2dce1af3ea2d9cfe524e3e8cfaf61f13"
   },
   "filter__tunnel__shape__octagon": {
    "max_abs_diff": 14.0,
@@ -959,7 +2034,16 @@
    "ssim_min": 0.9999971396,
    "max_exceeded_pixels": 299,
    "max_exceeded_channels": 513,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "d83887d4bff702f23767a3a7adcff7cbb90558176e97fff8e46dd5035264b9c0",
+   "reviewed_candidate_sha256": "dcef7cb9ee3f1a443dc24358866b501c21e85adf0bbd33c9c62644b6ac92366b"
   },
   "filter__tunnel__shape__roundedRect": {
    "max_abs_diff": 10.0,
@@ -967,7 +2051,16 @@
    "ssim_min": 0.9999984472,
    "max_exceeded_pixels": 134,
    "max_exceeded_channels": 227,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "7b627da68843eb3e722f38dedb5c97fa4a96a1ee7fa4dd1c68808d974d730f60",
+   "reviewed_candidate_sha256": "c651ad06f6b7e1b101901862b50d7afc0aac27ac6e8eb60c92dac2c74cda14f5"
   },
   "filter__tunnel__shape__square": {
    "max_abs_diff": 14.0,
@@ -975,7 +2068,16 @@
    "ssim_min": 0.9999876323,
    "max_exceeded_pixels": 501,
    "max_exceeded_channels": 1008,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "bf80d7e36b0021683c1a026120e830e3271e8b74c1cb43da9f83c2e8bbbee786",
+   "reviewed_candidate_sha256": "76a9a939ee0751715901e85545c2c8139a9f32b04ca85439c8e5eca2e57cc87d"
   },
   "filter__tunnel__shape__triangle": {
    "max_abs_diff": 13.0,
@@ -983,7 +2085,16 @@
    "ssim_min": 0.9999930999,
    "max_exceeded_pixels": 363,
    "max_exceeded_channels": 646,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "83687fe1d81217098ccce1af97f57b02e98ba950938e476a87f13ad62a01a7ba",
+   "reviewed_candidate_sha256": "27a986edb280e99348a0ec7581a7a98d6d50acafca5e55ac01926a832753c041"
   },
   "filter__tunnel__speed__mid": {
    "max_abs_diff": 8.0,
@@ -991,7 +2102,16 @@
    "ssim_min": 0.9999991059303284,
    "max_exceeded_pixels": 132,
    "max_exceeded_channels": 220,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "7821d4c0e2a46ccc6712ff6c3160833e0bbe263b1fedaa099bedd31e2f707c6d",
+   "reviewed_candidate_sha256": "62d009b65fb493453a122f34dc68c71631ba22714cfd0322e9065f1ce8f965ab"
   },
   "filter__unsharpMask__amount__mid": {
    "max_abs_diff": 4.0,
@@ -999,7 +2119,16 @@
    "ssim_min": 0.9999997019767761,
    "max_exceeded_pixels": 54,
    "max_exceeded_channels": 55,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "45336761e04693de79c6e6bf334fafca035d0f5080883b4014e63918eb1494c9",
+   "reviewed_candidate_sha256": "be12a917455c713083275d66fe21bbd1973ea9ab945fb2d0873724cf1c0cfa5f"
   },
   "filter__unsharpMask__radius__mid": {
    "max_abs_diff": 3.0,
@@ -1007,7 +2136,16 @@
    "ssim_min": 0.9999999581,
    "max_exceeded_pixels": 24,
    "max_exceeded_channels": 24,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "c48d32bce47b1c993ca164596db9e246a132164c2ce1568579b7737e193b9455",
+   "reviewed_candidate_sha256": "8e56558b8023cc660b1d4746bed87ce184b717aa7cb0a87cb68d16e2159869e7"
   },
   "filter__waves__strength__mid": {
    "max_abs_diff": 9.0,
@@ -1015,7 +2153,16 @@
    "ssim_min": 0.9999979541,
    "max_exceeded_pixels": 115,
    "max_exceeded_channels": 247,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "3f9a192e1fb36465e0ab0a817bdfd47e5e2307bf28e5c4d9247fab45358062b6",
+   "reviewed_candidate_sha256": "5468102ed2d438ff52fbd4ca24b297c9f480a556d7a234ed9b57c9cea90b25f4"
   },
   "filter__wormhole__alpha__mid": {
    "max_abs_diff": 99.0,
@@ -1023,7 +2170,16 @@
    "ssim_min": 0.9971229422,
    "max_exceeded_pixels": 477,
    "max_exceeded_channels": 1351,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9971)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9971)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "438bf04ef62d8b010cd927787ab7a150ce71c5c85acf362e33d4605a1b4c3de2",
+   "reviewed_candidate_sha256": "8ddfe291c669bcd364898ffabe883bf049f4a8dbafc05622b6396f87caaffdd6"
   },
   "filter__wormhole__kink__mid": {
    "max_abs_diff": 202.0,
@@ -1031,7 +2187,16 @@
    "ssim_min": 0.9936817288398743,
    "max_exceeded_pixels": 813,
    "max_exceeded_channels": 2369,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9937)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9937)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "3a72c19dd22586969a76c5bc05b620ff1cca0d4c12ad4e44d730159d429d8c0d",
+   "reviewed_candidate_sha256": "7c88891f5edb1fea0dc19159318fe847bfa3f19d7b989fb156e2002d836d7a5d"
   },
   "filter__wormhole__rotation__mid": {
    "max_abs_diff": 245.0,
@@ -1039,7 +2204,16 @@
    "ssim_min": 0.9957054257392883,
    "max_exceeded_pixels": 488,
    "max_exceeded_channels": 1410,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9957)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9957)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "3d2f295f53eb116df028b1473c71341bb054a53c2d38175a233ce5917f078318",
+   "reviewed_candidate_sha256": "68de9dfa2c7677951db694d358d1fab8136894bd7d486083b8153988524be85e"
   },
   "filter__wormhole__stride__mid": {
    "max_abs_diff": 200.0,
@@ -1047,7 +2221,16 @@
    "ssim_min": 0.9942826288,
    "max_exceeded_pixels": 683,
    "max_exceeded_channels": 1990,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9943)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9943)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "d443679cd9873381de6e2b84c3a285c2313e8f4fc6de6878636a07ac26290395",
+   "reviewed_candidate_sha256": "2cbc396ac230c6a65888c2538ef5dd68d51c035f97d237f30b01b18f4a389440"
   },
   "filter__wormhole__wrap__clamp": {
    "max_abs_diff": 22.0,
@@ -1055,7 +2238,16 @@
    "ssim_min": 0.9999967813491821,
    "max_exceeded_pixels": 6,
    "max_exceeded_channels": 8,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "cf4f54a579fe3514d4dc4374caff3fa1a579ff9c3e9b729df6a3e3027b6b9b45",
+   "reviewed_candidate_sha256": "8b55b7d4df4108417e4fe9a4ecc13829071fc51300aa1e2bc0308f35685bd499"
   },
   "filter__wormhole__wrap__mirror": {
    "max_abs_diff": 198.0,
@@ -1063,7 +2255,16 @@
    "ssim_min": 0.9962918,
    "max_exceeded_pixels": 476,
    "max_exceeded_channels": 1379,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9963)"
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9963)",
+   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "protocol": {
+    "size": 256,
+    "time": 0.25,
+    "frames": 8,
+    "backend": "webgl2"
+   },
+   "reviewed_golden_sha256": "3373e8703d14b5d368ddd32251a05def85489e8d2adff03ceffc54e174ddd830",
+   "reviewed_candidate_sha256": "83b93ff6f6489da6f1a41df1f05deb7189065f3f902a09a8da104501925ce26a"
   }
  }
 }
