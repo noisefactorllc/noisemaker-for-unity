@@ -55,6 +55,7 @@ const NAMESPACES = [
 const MANIFEST_PATH = join(EFFECTS_DIR, 'manifest.json')
 let MANIFEST = null
 let validateEffectDefinition = null
+let normalizePortableDefinition = null
 
 async function loadRuntimeContext () {
   try {
@@ -77,6 +78,16 @@ async function loadRuntimeContext () {
     }
   } else {
     process.stderr.write(`[convert] WARNING: effect-validator.js not found at ${validatorPath}; specification validation will be bypassed\n`)
+  }
+
+  const portableDefPath = join(REFERENCE_ROOT, 'shaders', 'src', 'portable', 'definition.js')
+  if (existsSync(portableDefPath)) {
+    try {
+      const portableMod = await import(pathToFileURL(portableDefPath).href)
+      normalizePortableDefinition = portableMod.normalizePortableDefinition || null
+    } catch (err) {
+      process.stderr.write(`[convert] WARNING: failed to load portable/definition.js: ${err?.message || err}\n`)
+    }
   }
 }
 
@@ -243,6 +254,29 @@ async function loadInstance (defPath) {
         throw new Error(`Unsupported portable effect version '${parsed.version}' (supported: 2)`)
       }
     }
+    let aliases
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && Object.prototype.hasOwnProperty.call(parsed, 'paramAliases')) {
+      aliases = parsed.paramAliases
+      delete parsed.paramAliases
+    }
+    if (normalizePortableDefinition) {
+      const res = normalizePortableDefinition(parsed)
+      if (res.diagnostics && res.diagnostics.length > 0) {
+        throw new Error(res.diagnostics.map(d => d.message || String(d)).join('; '))
+      }
+      const out = res.definition
+      if (aliases !== undefined) out.paramAliases = aliases
+      return out
+    }
+    if (parsed.format !== undefined) {
+      const { format: _f, version: _v, ...rest } = parsed
+      if (rest.passes && !Array.isArray(rest.passes) && typeof rest.passes === 'object') {
+        rest.passes = Object.entries(rest.passes).map(([pname, p]) => ({ name: p?.name || pname, ...p }))
+      }
+      if (aliases !== undefined) rest.paramAliases = aliases
+      return rest
+    }
+    if (aliases !== undefined) parsed.paramAliases = aliases
     return parsed
   }
   const mod = await import(pathToFileURL(defPath).href)
@@ -308,7 +342,8 @@ async function main () {
     }
     if (validateEffectDefinition) {
       if (!instance.namespace) instance.namespace = namespace
-      const valErrors = validateEffectDefinition(instance)
+      const { capabilities: _caps, includes: _incs, starter: _starter, ...forValidator } = instance
+      const valErrors = validateEffectDefinition(forValidator)
       if (valErrors.length > 0) {
         failed++
         errors.push(`${namespace}/${name}: validation failure — ${valErrors.join('; ')}`)

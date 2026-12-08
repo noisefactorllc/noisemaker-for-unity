@@ -164,3 +164,107 @@ test('convert-definitions reads Portable Effect v2 definition.json with object-k
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('convert-definitions normalizes catalog Portable Effect v2 with portable/definition.js and effect-validator.js', () => {
+  const root = mkdtempSync(join(tmpdir(), 'unity-convert-catalog-v2-'))
+  try {
+    const refRoot = join(root, 'ref')
+    const outDir = join(root, 'out')
+    const effectDir = join(refRoot, 'shaders', 'effects', 'synth', 'catalogFx')
+    const portableDir = join(refRoot, 'shaders', 'src', 'portable')
+    const runtimeDir = join(refRoot, 'shaders', 'src', 'runtime')
+    mkdirSync(effectDir, { recursive: true })
+    mkdirSync(portableDir, { recursive: true })
+    mkdirSync(runtimeDir, { recursive: true })
+    mkdirSync(outDir, { recursive: true })
+    writeFileSync(join(refRoot, 'package.json'), '{"type":"module"}\n')
+    writeFileSync(
+      join(refRoot, 'shaders', 'effects', 'manifest.json'),
+      JSON.stringify({ 'synth/catalogFx': { starter: true } }, null, 2)
+    )
+    // Mirror upstream normalizePortableDefinition: rejects paramAliases, strips format/version, normalizes passes map.
+    writeFileSync(
+      join(portableDir, 'definition.js'),
+      `export function normalizePortableDefinition (raw) {
+  if (Object.prototype.hasOwnProperty.call(raw, 'paramAliases')) {
+    return { definition: null, diagnostics: [{ message: "unknown field 'paramAliases'" }] }
+  }
+  if (raw.badField !== undefined) {
+    return { definition: null, diagnostics: [{ message: "unknown field 'badField'" }] }
+  }
+  const { format: _f, version: _v, ...rest } = raw
+  const passes = Array.isArray(rest.passes)
+    ? rest.passes
+    : Object.entries(rest.passes || {}).map(([name, pass]) => ({ name, ...pass }))
+  return { definition: { ...rest, passes }, diagnostics: [] }
+}
+`
+    )
+    // Mirror upstream validateEffectDefinition: rejects catalog-only keys capabilities/includes/starter and envelope keys.
+    writeFileSync(
+      join(runtimeDir, 'effect-validator.js'),
+      `export function validateEffectDefinition (def) {
+  const errors = []
+  for (const forbidden of ['format', 'version', 'capabilities', 'includes', 'starter']) {
+    if (Object.prototype.hasOwnProperty.call(def, forbidden)) {
+      errors.push('unexpected key ' + forbidden)
+    }
+  }
+  if (!Array.isArray(def.passes)) errors.push('passes must be an array')
+  return errors
+}
+`
+    )
+    writeFileSync(
+      join(effectDir, 'definition.json'),
+      JSON.stringify({
+        format: 'noisemaker-portable-effect',
+        version: 2,
+        name: 'catalogFx',
+        namespace: 'synth',
+        func: 'catalogFx',
+        starter: true,
+        includes: ['shared/noise'],
+        capabilities: [{ id: 'noisemaker/program-camera', version: 1 }],
+        paramAliases: { legacyAmt: 'amount' },
+        tiling: 'periodic',
+        loopLevel: 'exact',
+        globals: { amount: { type: 'float', default: 0.5, min: 0, max: 1, uniform: 'amount' } },
+        passes: { main: { program: 'main', inputs: {}, outputs: { fragColor: 'outputTex' } } }
+      }, null, 2)
+    )
+
+    const ok = runConverter(['synth/catalogFx'], { refRoot, outDir })
+    assert.equal(ok.status, 0, ok.stderr)
+    const converted = JSON.parse(readFileSync(join(outDir, 'synth', 'catalogFx.json'), 'utf8'))
+    assert.equal(converted.func, 'catalogFx')
+    assert.equal(converted.starter, true)
+    assert.deepEqual(converted.paramAliases, { legacyAmt: 'amount' })
+    assert.equal(converted.tiling, 'periodic')
+    assert.equal(converted.loopLevel, 'exact')
+    assert.equal(converted.passes.length, 1)
+    assert.equal(converted.passes[0].name, 'main')
+
+    // Diagnostics from normalizePortableDefinition must fail closed without writing.
+    const outFail = join(root, 'out-fail')
+    mkdirSync(outFail, { recursive: true })
+    writeFileSync(
+      join(effectDir, 'definition.json'),
+      JSON.stringify({
+        format: 'noisemaker-portable-effect',
+        version: 2,
+        name: 'catalogFx',
+        namespace: 'synth',
+        func: 'catalogFx',
+        badField: true,
+        passes: { main: { program: 'main', inputs: {}, outputs: { fragColor: 'outputTex' } } }
+      }, null, 2)
+    )
+    const bad = runConverter(['synth/catalogFx'], { refRoot, outDir: outFail })
+    assert.notEqual(bad.status, 0, 'normalizePortableDefinition diagnostics must fail closed')
+    assert.match(bad.stderr, /badField/)
+    assert.equal(existsSync(join(outFail, 'synth', 'catalogFx.json')), false)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
