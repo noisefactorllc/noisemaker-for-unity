@@ -54,9 +54,12 @@ want_suite() { # want_suite <name>: 0 when this invocation runs <name>
   local hit=0 p
   while IFS= read -r p; do
     case "$1:$p" in
-      node:parity/tests/*.test.mjs | node:parity/batch-golden.mjs) hit=1 ;;
+      node:parity/tests/*.test.mjs | node:parity/batch-golden.mjs \
+        | node:tools/convert-definitions.mjs | node:parity/viewer-port.mjs \
+        | node:unity/com.noisemaker.hlsl/Shaders/Effects/classicNoisedeck/*.hlsl \
+        | node:scripts/test) hit=1 ;;
       python:parity/tests/*.py | python:parity/*.py | python:parity/*.sh \
-        | python:parity/*.mjs | python:unity/*) hit=1 ;;
+        | python:parity/*.mjs | python:unity/* | python:scripts/parity-summary) hit=1 ;;
       contract:unity/* | contract:tools/compiler-contract-tests/*) hit=1 ;;
       # scripts/test carries REFERENCE_SHA, the oracle input of the graph and
       # sweep suites, so its own edits select those suites too.
