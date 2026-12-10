@@ -752,14 +752,20 @@ namespace Noisemaker.Hlsl
         // ---- per-frame render (reference/04 §10) --------------------------
         public void Render(float time, double? presentationTimestampMilliseconds = null)
         {
-            PumpCpuOverlays();
-            if (!CpuOverlaysReady) CompleteCpuOverlays();
             double wallTimeMilliseconds =
                 (double)System.Diagnostics.Stopwatch.GetTimestamp() * 1000.0 /
                 System.Diagnostics.Stopwatch.Frequency;
             double frameTimestampMilliseconds = presentationTimestampMilliseconds ??
                 wallTimeMilliseconds;
             _binder.WallTimeMilliseconds = wallTimeMilliseconds;
+            float frX = _fullResolution.HasValue ? _fullResolution.Value.x : _width;
+            float frY = _fullResolution.HasValue ? _fullResolution.Value.y : _height;
+            float tX = _tileOffset.HasValue ? _tileOffset.Value.x : 0f;
+            float tY = _tileOffset.HasValue ? _tileOffset.Value.y : 0f;
+            if (!Graph.IsLegacy1x)
+                _binder.SetProgramCamera(Graph.Camera, _width, _height, frX, frY, tX, tY, time);
+            PumpCpuOverlays();
+            if (!CpuOverlaysReady) CompleteCpuOverlays();
 
             // 2. deltaTime + wrap.
             float deltaTime = _lastTime > 0f ? time - _lastTime : 0f;
@@ -767,10 +773,6 @@ namespace Noisemaker.Hlsl
             _lastTime = time;
 
             // 3. updateGlobalUniforms.
-            float frX = _fullResolution.HasValue ? _fullResolution.Value.x : _width;
-            float frY = _fullResolution.HasValue ? _fullResolution.Value.y : _height;
-            float tX = _tileOffset.HasValue ? _tileOffset.Value.x : 0f;
-            float tY = _tileOffset.HasValue ? _tileOffset.Value.y : 0f;
             _binder.SetEngineGlobals(_width, _height, frX, frY, tX, tY,
                 time, deltaTime, _renderScale, FrameIndex);
             // Tell the backend the screen resolution so it can RESTORE _NM_Resolution

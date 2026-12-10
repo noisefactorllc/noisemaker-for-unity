@@ -60,6 +60,7 @@ namespace CompilerContractTests
             TestGap016GraphPreflight();
             TestVec2Vec4CallArgs();
             TestStatefulInstanceState();
+            TestProgramCameraCompiler();
             TestContracts2x();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
@@ -2817,6 +2818,39 @@ namespace CompilerContractTests
         {
             string source = "search synth\n" + body + "\nrender(o0)\n";
             return DslCompiler.Compile(source, ProbeRegistry());
+        }
+
+        private static void TestProgramCameraCompiler()
+        {
+            const string body = "\nautomationProbe().write(o0)";
+            var invalid = new[]
+            {
+                ("camera(pos: [0, 0, 2], fov: 60)\ncamera(pos: [0, 0, 9], fov: 30)", "second declaration"),
+                ("camera(pos: [osc(), 0, 5], fov: 500)", "fov must be between 0 and 179 degrees"),
+                ("camera(near: 1001)", "far must be greater than near"),
+                ("camera(target: [0, 0, 5])", "pos must not equal its target")
+            };
+            foreach (var (statement, expected) in invalid)
+            {
+                bool rejected = false;
+                try
+                {
+                    CompileProbe(statement + body);
+                }
+                catch (CompileException error)
+                {
+                    rejected = error.ExpandErrors?.Exists(message => message.Contains(expected)) == true ||
+                        error.Diagnostics?.Exists(diagnostic => diagnostic.Message.Contains(expected)) == true;
+                }
+                Check(rejected, "program camera rejects " + statement + " with " + expected);
+            }
+
+            ProgramCameraSpec camera = CompileProbe(
+                "let lens = 30\ncamera(pos: [osc(), 1, 5], fov: lens)\nlet lens = 45" + body).Camera;
+            Check(camera != null && camera.Bound.Contains("pos") && camera.Fov == 30 &&
+                camera.Pos[1] == 1 && camera.Pos[2] == 5 &&
+                camera.Bindings["pos"][0].Get("type").AsString == "Oscillator",
+                "program camera keeps literal components and later fields when a component is bound");
         }
 
         private static EffectRegistry ProbeRegistry()

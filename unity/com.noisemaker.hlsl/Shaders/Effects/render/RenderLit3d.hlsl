@@ -53,7 +53,9 @@ int    shape;               // globals.shape             default 0 (cube)
 float  threshold;           // globals.threshold         default 0.5
 int    invert;              // globals.invert            boolean (1/0), == 1
 int    orbitSpeed;          // globals.orbitSpeed        default 1
-float3 cameraPosition;      // globals.cameraPosition    default (0,0.1425,1)
+float3 rotation;
+float3 translation;
+float zoom;
 float3 bgColor;             // globals.bgColor           default (0,0,0)
 float  bgAlpha;             // globals.bgAlpha           default 1
 float3 lightDirection;      // globals.lightDirection    default (0.5,0.5,1)
@@ -424,38 +426,13 @@ R3_FragmentOutput frag_render(NMVaryings i)
     float2 fragCoord = NM_FragCoord(i);
     float2 uv = ((fragCoord + tileOffset) - 0.5 * fullRes) / fullRes.y;
 
-    // Camera setup - fixed position, volume rotates
-    // Scale camera position from 0-1 UI range to world coords
-    // (no longer mirrored in X; noisemaker 78760b45)
-    float3 ro = cameraPosition * 3.5;
-
-    // Camera looks at origin; handle case when at origin
-    float3 forward;
-    if (length(ro) < 0.001)
-    {
-        forward = float3(0.0, 0.0, -1.0);  // Default: look into volume
-    }
-    else
-    {
-        forward = normalize(-ro);  // Look toward origin
-    }
-    float3 worldUp = float3(0.0, 1.0, 0.0);
-    // Looking straight down, screen up is -Z, as it is just short of straight
-    // down, so a top-down view shows the volume's far side at the top
-    // (noisemaker 78760b45).
-    if (abs(dot(forward, worldUp)) > 0.999)
-    {
-        worldUp = float3(0.0, 0.0, sign(forward.y));
-    }
-    // (right, up, -forward) is right-handed, so the volume is never mirrored
-    // (noisemaker 78760b45).
-    float3 right = normalize(cross(forward, worldUp));
-    float3 up = cross(right, forward);
-
-    float3 rd = normalize(forward + uv.x * right + uv.y * up);
-
-    // Light direction is fixed in world space (not view space)
-    float3 worldLightDir = normalize(lightDirection);
+    float2 framed = uv / max(zoom, 0.0001);
+    float3 viewRay = float3(framed * (2.0 * _NM_ViewTanHalfFov), -1.0);
+    float3 worldRay = normalize(NMViewToWorld(viewRay));
+    float3 ro = NMViewInverseRotateDegrees(_NM_ViewPosition - translation, rotation);
+    float3 rd = NMViewInverseRotateDegrees(worldRay, rotation);
+    float3 worldLightDir = dot(lightDirection, lightDirection) > 0.000001
+        ? normalize(lightDirection) : float3(0.0, 1.0, 0.0);
 
     // Rotate ray into volume space. The angle is negated so the volume spins
     // on screen in the same direction as in earlier releases
@@ -483,10 +460,9 @@ R3_FragmentOutput frag_render(NMVaryings i)
         {
             normal = r3_calcNormal(hit.pos);
         }
-        // Rotate normal back to world space
-        normal = float3(normal.x * c - normal.z * s, normal.y, normal.x * s + normal.z * c);
-        // Use world-space rd for consistent lighting (normal is in world space)
-        color = r3_shade(hit.pos, normal, rd, worldLightDir);
+        float3 modelNormal = float3(normal.x * c - normal.z * s, normal.y, normal.x * s + normal.z * c);
+        normal = NMViewRotateDegrees(modelNormal, rotation);
+        color = r3_shade(hit.pos, normal, worldRay, worldLightDir);
         depth = hit.dist / NMR3_MAX_DIST;
     }
     else

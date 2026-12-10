@@ -43,69 +43,77 @@ namespace Noisemaker.Hlsl.Compiler
     {
         private static readonly string[] CameraFieldNames = { "pos", "target", "up", "fov", "height", "near", "far" };
 
-        private static ProgramCameraSpec CompileProgramCameraCall(CallNode call)
+        internal static ProgramCameraSpec CompileProgramCameraCall(CallNode call, Func<Node, Node> resolve,
+            Func<Node, JsonValue> compileAutomation)
         {
             var spec = new ProgramCameraSpec();
-            if (call == null)
-                throw new CompileException("camera() requires a call", null, new List<string> { "camera() requires a call" });
-            var seen = new HashSet<string>();
-            if (call.Kwargs != null) {
-                foreach (string key in call.Kwargs.Keys) {
-                    if (Array.IndexOf(CameraFieldNames, key) < 0)
-                        throw new CompileException("camera() unknown parameter '" + key + "'", null, new List<string> { "camera() unknown parameter '" + key + "'" });
-                    seen.Add(key);
-                }
+            if (call.Args.Count != 0) throw CameraError("camera() takes keyword arguments only");
+            if (call.Kwargs == null) return spec;
+
+            foreach (string key in call.Kwargs.Keys)
+            {
+                if (Array.IndexOf(CameraFieldNames, key) < 0)
+                    throw CameraError("camera() unknown parameter '" + key + "'");
             }
-            double? fov = null, height = null, near = null, far = null;
-            double[] pos = null, target = null, up = null;
-            foreach (string name in CameraFieldNames) {
-                if (!seen.Contains(name)) continue;
-                Node node = call.Kwargs.Get(name);
-                if (name == "pos" || name == "target" || name == "up") {
+            foreach (string name in CameraFieldNames)
+            {
+                if (!call.Kwargs.TryGet(name, out Node argument)) continue;
+                Node node = resolve(argument);
+                if (name == "pos" || name == "target" || name == "up")
+                {
                     List<Node> elements;
-                    if (node is CallNode vec3 && vec3.Name == "vec3" && (vec3.Kwargs == null || vec3.Kwargs.Count == 0)) elements = vec3.Args;
+                    if (node is CallNode vec3 && vec3.Name == "vec3" && (vec3.Kwargs == null || vec3.Kwargs.Count == 0))
+                        elements = vec3.Args;
                     else if (node is ArrayLiteralNode arr) elements = arr.Elements;
                     else throw CameraError(name + " must contain exactly 3 values");
                     if (elements.Count != 3) throw CameraError(name + " must contain exactly 3 values");
-                    var value = new double[3];
-                    for (int i = 0; i < 3; i++) {
-                        if (elements[i] is NumberNode n) { value[i] = n.Value; continue; }
-                        if (IsAnimationDescriptor(elements[i])) return spec;
-                        throw CameraError(name + " must contain finite numbers, or osc(), midi() or audio() components");
+
+                    double[] value = name == "pos" ? spec.Pos : name == "target" ? spec.Target : spec.Up;
+                    JsonValue[] bindings = null;
+                    for (int i = 0; i < value.Length; i++)
+                    {
+                        Node component = resolve(elements[i]);
+                        if (component is NumberNode n && double.IsFinite(n.Value))
+                            value[i] = n.Value;
+                        else if (IsAnimationDescriptor(component))
+                        {
+                            bindings ??= new JsonValue[3];
+                            bindings[i] = compileAutomation(component);
+                        }
+                        else
+                            throw CameraError(name + " must contain finite numbers, or osc(), midi() or audio() components");
                     }
-                    if (name == "pos") pos = value;
-                    else if (name == "target") target = value;
-                    else up = value;
+                    if (bindings != null) spec.Bindings.Add(name, bindings);
+                }
+                else if (IsAnimationDescriptor(node))
+                    spec.Bindings.Add(name, new[] { compileAutomation(node) });
+                else if (node is NumberNode number && double.IsFinite(number.Value))
+                {
+                    switch (name)
+                    {
+                        case "fov": spec.Fov = number.Value; break;
+                        case "height": spec.Height = number.Value; break;
+                        case "near": spec.Near = number.Value; break;
+                        case "far": spec.Far = number.Value; break;
+                    }
                 }
                 else
-                {
-                    if (node is NumberNode num) {
-                        if (name == "fov") fov = num.Value;
-                        else if (name == "height") height = num.Value;
-                        else if (name == "near") near = num.Value;
-                        else far = num.Value;
-                        continue;
-                    }
-                    if (IsAnimationDescriptor(node)) continue;
                     throw CameraError(name + " must be a finite number");
-                }
             }
-            if (fov.HasValue && !(fov.Value > 0 && fov.Value <= 179)) throw CameraError("fov must be between 0 and 179 degrees");
-            if (height.HasValue && !(height.Value > 0)) throw CameraError("height must be greater than zero");
-            if (near.HasValue && !(near.Value > 0)) throw CameraError("near must be greater than zero");
-            if (far.HasValue && !(far.Value > 0)) throw CameraError("far must be greater than zero");
-            if (near.HasValue && far.HasValue && !(far.Value > near.Value)) throw CameraError("far must be greater than near");
-            if (pos != null && target != null &&
-                BitConverter.SingleToInt32Bits((float)pos[0]) == BitConverter.SingleToInt32Bits((float)target[0]) &&
-                BitConverter.SingleToInt32Bits((float)pos[1]) == BitConverter.SingleToInt32Bits((float)target[1]) && BitConverter.SingleToInt32Bits((float)pos[2]) == BitConverter.SingleToInt32Bits((float)target[2]))
+
+            bool Literal(string name) => !spec.Bindings.ContainsKey(name);
+            if (Literal("fov") && (spec.Fov <= 0 || spec.Fov > 179))
+                throw CameraError("fov must be between 0 and 179 degrees");
+            if (Literal("height") && spec.Height <= 0) throw CameraError("height must be greater than zero");
+            if (Literal("near") && spec.Near <= 0) throw CameraError("near must be greater than zero");
+            if (Literal("far") && spec.Far <= 0) throw CameraError("far must be greater than zero");
+            if (Literal("near") && Literal("far") && spec.Far <= spec.Near)
+                throw CameraError("far must be greater than near");
+            if (Literal("pos") && Literal("target") &&
+                (float)spec.Pos[0] == (float)spec.Target[0] &&
+                (float)spec.Pos[1] == (float)spec.Target[1] &&
+                (float)spec.Pos[2] == (float)spec.Target[2])
                 throw CameraError("camera() pos must not equal its target");
-            if (pos != null) spec.Pos = pos;
-            if (target != null) spec.Target = target;
-            if (up != null) spec.Up = up;
-            if (fov.HasValue) spec.Fov = fov.Value;
-            if (height.HasValue) spec.Height = height.Value;
-            if (near.HasValue) spec.Near = near.Value;
-            if (far.HasValue) spec.Far = far.Value;
             return spec;
         }
 
@@ -167,12 +175,6 @@ namespace Noisemaker.Hlsl.Compiler
             if (errors.Count > 0)
                 throw new CompileException("ERR_COMPILATION_FAILED", validated.Diagnostics, null);
 
-            ProgramCameraSpec programCamera = null;
-            foreach (ChainStatementNode cameraStatement in ast.CameraStatements ?? new List<ChainStatementNode>()) {
-                ProgramCameraSpec cameraSpec = CompileProgramCameraCall((CallNode)cameraStatement.Chain[0]);
-                if (programCamera == null) programCamera = cameraSpec;
-            }
-
             ExpandResult expanded = Expander.Expand(validated, activeReg);
             if (expanded.Errors.Count > 0)
                 throw new CompileException("ERR_EXPANSION_FAILED", null, expanded.Errors);
@@ -190,7 +192,7 @@ namespace Noisemaker.Hlsl.Compiler
                 Programs = expanded.Programs,
                 Allocations = allocations,
                 Textures = BuildTextures(expanded),
-                Camera = programCamera
+                Camera = validated.Camera
             };
             return graph;
         }

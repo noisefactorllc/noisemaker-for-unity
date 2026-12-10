@@ -105,9 +105,23 @@ namespace Noisemaker.Hlsl.Compiler
             var planStmts = ast.Plans != null ? ast.Plans : new List<Node>();
 
             var plans = new List<Plan>();
+            ProgramCameraSpec camera = null;
             for (int index = 0; index < planStmts.Count; index++)
             {
                 DeclareVarsBefore(topLevelVars, index);
+                if (planStmts[index] is ChainStatementNode statement && Parser.IsProgramCameraStatement(statement))
+                {
+                    var call = (CallNode)statement.Chain[0];
+                    if (camera != null)
+                    {
+                        PushDiag("S001", call, "A program has one camera: this camera() is a second declaration");
+                        continue;
+                    }
+                    ReportReadsBeforeLet(call);
+                    camera = DslCompiler.CompileProgramCameraCall(call, node => Substitute(Clone(node)),
+                        node => CompileAutomationDescriptor(node));
+                    continue;
+                }
                 Plan p = CompileStmt(planStmts[index]);
                 if (p != null) plans.Add(p);
             }
@@ -120,7 +134,8 @@ namespace Noisemaker.Hlsl.Compiler
                 Diagnostics = _diagnostics,
                 Render = render,
                 SearchNamespaces = new List<string>(_searchOrder),
-                Shaders = shadersValue
+                Shaders = shadersValue,
+                Camera = camera
             };
         }
 

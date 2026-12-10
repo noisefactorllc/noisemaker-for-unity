@@ -29,7 +29,8 @@ namespace Noisemaker.Hlsl.Compiler.Graph
         public double Height { get; set; } = 2.0;
         public double Near { get; set; } = 0.1;
         public double Far { get; set; } = 1000.0;
-        public List<string> Bound { get; set; } = new List<string>();
+        public Dictionary<string, JsonValue[]> Bindings { get; } = new Dictionary<string, JsonValue[]>();
+        public ICollection<string> Bound => Bindings.Keys;
     }
 
     public sealed class RenderGraph

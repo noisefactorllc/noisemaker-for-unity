@@ -62,9 +62,6 @@
 //  * D3D points are 1px, matching the reference gl_PointSize=1 / WGSL implicit 1px
 //    deposit. No Y flip (golden rule #1): clipPos = pos.xy*2-1 (viewMode 0) or the
 //    rotated/projected p.xy (viewMode 1) is used directly as clip-space x/y.
-//  * is2DSystem detection, the X/Y/Z rotation matrices (literal arg order), the
-//    post-rotation pan (p.x+=posX, p.y+=posY), and the ortho scale branch
-//    (2D: p.xy*3.5*viewScale ; 3D: p.xy/40*viewScale) are copied verbatim.
 // =============================================================================
 
 #include "../../Include/NMFullscreen.hlsl"
@@ -88,14 +85,9 @@ float inputIntensity;   // globals.inputIntensity default 10.15
 // compile-time-selector define (0=flat, 1=ortho, 2=perspective — NEW this round).
 // Bound as SetInt via pass.Defines (PORTING-GUIDE: uppercase = define carrier).
 int   VIEW_MODE;
-float rotateX;          // globals.rotateX        default 0.3
-float rotateY;          // globals.rotateY        default 0
-float rotateZ;          // globals.rotateZ        default 0
-float viewScale;        // globals.viewScale      default 0.8
-float posX;             // globals.posX           default 0
-float posY;             // globals.posY           default 0
-float posZ;              // globals.posZ           default 0   (NEW, perspective camera)
-float fieldOfView;       // globals.fieldOfView    default 60  (NEW, perspective camera)
+float3 rotation;
+float3 translation;
+float zoom;
 float matteOpacity;     // globals.matteOpacity   default 1.0
 
 // =============================================================================
@@ -195,84 +187,37 @@ PRDepositVaryings vert_deposit(uint vertexID : SV_VertexID)
         return o;
     }
 
-    float2 clipPos;
-
-    if (VIEW_MODE == 0)
+    float2 ndc = pos.xy * 2.0 - 1.0;
+    if (VIEW_MODE != 0)
     {
-        // 2D mode: positions are normalized 0..1.
-        clipPos = pos.xy * 2.0 - 1.0;
-    }
-    else
-    {
-        // 3D mode: rotate world coordinates before camera projection.
         float3 p = pos.xyz;
-
-        // Detect 2D system (coords in 0-1, Z near 0) vs 3D attractor (coords ±40).
-        // VIEW_MODE == 1 gated (reference 0ed489ec): perspective (2) is never a
-        // recentered 2D system — it uses the raw world position directly.
-        bool is2DSystem = VIEW_MODE == 1 && abs(p.z) < 1.0 && p.x >= 0.0 && p.x <= 1.0 && p.y >= 0.0 && p.y <= 1.0;
-
+        bool is2DSystem = VIEW_MODE == 1 && abs(p.z) < 1.0 &&
+            p.x >= 0.0 && p.x <= 1.0 && p.y >= 0.0 && p.y <= 1.0;
         if (is2DSystem)
-        {
-            // Center 2D coords around origin: 0-1 -> -0.5 to 0.5.
-            p = float3(p.x - 0.5, p.y - 0.5, 0.0);
-        }
+            p = float3(p.xy - 0.5, 0.0);
 
-        // Apply rotation around X axis.
-        float cosX = cos(rotateX);
-        float sinX = sin(rotateX);
-        p = float3(p.x, p.y * cosX - p.z * sinX, p.y * sinX + p.z * cosX);
-
-        // Apply rotation around Y axis.
-        float cosY = cos(rotateY);
-        float sinY = sin(rotateY);
-        p = float3(p.x * cosY + p.z * sinY, p.y, -p.x * sinY + p.z * cosY);
-
-        // Apply rotation around Z axis.
-        float cosZ = cos(rotateZ);
-        float sinZ = sin(rotateZ);
-        p = float3(p.x * cosZ - p.y * sinZ, p.x * sinZ + p.y * cosZ, p.z);
-
-        // Apply X/Y offset after rotation (pan in screen space).
-        p.x = p.x + posX;
-        p.y = p.y + posY;
-
-        // Perspective (VIEW_MODE == 2, NEW reference 0ed489ec): shares the
-        // pointsBillboardRender camera model — a Z=80 camera looking down -Z.
+        float3 world = NMRotateWorld(p / 40.0, rotation) + translation;
+        float3 view = mul(_NM_ViewMatrix, float4(world, 1.0)).xyz;
         if (VIEW_MODE == 2)
         {
-            float cameraDepth = 80.0 - (p.z + posZ);
-            if (cameraDepth <= 0.1)
+            float depth = -view.z;
+            if (depth <= 0.0025)
             {
                 o.positionCS = float4(2.0, 2.0, 0.0, 1.0);
                 o.color = float4(0.0, 0.0, 0.0, 0.0);
                 return o;
             }
-            float focalLength = 1.0 / tan(clamp(fieldOfView, 10.0, 150.0) * 0.00872664626);
-            clipPos = p.xy * focalLength * viewScale / cameraDepth;
-            clipPos.x = clipPos.x * resolution.y / resolution.x;
-        }
-        else if (is2DSystem)
-        {
-            // 2D systems: coords are ±0.5, scale to fill viewport (3.5x close-up).
-            clipPos = p.xy * 3.5 * viewScale;
+            ndc = view.xy / (depth * _NM_ViewTanHalfFov * float2(aspectRatio, 1.0));
         }
         else
         {
-            // 3D attractors: coords range roughly ±40, normalize then scale.
-            clipPos = p.xy / 40.0 * viewScale;
+            float2 viewXY = is2DSystem ? view.xy * 140.0 : view.xy;
+            ndc = 2.0 * viewXY / (_NM_ViewOrthoHeight * float2(aspectRatio, 1.0));
         }
+        ndc *= zoom;
     }
 
-    // Y-orientation parity (CRITICAL): every FULLSCREEN pass (NMVertFullscreen)
-    // counter-flips clip.y by _ProjectionParams.x so that, when rendering INTO a
-    // RenderTexture on Metal/D3D (_ProjectionParams.x == -1), all passes store the
-    // trail in ONE consistent orientation. The deposit uses a CUSTOM vertex stage,
-    // so it MUST apply the SAME counter-flip — otherwise the scattered points land
-    // vertically MIRRORED relative to where the diffuse/copy/blend fullscreen passes
-    // read+write the same trail, and the composited output is upside-down vs the
-    // GLSL golden (which keeps GL bottom-left consistent throughout).
-    o.positionCS = float4(clipPos.x, clipPos.y * _ProjectionParams.x, 0.0, 1.0);
+    o.positionCS = NMViewImageClip(ndc);
     o.color = float4(col.rgb, col.a);
     return o;
 }

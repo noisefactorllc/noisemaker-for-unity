@@ -73,18 +73,12 @@ Texture2D inputTex;       SamplerState sampler_inputTex;
 float3 bgColor;           // globals.bgColor          default (0.1, 0.1, 0.15)
 float  bgAlpha;           // globals.bgAlpha          default 1.0
 
-// render pass — mesh model transforms:
-float  meshScale;         // globals.scale            default 1.0   (uniform meshScale)
-float  offsetX;           // globals.offsetX          default 0.0   (uniform offsetX)  WGSL u.offsetX
-float  offsetY;           // globals.offsetY          default 0.0   (uniform offsetY)
-float  offsetZ;           // globals.offsetZ          default 0.0   (uniform offsetZ)
-// render pass — view/camera transforms (rotations in DEGREES):
-float  rotateX;           // globals.rotateX          default 0
-float  rotateY;           // globals.rotateY          default 0
-float  rotateZ;           // globals.rotateZ          default 0
-float  viewScale;         // globals.viewScale        default 1.0
-float  posX;              // globals.posX             default 0.0
-float  posY;              // globals.posY             default 0.0
+// Mesh model transforms.
+float meshScale;
+float3 meshOffset;
+float3 rotation;
+float3 translation;
+float zoom;
 // render pass — lighting / material:
 float3 lightDirection;    // globals.lightDirection   default (0.5, 0.7, 0.5)
 float3 diffuseColor;      // globals.diffuseColor     default (1, 1, 1)
@@ -97,64 +91,6 @@ float  rimIntensity;      // globals.rimIntensity     default 0.15
 float  rimPower;          // globals.rimPower         default 3.0
 float3 meshColor;         // globals.meshColor        default (0.8, 0.8, 0.8)
 int    wireframe;         // globals.wireframe        default 0 (0 solid / 1 wireframe)
-
-// =============================================================================
-// Verbatim rotation matrices (this effect's own; ported from render.wgsl).
-//
-// The WGSL mat3x3<f32> constructor takes COLUMN vectors:
-//   rotationX = mat3x3( (1,0,0), (0,c,-s), (0,s,c) )  → columns
-// and the shader evaluates `rotation * vector` (column-major matrix · vector).
-// HLSL `mul(M, v)` treats M as row-major (M's rows dotted with v). To reproduce
-// the WGSL math exactly we build the HLSL float3x3 from the WGSL ROWS, i.e. the
-// transpose of the column list. For rotationX the WGSL matrix as
-// row·column entries is:
-//   row0 = (1, 0, 0)
-//   row1 = (0, c, s)      // col1.y=c, col2.y=-s  → element (1,2) = -s ... see below
-// To avoid any ambiguity we write each HLSL matrix so that
-// mul(M_hlsl, v) == M_wgsl * v elementwise. Derivation (WGSL columns c0,c1,c2):
-//   (M*v).x = c0.x*v.x + c1.x*v.y + c2.x*v.z
-//   (M*v).y = c0.y*v.x + c1.y*v.y + c2.y*v.z
-//   (M*v).z = c0.z*v.x + c1.z*v.y + c2.z*v.z
-// So HLSL row r = (c0[r], c1[r], c2[r]).
-// =============================================================================
-float3x3 mr_rotationX(float angle)
-{
-    float c = cos(angle);
-    float s = sin(angle);
-    // WGSL cols: c0=(1,0,0) c1=(0,c,-s) c2=(0,s,c)
-    // rows: (c0.x,c1.x,c2.x)=(1,0,0); (c0.y,c1.y,c2.y)=(0,c,s); (c0.z,c1.z,c2.z)=(0,-s,c)
-    return float3x3(
-        1.0, 0.0, 0.0,
-        0.0,   c,   s,
-        0.0,  -s,   c
-    );
-}
-
-float3x3 mr_rotationY(float angle)
-{
-    float c = cos(angle);
-    float s = sin(angle);
-    // WGSL cols: c0=(c,0,s) c1=(0,1,0) c2=(-s,0,c)
-    // rows: (c,0,-s); (0,1,0); (s,0,c)
-    return float3x3(
-          c, 0.0,  -s,
-        0.0, 1.0, 0.0,
-          s, 0.0,   c
-    );
-}
-
-float3x3 mr_rotationZ(float angle)
-{
-    float c = cos(angle);
-    float s = sin(angle);
-    // WGSL cols: c0=(c,-s,0) c1=(s,c,0) c2=(0,0,1)
-    // rows: (c,s,0); (-s,c,0); (0,0,1)
-    return float3x3(
-          c,   s, 0.0,
-         -s,   c, 0.0,
-        0.0, 0.0, 1.0
-    );
-}
 
 // =============================================================================
 // PASS 1: clear — fill output with background color (premultiplied alpha).
@@ -179,6 +115,7 @@ struct MeshRenderVaryings
     float3 normal     : TEXCOORD0;
     float2 uv         : TEXCOORD1;
     float3 worldPos   : TEXCOORD2;
+    float3 viewDir    : TEXCOORD3;
 };
 
 MeshRenderVaryings vert_render(uint vertexID : SV_VertexID)
@@ -214,48 +151,19 @@ MeshRenderVaryings vert_render(uint vertexID : SV_VertexID)
     float4 posData    = meshPositions.Load(int3(int2(x, y), 0));
     float4 normalData = meshNormals.Load(int3(int2(x, y), 0));
 
-    float3 position = posData.xyz;
-    float3 normal   = normalData.xyz;
+    float3 position = posData.xyz * meshScale + meshOffset;
+    float3 worldPos = NMViewRotateDegrees(position, rotation) + translation;
+    float3 worldNormal = NMViewRotateDegrees(normalData.xyz, rotation);
+    float3 viewPos = mul(_NM_ViewMatrix, float4(worldPos, 1.0)).xyz;
+    float2 ndc = (2.0 * viewPos.xy / (max(_NM_ViewOrthoHeight, 0.0001) * float2(aspectRatio, 1.0))) * zoom;
+    float4 clip = NMViewImageClip(ndc);
+    float zGL = (-2.0 * viewPos.z - (_NM_ViewFar + _NM_ViewNear)) / max(_NM_ViewFar - _NM_ViewNear, 0.0001);
 
-    // Apply mesh model transforms (scale then offset).
-    position = position * meshScale;
-    position.x = position.x + offsetX;
-    position.y = position.y + offsetY;
-    position.z = position.z + offsetZ;
-
-    // Build rotation matrix (uniforms are in degrees).
-    float deg2rad = 3.14159265 / 180.0;
-    // WGSL: rotation = rotationZ(rz) * rotationY(ry) * rotationX(rx)
-    // (matrix product; same multiply order in HLSL via mul of float3x3).
-    float3x3 rotation = mul(mr_rotationZ(rotateZ * deg2rad),
-                        mul(mr_rotationY(rotateY * deg2rad),
-                            mr_rotationX(rotateX * deg2rad)));
-
-    // Transform.  WGSL: rotation * position (col-major) == mul(rotation_hlsl, v).
-    float3 rotatedPos    = mul(rotation, position);
-    float3 rotatedNormal = mul(rotation, normal);
-
-    // Apply camera translation.
-    rotatedPos.x = rotatedPos.x + posX;
-    rotatedPos.y = rotatedPos.y + posY;
-
-    // Orthographic projection with scale.
-    float2 clipPos = rotatedPos.xy * viewScale;
-    clipPos.x = clipPos.x / aspectRatio;
-
-    // Flip Y (WGSL flips for WebGPU top-left clip; Unity/D3D clip is also
-    // top-left, so we preserve the WGSL flip verbatim for canonical parity).
-    clipPos.y = -clipPos.y;
-
-    // Orthographic depth: map Z to NDC range [0, 1] for the depth buffer.
-    float nearZ = -10.0;
-    float farZ  = 10.0;
-    float ndcZ  = (rotatedPos.z - nearZ) / (farZ - nearZ);  // → [0, 1]
-
-    o.positionCS = float4(clipPos, ndcZ, 1.0);
-    o.normal     = rotatedNormal;
-    o.uv         = float2((float)x / (float)texWidth, (float)y / (float)((int)th));
-    o.worldPos   = rotatedPos;
+    o.positionCS = float4(clip.xy, NMViewClipDepth(zGL * clip.w, clip.w), clip.w);
+    o.normal = worldNormal;
+    o.uv = float2((float)x / (float)texWidth, (float)y / (float)((int)th));
+    o.worldPos = worldPos;
+    o.viewDir = normalize(_NM_ViewMatrix[2].xyz);
     return o;
 }
 
@@ -263,10 +171,12 @@ float4 frag_render(MeshRenderVaryings i) : SV_Target
 {
     // Normalize inputs.
     float3 normal   = normalize(i.normal);
-    float3 lightDir = normalize(lightDirection);
+    float3 lightDir = dot(lightDirection, lightDirection) > 0.000001
+        ? normalize(lightDirection)
+        : float3(0.0, 1.0, 0.0);
 
     // View direction (camera looking down -Z in orthographic).
-    float3 viewDir = float3(0.0, 0.0, 1.0);
+    float3 viewDir = normalize(i.viewDir);
 
     // Ambient lighting.
     float3 ambient = ambientColor * meshColor;
@@ -276,13 +186,18 @@ float4 frag_render(MeshRenderVaryings i) : SV_Target
     float3 diffuse = diffuseColor * diffuseFactor * meshColor * diffuseIntensity;
 
     // Specular lighting (Blinn-Phong).
-    float3 halfDir = normalize(lightDir + viewDir);
-    float specAngle = max(dot(halfDir, normal), 0.0);
-    float specularFactor = pow(specAngle, shininess);
+    float3 halfVector = lightDir + viewDir;
+    float specularFactor = 0.0;
+    if (dot(halfVector, halfVector) > 0.000001)
+    {
+        float specAngle = max(dot(normalize(halfVector), normal), 0.0);
+        if (specAngle > 0.0) specularFactor = pow(specAngle, shininess);
+    }
     float3 specular = specularColor * specularFactor * specularIntensity;
 
     // Fresnel rim lighting.
-    float rim = pow(1.0 - max(dot(normal, viewDir), 0.0), rimPower);
+    float rimBase = max(1.0 - max(dot(normal, viewDir), 0.0), 0.0);
+    float rim = rimBase > 0.0 ? pow(rimBase, rimPower) : 0.0;
     float3 rimLight = float3(rim, rim, rim) * rimIntensity;
 
     // Combine lighting.

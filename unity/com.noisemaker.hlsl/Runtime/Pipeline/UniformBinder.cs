@@ -16,6 +16,7 @@
 // String uniforms are member-enum names already resolved to ints upstream; if a
 // raw string survives it is skipped (cannot bind a string to a shader).
 
+using System;
 using UnityEngine;
 using Noisemaker.Hlsl.Compiler.Graph;
 
@@ -62,6 +63,136 @@ namespace Noisemaker.Hlsl
         private static readonly int IdAspectInv       = Shader.PropertyToID("_NM_AspectInv");
         private static readonly int IdInvFullRes      = Shader.PropertyToID("_NM_InvFullRes");
         private static readonly int IdFrame           = Shader.PropertyToID("_NM_Frame");
+        private static readonly int IdViewMatrix = Shader.PropertyToID("_NM_ViewMatrix");
+        private static readonly int IdProjectionMatrix = Shader.PropertyToID("_NM_ProjectionMatrix");
+        private static readonly int IdInverseViewProjection = Shader.PropertyToID("_NM_InverseViewProjection");
+        private static readonly int IdViewPosition = Shader.PropertyToID("_NM_ViewPosition");
+        private static readonly int IdViewNear = Shader.PropertyToID("_NM_ViewNear");
+        private static readonly int IdViewFar = Shader.PropertyToID("_NM_ViewFar");
+        private static readonly int IdViewTanHalfFov = Shader.PropertyToID("_NM_ViewTanHalfFov");
+        private static readonly int IdViewOrthoHeight = Shader.PropertyToID("_NM_ViewOrthoHeight");
+        private static readonly int IdViewClipDepthScale = Shader.PropertyToID("_NM_ViewClipDepthScale");
+
+        private static readonly ProgramCameraSpec DefaultCamera = new ProgramCameraSpec();
+        private static readonly UniformSpec CameraPositionRange = new UniformSpec { Min = -100, Max = 100 };
+        private static readonly UniformSpec CameraUpRange = new UniformSpec { Min = -1, Max = 1 };
+        private static readonly UniformSpec CameraFovRange = new UniformSpec { Min = 1, Max = 179 };
+        private static readonly UniformSpec CameraHeightRange = new UniformSpec { Min = 0.01, Max = 100 };
+        private static readonly UniformSpec CameraDepthRange = new UniformSpec { Min = 0.0001, Max = 10000 };
+
+        internal void SetProgramCamera(ProgramCameraSpec camera, int width, int height,
+            float fullWidth, float fullHeight, float tileX, float tileY, float time)
+        {
+            camera ??= DefaultCamera;
+            Vector3 CameraVector(string field, double[] literal, UniformSpec range)
+            {
+                if (literal == null || literal.Length != 3)
+                    throw new InvalidOperationException("ERR_CAMERA_REFUSED");
+                return new Vector3(
+                    (float)CameraValue(camera, field, 0, literal[0], range, time),
+                    (float)CameraValue(camera, field, 1, literal[1], range, time),
+                    (float)CameraValue(camera, field, 2, literal[2], range, time));
+            }
+
+            var eye = CameraVector("pos", camera.Pos, CameraPositionRange);
+            var target = CameraVector("target", camera.Target, CameraPositionRange);
+            var up = CameraVector("up", camera.Up, CameraUpRange);
+            double fov = CameraValue(camera, "fov", 0, camera.Fov, CameraFovRange, time);
+            double orthoHeight = CameraValue(camera, "height", 0, camera.Height, CameraHeightRange, time);
+            double near = CameraValue(camera, "near", 0, camera.Near, CameraDepthRange, time);
+            double far = CameraValue(camera, "far", 0, camera.Far, CameraDepthRange, time);
+            if (!Finite(eye) || !Finite(target) || !Finite(up) || eye.Equals(target) ||
+                !double.IsFinite(fov) || fov <= 0 || fov > 179 ||
+                !float.IsFinite((float)orthoHeight) || orthoHeight <= 0 ||
+                !float.IsFinite((float)near) || !float.IsFinite((float)far) || near <= 0 || far <= near)
+                throw new InvalidOperationException("ERR_CAMERA_REFUSED");
+
+            Matrix4x4 view = BuildView(eye, target, up);
+            double tanHalfFov = Math.Tan(fov * Math.PI / 360);
+            double halfHeight = near * tanHalfFov;
+            double halfWidth = halfHeight * ((double)fullWidth / fullHeight);
+            double left = -halfWidth + 2 * halfWidth * tileX / fullWidth;
+            double rightEdge = -halfWidth + 2 * halfWidth * (tileX + width) / fullWidth;
+            double bottom = -halfHeight + 2 * halfHeight * tileY / fullHeight;
+            double top = -halfHeight + 2 * halfHeight * (tileY + height) / fullHeight;
+            var projection = new Matrix4x4
+            {
+                m00 = (float)(2 * near / (rightEdge - left)),
+                m02 = (float)((rightEdge + left) / (rightEdge - left)),
+                m11 = (float)(2 * near / (top - bottom)),
+                m12 = (float)((top + bottom) / (top - bottom)),
+                m22 = (float)((far + near) / (near - far)),
+                m23 = (float)(2 * near * far / (near - far)),
+                m32 = -1f
+            };
+            var inverseViewProjection = (projection * view).inverse;
+            if (!Finite(view) || !Finite(projection) || !Finite(inverseViewProjection) ||
+                projection.m00 == 0 || projection.m11 == 0 || projection.m23 == 0)
+                throw new InvalidOperationException("ERR_CAMERA_REFUSED");
+
+            Shader.SetGlobalMatrix(IdViewMatrix, view);
+            Shader.SetGlobalMatrix(IdProjectionMatrix, projection);
+            Shader.SetGlobalMatrix(IdInverseViewProjection, inverseViewProjection);
+            Shader.SetGlobalVector(IdViewPosition, new Vector4(eye.x, eye.y, eye.z, 0f));
+            Shader.SetGlobalFloat(IdViewNear, (float)near);
+            Shader.SetGlobalFloat(IdViewFar, (float)far);
+            Shader.SetGlobalFloat(IdViewTanHalfFov, (float)tanHalfFov);
+            Shader.SetGlobalFloat(IdViewOrthoHeight, (float)orthoHeight);
+            Shader.SetGlobalFloat(IdViewClipDepthScale, SystemInfo.usesReversedZBuffer ? -0.5f : 0.5f);
+        }
+
+        private double CameraValue(ProgramCameraSpec camera, string name, int index, double literal,
+            UniformSpec range, float time)
+        {
+            if (!camera.Bindings.TryGetValue(name, out JsonValue[] bindings) ||
+                bindings == null || index >= bindings.Length || bindings[index] == null)
+                return literal;
+            return Automation.Evaluate(bindings[index], time, range, MidiState, AudioState, WallTimeMilliseconds);
+        }
+
+        private static Matrix4x4 BuildView(Vector3 eye, Vector3 target, Vector3 up)
+        {
+            double x = (double)eye.x - target.x;
+            double y = (double)eye.y - target.y;
+            double z = (double)eye.z - target.z;
+            var view = Matrix4x4.identity;
+            if (Math.Abs(x) < 1e-6 && Math.Abs(y) < 1e-6 && Math.Abs(z) < 1e-6)
+                return view;
+
+            double length = Math.Sqrt(x * x + y * y + z * z);
+            var backward = new Vector3((float)(x / length), (float)(y / length), (float)(z / length));
+            if (up.Equals(Vector3.zero)) up = Vector3.up;
+            var right = Vector3.Cross(up, backward);
+            if (right.Equals(Vector3.zero))
+            {
+                up = up.x == 0 && up.y == 0 ? Vector3.up : Vector3.forward;
+                right = Vector3.Cross(up, backward);
+            }
+            double rightLength = Math.Sqrt((double)right.x * right.x + (double)right.y * right.y + (double)right.z * right.z);
+            right = new Vector3((float)(right.x / rightLength), (float)(right.y / rightLength), (float)(right.z / rightLength));
+            var viewUp = Vector3.Cross(backward, right);
+            view.SetRow(0, ViewRow(right, eye));
+            view.SetRow(1, ViewRow(viewUp, eye));
+            view.SetRow(2, ViewRow(backward, eye));
+            return view;
+        }
+
+        private static Vector4 ViewRow(Vector3 axis, Vector3 eye)
+        {
+            return new Vector4(axis.x, axis.y, axis.z, -Vector3.Dot(axis, eye));
+        }
+
+        private static bool Finite(Vector3 value)
+        {
+            return float.IsFinite(value.x) && float.IsFinite(value.y) && float.IsFinite(value.z);
+        }
+
+        private static bool Finite(Matrix4x4 matrix)
+        {
+            for (int index = 0; index < 16; index++)
+                if (!float.IsFinite(matrix[index])) return false;
+            return true;
+        }
 
         // Set the per-frame engine globals. Use SetGlobal* so the #define-aliased
         // bare names resolve in every effect shader regardless of MPB.

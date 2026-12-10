@@ -15,6 +15,7 @@
 // Pure C#, no UnityEngine.
 
 using System.Collections.Generic;
+using Noisemaker.Hlsl.Compiler.Graph;
 
 namespace Noisemaker.Hlsl.Compiler
 {
@@ -108,5 +109,6 @@ namespace Noisemaker.Hlsl.Compiler
         public string Render { get; set; }            // ast.render.name ?? null
         public List<string> SearchNamespaces { get; set; } = new List<string>();
         public string Shaders { get; set; }           // optional `shaders <version>` pragma value
+        internal ProgramCameraSpec Camera { get; set; }
     }
 }

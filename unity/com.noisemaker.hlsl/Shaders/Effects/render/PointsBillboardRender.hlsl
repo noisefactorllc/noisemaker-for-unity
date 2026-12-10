@@ -95,12 +95,9 @@ float pointSize;        // globals.pointSize      default 8
 float sizeVariation;    // globals.sizeVariation  default 0
 float rotationVar;      // globals.rotationVar    default 0 (alias rotationVariation)
 float seed;             // globals.seed           default 42 (typed int; injected as float)
-float rotateX;          // globals.rotateX        default 0.3
-float rotateY;          // globals.rotateY        default 0
-float rotateZ;          // globals.rotateZ        default 0
-float viewScale;        // globals.viewScale      default 0.8
-float posX;             // globals.posX           default 0
-float posY;             // globals.posY           default 0
+float3 rotation;
+float3 translation;
+float zoom;
 float intensity;        // globals.intensity      default 75
 float inputIntensity;   // globals.inputIntensity default 10.15
 // VIEW_MODE/BLEND_MODE/BLUR_LAYER (reference 0ed489ec): the deposit/depthKeys
@@ -115,8 +112,6 @@ int   BLUR_LAYER;
 int   viewMode;          // diffuse pass only — see comment above
 int   blendMode;         // diffuse + blend passes only — see comment above
 // NEW this round: perspective camera + distance fade + aperture defocus params.
-float posZ;               // globals.posZ               default 0
-float fieldOfView;        // globals.fieldOfView        default 60
 float sizeDistance;       // globals.sizeDistance       default 0
 float brightnessDistance; // globals.brightnessDistance default 0
 float aperture;           // globals.aperture           default 0
@@ -306,78 +301,40 @@ PBRDepositVaryings vert_deposit(uint vertexID : SV_VertexID)
         return o;
     }
 
-    float2 clipPos;
-    // NEW this round: camera-distance state feeds sizeFade/brightnessFade/blur.
-    float cameraDepth = 80.0;
+    float2 clipPos = pos.xy * 2.0 - 1.0;
+    float cameraDepth = 0.0;
     float cameraDistance = 0.0;
     float projectedScale = 1.0;
-
-    if (VIEW_MODE == 0)
+    if (VIEW_MODE != 0)
     {
-        // 2D mode: positions are normalized 0..1. No Y flip (golden rule #1).
-        clipPos = pos.xy * 2.0 - 1.0;
-    }
-    else
-    {
-        // 3D mode: rotate world coordinates before camera projection.
         float3 p = pos.xyz;
-
-        // Detect a 2D system (coords in 0-1) vs a 3D attractor (coords ±40).
-        // VIEW_MODE == 1 gated (reference 0ed489ec): perspective (2) always uses
-        // the raw world position, never the recentered-2D-system heuristic.
-        bool is2DSystem = VIEW_MODE == 1 && abs(p.z) < 1.0 && p.x >= 0.0 && p.x <= 1.0 && p.y >= 0.0 && p.y <= 1.0;
-
+        bool is2DSystem = VIEW_MODE == 1 && abs(p.z) < 1.0 &&
+            p.x >= 0.0 && p.x <= 1.0 && p.y >= 0.0 && p.y <= 1.0;
         if (is2DSystem)
-        {
-            p = float3(p.x - 0.5, p.y - 0.5, 0.0);
-        }
+            p = float3(p.xy - 0.5, 0.0);
 
-        // Rotation around X axis.
-        float cosX = cos(rotateX);
-        float sinX = sin(rotateX);
-        p = float3(p.x, p.y * cosX - p.z * sinX, p.y * sinX + p.z * cosX);
-
-        // Rotation around Y axis.
-        float cosY = cos(rotateY);
-        float sinY = sin(rotateY);
-        p = float3(p.x * cosY + p.z * sinY, p.y, -p.x * sinY + p.z * cosY);
-
-        // Rotation around Z axis.
-        float cosZ = cos(rotateZ);
-        float sinZ = sin(rotateZ);
-        p = float3(p.x * cosZ - p.y * sinZ, p.x * sinZ + p.y * cosZ, p.z);
-
-        // Apply X/Y/Z offset after rotation.
-        p.x = p.x + posX;
-        p.y = p.y + posY;
-        p.z = p.z + posZ;
-        cameraDepth = 80.0 - p.z;
-        cameraDistance = length(float3(p.xy, cameraDepth));
-
-        // Perspective (VIEW_MODE == 2, NEW reference 0ed489ec). Camera at Z=80
-        // looking down -Z. Reject the near plane before division.
+        float3 world = NMRotateWorld(p / 40.0, rotation) + translation;
+        float3 view = mul(_NM_ViewMatrix, float4(world, 1.0)).xyz;
+        cameraDepth = -view.z;
+        cameraDistance = length(view);
         if (VIEW_MODE == 2)
         {
-            if (cameraDepth <= 0.1)
+            if (cameraDepth <= 0.0025)
             {
                 o.positionCS = float4(2.0, 2.0, 0.0, 1.0);
-                o.color      = float4(0.0, 0.0, 0.0, 0.0);
-                o.spriteUV   = float2(0.0, 0.0);
+                o.color = float4(0.0, 0.0, 0.0, 0.0);
+                o.spriteUV = float2(0.0, 0.0);
                 return o;
             }
-            float focalLength = 1.0 / tan(clamp(fieldOfView, 10.0, 150.0) * 0.00872664626);
-            clipPos = p.xy * focalLength * viewScale / cameraDepth;
-            clipPos.x = clipPos.x * resolution.y / resolution.x;
-            projectedScale = 80.0 * focalLength * viewScale / (1.732050808 * cameraDepth);
-        }
-        else if (is2DSystem)
-        {
-            clipPos = p.xy * 3.5 * viewScale;
+            clipPos = view.xy / (cameraDepth * _NM_ViewTanHalfFov * float2(aspectRatio, 1.0));
+            projectedScale = 2.0 * zoom / (_NM_ViewTanHalfFov * 1.732050808 * cameraDepth);
         }
         else
         {
-            clipPos = p.xy / 40.0 * viewScale;
+            float2 viewXY = is2DSystem ? view.xy * 140.0 : view.xy;
+            clipPos = 2.0 * viewXY / (_NM_ViewOrthoHeight * float2(aspectRatio, 1.0));
         }
+        clipPos *= zoom;
     }
 
     // Per-particle size variation (seeded deterministic).
@@ -393,7 +350,7 @@ PBRDepositVaryings vert_deposit(uint vertexID : SV_VertexID)
     {
         if (sizeDistance > 0.0) sizeFade = 1.0 - smoothstep(0.0, sizeDistance, cameraDistance);
         if (brightnessDistance > 0.0) brightnessFade = 1.0 - smoothstep(0.0, brightnessDistance, cameraDistance);
-        blurPixels = min(32.0, aperture * abs(cameraDepth - focalDistance) / max(abs(cameraDepth), 0.1));
+        blurPixels = min(32.0, aperture * abs(cameraDepth - focalDistance) / max(abs(cameraDepth), 0.0025));
     }
     float baseSize = pointSize * sizeMultiplier * projectedScale;
     // Textured blur integrates nodes across the whole source square. A
@@ -420,10 +377,9 @@ PBRDepositVaryings vert_deposit(uint vertexID : SV_VertexID)
 
     // Per-particle rotation (seeded deterministic).
     float rotationNoise = pbr_hash((float)particleID + 1234.5);
-    float rotation      = (rotationVar / 100.0) * rotationNoise * 6.283185; // 0..2pi
+    float spriteAngle = (rotationVar / 100.0) * rotationNoise * 6.283185; // 0..2pi
 
-    // Convert pixel size to clip-space units. resolution == render-target size.
-    float2 pixelToClip = 2.0 / resolution;
+    float2 pixelToClip = 2.0 / fullResolution;
     float  halfSize    = finalSize * 0.5;
     float2 sizeClip    = halfSize * pixelToClip;
 
@@ -439,8 +395,8 @@ PBRDepositVaryings vert_deposit(uint vertexID : SV_VertexID)
     float2 offset = offsets[vertexInQuad];
 
     // Apply rotation to offset.
-    float cosR = cos(rotation);
-    float sinR = sin(rotation);
+    float cosR = cos(spriteAngle);
+    float sinR = sin(spriteAngle);
     float2 rotatedOffset = float2(
         offset.x * cosR - offset.y * sinR,
         offset.x * sinR + offset.y * cosR
@@ -449,15 +405,15 @@ PBRDepositVaryings vert_deposit(uint vertexID : SV_VertexID)
     // Scale offset and add to center position.
     float2 finalPos = clipPos + rotatedOffset * sizeClip;
 
-    // Y-orientation parity (CRITICAL): like PointsRender.vert_deposit, this custom
-    // billboard vertex stage MUST counter-flip clip.y by _ProjectionParams.x so the
-    // scattered quads store in the SAME orientation as the fullscreen diffuse/copy/
-    // blend passes (NMVertFullscreen). Without it the deposited billboards land
-    // vertically MIRRORED vs the GLSL golden, so the composited trail/output renders
-    // upside-down. The sprite SDF shapes (circle/ring/square/diamond) and the radial
-    // "soft" falloff are Y-symmetric, so counter-flipping the quad position alone
-    // reproduces the golden. See NMFullscreen.hlsl + PointsRender.hlsl.
-    o.positionCS = float4(finalPos.x, finalPos.y * _ProjectionParams.x, 0.0, 1.0);
+    if (VIEW_MODE == 0)
+    {
+        float2 tileScale = fullResolution / resolution;
+        float2 tileShift = (fullResolution - 2.0 * tileOffset - resolution) / resolution;
+        float2 tilePosition = finalPos * tileScale + tileShift;
+        o.positionCS = float4(tilePosition.x, tilePosition.y * _ProjectionParams.x, 0.0, 1.0);
+    }
+    else
+        o.positionCS = NMViewImageClip(finalPos);
     o.color      = col * brightnessFade * layerWeight;
 
     // Sprite UV coordinates (0..1 range), padded for the blur kernel's support.
@@ -669,11 +625,8 @@ float4 frag_depthKeys(NMVaryings i) : SV_Target
     {
         p = float3(p.xy - 0.5, 0.0);
     }
-    p = float3(p.x, p.y * cos(rotateX) - p.z * sin(rotateX), p.y * sin(rotateX) + p.z * cos(rotateX));
-    p = float3(p.x * cos(rotateY) + p.z * sin(rotateY), p.y, -p.x * sin(rotateY) + p.z * cos(rotateY));
-    // Ascending negative camera depth gives back-to-front draw order.
-    // Original slot breaks ties and retains per-particle identity.
-    float depth = p.z + posZ - 80.0;
+    float3 world = NMRotateWorld(p / 40.0, rotation) + translation;
+    float depth = mul(_NM_ViewMatrix, float4(world, 1.0)).z;
     // A non-finite key breaks the merge ordering and can duplicate valid IDs.
     float key = (pos.w >= 0.5 && abs(depth) <= 3.402823466e38) ? depth : 3.402823466e38;
     return float4(key, (float)(coord.y * dims.x + coord.x), 0.0, 1.0);

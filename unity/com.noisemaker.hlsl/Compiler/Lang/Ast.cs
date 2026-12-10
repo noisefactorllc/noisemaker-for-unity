@@ -109,7 +109,6 @@ namespace Noisemaker.Hlsl.Compiler
         public NamespaceMeta Namespace { get; set; }               // always present
         public ShadersDirective Shaders { get; set; }              // optional `shaders <version>` pragma
         public MigrationDirective Migration { get; set; }
-        public List<ChainStatementNode> CameraStatements { get; set; }
     }
 
     // ---- Statements (reference/01 §6.2) --------------------------------------

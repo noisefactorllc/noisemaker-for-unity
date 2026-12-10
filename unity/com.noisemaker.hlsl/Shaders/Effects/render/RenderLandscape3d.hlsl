@@ -63,14 +63,8 @@ float  specularIntensity;   // globals.specularIntensity default 0.12
 float3 bgColor;              // globals.bgColor           default (0.025,0.045,0.075)
 float  bgAlpha;              // globals.bgAlpha           default 1
 int    VIEW_MODE;            // globals.viewMode (define) default 1 (ortho)
-float  rotateX;              // globals.rotateX           default 0.3
-float  rotateY;              // globals.rotateY           default 0
-float  rotateZ;              // globals.rotateZ           default 0
-float  viewScale;            // globals.viewScale         default 0.8
-float  posX;                 // globals.posX              default 0
-float  posY;                 // globals.posY              default 0
-float  posZ;                 // globals.posZ              default 0
-float  fieldOfView;          // globals.fieldOfView       default 60
+float3 rotation;
+float3 translation;
 
 int2 land_atlasTexel(int3 p)
 {
@@ -249,23 +243,23 @@ float3 land_exposedFace(int3 cell, bool3 crossed, int3 toward, float3 normal)
     return normal;
 }
 
-// Inverse of the billboard renderer's X -> Y -> Z rotation.
-float3 land_inverseRotation(float3 inputVec)
-{
-    float3 c = cos(float3(rotateX, rotateY, rotateZ));
-    float3 s = sin(float3(rotateX, rotateY, rotateZ));
-    float3 p = float3(inputVec.x * c.z + inputVec.y * s.z, -inputVec.x * s.z + inputVec.y * c.z, inputVec.z);
-    p = float3(p.x * c.y - p.z * s.y, p.y, p.x * s.y + p.z * c.y);
-    return float3(p.x, p.y * c.x + p.z * s.x, -p.y * s.x + p.z * c.x);
+// Error of the product a * b against its rounded value p (Dekker).
+float land_productError(float a, float b, float p) {
+    float sa = NMViewPin(4097.0 * a);
+    float ah = NMViewPin(sa - NMViewPin(sa - a));
+    float al = a - ah;
+    float sb = NMViewPin(4097.0 * b);
+    float bh = NMViewPin(sb - NMViewPin(sb - b));
+    float bl = b - bh;
+    return NMViewPin(NMViewPin(NMViewPin(NMViewPin(ah * bh) - p) + NMViewPin(ah * bl)) + NMViewPin(al * bh)) + NMViewPin(al * bl);
 }
 
-float3 land_forwardRotation(float3 inputVec)
-{
-    float3 c = cos(float3(rotateX, rotateY, rotateZ));
-    float3 s = sin(float3(rotateX, rotateY, rotateZ));
-    float3 p = float3(inputVec.x, inputVec.y * c.x - inputVec.z * s.x, inputVec.y * s.x + inputVec.z * c.x);
-    p = float3(p.x * c.y + p.z * s.y, p.y, -p.x * s.y + p.z * c.y);
-    return float3(p.x * c.z - p.y * s.z, p.x * s.z + p.y * c.z, p.z);
+// Correctly rounded binary32 division, matching across GLSL and WGSL backends.
+float land_divRound(float a, float b) {
+    float q = NMViewPin(a / b);
+    float p = NMViewPin(q * b);
+    float r = NMViewPin(NMViewPin(a - p) - land_productError(q, b, p));
+    return NMViewPin(q + NMViewPin(r / b));
 }
 
 struct LandscapeOutput
@@ -274,18 +268,29 @@ struct LandscapeOutput
     float4 geoOut;
 };
 
-LandscapeOutput land_renderPerspective(float2 uv)
+LandscapeOutput land_renderView(float2 uv)
 {
     LandscapeOutput result;
     result.fragColor = float4(bgColor * bgAlpha, bgAlpha);
     result.geoOut = float4(0.5, 0.5, 1.0, 1.0);
     float size = (float)volumeSize;
-    float focalLength = 1.0 / tan(clamp(fieldOfView, 10.0, 150.0) * 0.00872664626);
-    // The volume spans [-40,40]. Position follows rotation; camera Z is 80.
-    float3 origin = (land_inverseRotation(float3(-posX, -posY, 80.0 - posZ)) / 80.0 + 0.5) * size;
-    float2 framedUv = (uv + float2(panX, panY)) / max(zoom, 0.001);
-    float3 cameraRay = float3(framedUv * 2.0 / (focalLength * max(viewScale, 0.001)), -1.0);
-    float3 direction = land_inverseRotation(cameraRay) * (size / 80.0);
+    float scale = max(zoom, 0.0001);
+    float2 framed = float2(land_divRound(NMViewPin(uv.x + panX), scale),
+        land_divRound(NMViewPin(uv.y + panY), scale));
+    float3 viewRay = float3(0.0, 0.0, -1.0);
+    float3 worldOrigin = _NM_ViewPosition;
+    if (VIEW_MODE == 2)
+        viewRay.xy = NMViewPin3(float3(framed * NMViewPin(2.0 * _NM_ViewTanHalfFov), 0.0)).xy;
+    else
+        worldOrigin = NMViewPin3(_NM_ViewPosition + NMViewToWorld(float3(
+            NMViewPin(framed.x * _NM_ViewOrthoHeight), NMViewPin(framed.y * _NM_ViewOrthoHeight), 0.0)));
+    float3 worldRay = NMViewToWorld(viewRay);
+    float3 degrees = NMViewPin3(radians(rotation) * 57.29577951308232);
+    float3 origin = NMViewPin3(NMViewPin3(NMViewPin3(
+        NMViewInverseRotateDegrees(NMViewPin3(worldOrigin - translation), degrees) * 0.5) + 0.5) * size);
+    float3 objectRay = NMViewInverseRotateDegrees(worldRay, degrees);
+    float3 direction = NMViewPin3(objectRay * (size / 80.0));
+    float3 worldDirection = NMViewPin3(objectRay * (0.5 * size));
     float3 nearT = float3(-1e30, -1e30, -1e30);
     float3 farT = float3(1e30, 1e30, 1e30);
     float3 delta = float3(1e30, 1e30, 1e30);
@@ -293,17 +298,17 @@ LandscapeOutput land_renderPerspective(float2 uv)
     [unroll]
     for (int axis = 0; axis < 3; axis++)
     {
-        if (abs(direction[axis]) < 1e-8)
+        if (abs(worldDirection[axis]) < 1e-8)
         {
             if (origin[axis] < 0.0 || origin[axis] >= size) { return result; }
         }
         else
         {
-            float a = -origin[axis] / direction[axis];
-            float b = (size - origin[axis]) / direction[axis];
+            float a = land_divRound(-origin[axis], direction[axis]);
+            float b = land_divRound(NMViewPin(size - origin[axis]), direction[axis]);
             nearT[axis] = min(a, b);
             farT[axis] = max(a, b);
-            delta[axis] = 1.0 / abs(direction[axis]);
+            delta[axis] = land_divRound(1.0, abs(direction[axis]));
             stepDir[axis] = (direction[axis] > 0.0) ? 1 : -1;
         }
     }
@@ -311,7 +316,7 @@ LandscapeOutput land_renderPerspective(float2 uv)
     float leave = min(min(farT.x, farT.y), farT.z);
     float distance = max(enter, 0.1);
     if (distance >= leave) { return result; }
-    int3 cell = clamp((int3)floor(origin + direction * distance + (float3)stepDir * 0.0001), int3(0, 0, 0), (int3)(volumeSize - 1));
+    int3 cell = clamp((int3)floor(NMViewPin3(NMViewPin3(origin + NMViewPin3(direction * distance)) + (float3)stepDir * 0.0001)), int3(0, 0, 0), (int3)(volumeSize - 1));
     float3 nextT = float3(1e30, 1e30, 1e30);
     [unroll]
     for (int axis2 = 0; axis2 < 3; axis2++)
@@ -319,10 +324,10 @@ LandscapeOutput land_renderPerspective(float2 uv)
         if (stepDir[axis2] != 0)
         {
             float boundary = (float)cell[axis2] + ((stepDir[axis2] > 0) ? 1.0 : 0.0);
-            nextT[axis2] = (boundary - origin[axis2]) / direction[axis2];
+            nextT[axis2] = land_divRound(NMViewPin(boundary - origin[axis2]), direction[axis2]);
         }
     }
-    float3 viewDirection = normalize(-cameraRay);
+    float3 viewDirection = normalize(-worldRay);
     float3 normal = normalize(-direction);
     if (enter >= 0.1)
     {
@@ -338,7 +343,7 @@ LandscapeOutput land_renderPerspective(float2 uv)
         if (hit.distance < 0.0) return result;
         float3 p = hit.position;
         if (hit.distance > distance) normal = land_isosurfaceNormal(p, normal);
-        float3 worldNormal = land_forwardRotation(normal);
+        float3 worldNormal = NMViewRotateDegrees(normal, degrees);
         result.fragColor = float4(land_lighting(land_sampleAtlasCoords(volumeCache, hit.coords, true).rgb, worldNormal, viewDirection), 1.0);
         result.geoOut = float4(worldNormal * 0.5 + 0.5, clamp(hit.distance / 320.0, 0.0, 1.0));
         return result;
@@ -352,7 +357,7 @@ LandscapeOutput land_renderPerspective(float2 uv)
         float density = analyticalGeo.Load(int3(atlas, 0)).a;
         if (density > 0.0 && density >= threshold)
         {
-            float3 worldNormal = land_forwardRotation(land_exposedFace(cell, crossed, stepDir, normal));
+            float3 worldNormal = NMViewRotateDegrees(land_exposedFace(cell, crossed, stepDir, normal), degrees);
             result.fragColor = float4(land_lighting(volumeCache.Load(int3(atlas, 0)).rgb, worldNormal, viewDirection), 1.0);
             result.geoOut = float4(worldNormal * 0.5 + 0.5, clamp(distance / 320.0, 0.0, 1.0));
             return result;
@@ -364,7 +369,7 @@ LandscapeOutput land_renderPerspective(float2 uv)
         else if (crossed.x) { normal.x = -(float)stepDir.x; }
         else { normal.z = -(float)stepDir.z; }
         cell += stepDir * (int3)crossed;
-        nextT += delta * (float3)crossed;
+        nextT = NMViewPin3(nextT + delta * (float3)crossed);
     }
     return result;
 }
@@ -380,77 +385,16 @@ struct Land_FragmentOutput
 
 Land_FragmentOutput frag_render(NMVaryings i)
 {
-    Land_FragmentOutput o;
-    o.color = float4(bgColor * bgAlpha, bgAlpha);
-    o.geoOut = float4(0.5, 0.5, 1.0, 1.0);
-    float2 fullRes = (fullResolution.x > 0.0) ? fullResolution : resolution;
+    float2 fullRes = fullResolution.x > 0.0 ? fullResolution : resolution;
     float2 fragCoord = NM_FragCoord(i);
-    float2 uv = (fragCoord + tileOffset - fullRes * 0.5) / fullRes.y;
-
-    // VIEW_MODE is a compile-time define (bare identifier); the inactive path
-    // is dead code eliminated only in the reference's shader-permutation
-    // model — this port keeps it as a runtime branch (PORTING-GUIDE).
-    if (VIEW_MODE == 2)
-    {
-        LandscapeOutput persp = land_renderPerspective(uv);
-        o.color = persp.fragColor;
-        o.geoOut = persp.geoOut;
-        return o;
-    }
-
-    float size = (float)volumeSize;
-    float aspect = fullRes.x / fullRes.y;
-    float span = max(1.6329931619, 1.4142135624 / aspect) * size * 1.08 / max(zoom, 0.001);
-    float3 right = float3(0.7071067812, 0.0, -0.7071067812);
-    float3 up = float3(-0.4082482905, 0.8164965809, -0.4082482905);
-    float3 origin = (float3)(size * 2.5) + right * (uv.x + panX) * span + up * (uv.y + panY) * span;
-
-    float3 nearT = origin - size;
-    float enter = max(max(nearT.x, nearT.y), nearT.z);
-    float leave = min(min(origin.x, origin.y), origin.z);
-    if (enter >= leave) { return o; }
-    float distance = max(enter, 0.0);
-    int3 cell = clamp((int3)floor(origin - (float3)(distance + 0.0001)), int3(0, 0, 0), (int3)(volumeSize - 1));
-    float3 nextT = origin - (float3)cell;
-    float3 normal = float3(0.0, 0.0, 1.0);
-    if (nearT.y >= nearT.x && nearT.y >= nearT.z) { normal = float3(0.0, 1.0, 0.0); }
-    else if (nearT.x >= nearT.z) { normal = float3(1.0, 0.0, 0.0); }
-
-    if (FILTERING == 0)
-    {
-        Land_IsoHit hit = land_traceIsosurface(origin, float3(-1.0, -1.0, -1.0), distance, leave);
-        if (hit.distance < 0.0) return o;
-        float3 p = hit.position;
-        if (hit.distance > distance) normal = land_isosurfaceNormal(p, normal);
-        o.color = float4(land_lighting(land_sampleAtlasCoords(volumeCache, hit.coords, true).rgb, normal, float3(0.5773502692, 0.5773502692, 0.5773502692)), 1.0);
-        o.geoOut = float4(normal * 0.5 + 0.5, clamp(hit.distance / (size * 4.0), 0.0, 1.0));
-        return o;
-    }
-
-    bool3 crossed = bool3(false, false, false);
-    [loop]
-    for (int step = 0; step < volumeSize * 3; step++)
-    {
-        if (any(cell < int3(0, 0, 0)) || distance >= leave) { break; }
-        int2 atlas = land_atlasTexel(cell);
-        float density = analyticalGeo.Load(int3(atlas, 0)).a;
-        if (density > 0.0 && density >= threshold)
-        {
-            normal = land_exposedFace(cell, crossed, int3(-1, -1, -1), normal);
-            float3 color = volumeCache.Load(int3(atlas, 0)).rgb;
-            o.color = float4(land_lighting(color, normal, float3(0.5773502692, 0.5773502692, 0.5773502692)), 1.0);
-            o.geoOut = float4(normal * 0.5 + 0.5, clamp(distance / (size * 4.0), 0.0, 1.0));
-            return o;
-        }
-        distance = min(min(nextT.x, nextT.y), nextT.z);
-        crossed = nextT <= distance;
-        if (crossed.y) { normal = float3(0.0, 1.0, 0.0); }
-        else if (crossed.x) { normal = float3(1.0, 0.0, 0.0); }
-        else { normal = float3(0.0, 0.0, 1.0); }
-        cell -= (int3)crossed;
-        nextT += (float3)crossed;
-    }
-    return o;
+    float2 uv = float2(
+        land_divRound(NMViewPin(NMViewPin(fragCoord.x + tileOffset.x) - NMViewPin(fullRes.x * 0.5)), fullRes.y),
+        land_divRound(NMViewPin(NMViewPin(fragCoord.y + tileOffset.y) - NMViewPin(fullRes.y * 0.5)), fullRes.y));
+    LandscapeOutput result = land_renderView(uv);
+    Land_FragmentOutput output;
+    output.color = result.fragColor;
+    output.geoOut = result.geoOut;
+    return output;
 }
 
 #endif // NM_EFFECT_RENDERLANDSCAPE3D_INCLUDED
