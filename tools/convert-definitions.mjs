@@ -124,8 +124,6 @@ function projectPass (pass) {
   out.inputs = pass.inputs || {}
   if (pass.uniforms !== undefined) out.uniforms = pass.uniforms
   out.outputs = pass.outputs || {}
-  // Pass-level viewport (volume effects size their render targets) and
-  // samplerTypes (compute-pass sampler declarations) are authority pass keys.
   if (pass.viewport !== undefined) out.viewport = pass.viewport
   if (pass.samplerTypes !== undefined) out.samplerTypes = pass.samplerTypes
   // Execution modifiers (mostly used by agent/compute effects).
