@@ -33,14 +33,6 @@
       "max_exceeded_channels": 7,
       "mechanism": "Sparse channel displacement sampling rounding ties."
     },
-    "filter__fibers": {
-      "max_abs_diff": 50,
-      "max_mean_abs_diff": 1.0,
-      "ssim_min": 0.9994,
-      "max_exceeded_pixels": 5600,
-      "max_exceeded_channels": 12300,
-      "mechanism": "Identical seeded worm paths; CPU round-stroke coverage and premultiplied byte compositing differ from software Canvas."
-    },
     "filter__rotate": {
       "max_abs_diff": 74.0,
       "max_mean_abs_diff": 0.011810302734375,
@@ -90,12 +82,13 @@
       "mechanism": "Slime-mold sensor steering feedback amplifies cross-backend rounding."
     },
     "render__pointsBillboardRender": {
-      "max_abs_diff": 2,
-      "max_mean_abs_diff": 6.2e-05,
+      "max_abs_diff": 4,
+      "max_mean_abs_diff": 0.0000762939453125,
       "ssim_min": 0.999999,
-      "max_exceeded_pixels": 2,
-      "max_exceeded_channels": 2,
-      "mechanism": "Sparse billboard raster coverage rounding ties."
+      "max_exceeded_pixels": 1,
+      "max_exceeded_channels": 1,
+      "allowed_exceeded_pixels": [[101, 33]],
+      "mechanism": "Float32 raster coverage at the antialiased edge of an orthographic star billboard."
     },
     "synth__newton": {
       "max_abs_diff": 249,

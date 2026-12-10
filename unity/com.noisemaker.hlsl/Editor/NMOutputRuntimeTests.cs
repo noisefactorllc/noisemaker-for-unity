@@ -851,7 +851,7 @@ namespace Noisemaker.Hlsl.Editor
         {
             PreloadPackageShaders();
             var effects = LoadEffectRegistry();
-            foreach (string effect in new[] { "scratches", "strayHair" })
+            foreach (string effect in new[] { "fibers", "scratches", "strayHair" })
             {
                 RenderGraph graph = Noisemaker.Hlsl.Compiler.DslCompiler.Compile(
                     "search synth, filter\nsolid(color: #2b2b2b)." + effect + "().write(o0)\nrender(o0)",

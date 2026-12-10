@@ -33,14 +33,6 @@
       "max_exceeded_channels": 3,
       "mechanism": "Sparse channel displacement sampling rounding ties."
     },
-    "filter__fibers": {
-      "max_abs_diff": 50,
-      "max_mean_abs_diff": 1.0,
-      "ssim_min": 0.9994,
-      "max_exceeded_pixels": 5600,
-      "max_exceeded_channels": 12300,
-      "mechanism": "Identical seeded worm paths; CPU round-stroke coverage and premultiplied byte compositing differ from software Canvas."
-    },
     "filter__rotate": {
       "max_abs_diff": 15.0,
       "max_mean_abs_diff": 0.00408935546875,
