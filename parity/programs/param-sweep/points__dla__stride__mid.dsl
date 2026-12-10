@@ -2,7 +2,7 @@ search points, synth, render
 
 perlin()
   .pointsEmit()
-  .dla(stride: 25.5)
+  .dla(stride: 26)
   .pointsRender()
   .write(o0)
 

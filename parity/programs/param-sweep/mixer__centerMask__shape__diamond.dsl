@@ -4,5 +4,5 @@ noise(ridges: true, colorMode: mono)
 .write(o0)
 
 noise(ridges: true)
-.centerMask(shape: diamond, tex: read(o0), mix: -75)
+.centerMask(shape: diamond, blendTex: read(o0), mix: -75)
 .write(o1)

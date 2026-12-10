@@ -1,4 +1,4 @@
-search points, synth, render
+search points, render, synth
 
 polygon(
   radius: 0.7,
@@ -11,7 +11,7 @@ perlin(ridges: true)
   .pointsEmit(stateSize: x64)
   .physical()
   .pointsBillboardRender(
-    density: 100, tex: read(o0),
+    density: 100, spriteTex: read(o0),
     pointSize: 40,
     sizeVariation: 50,
     rotationVar: 50

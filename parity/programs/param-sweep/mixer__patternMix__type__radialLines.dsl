@@ -4,5 +4,5 @@ noise(ridges: true, colorMode: mono)
 .write(o0)
 
 noise(ridges: true)
-.patternMix(type: radialLines, tex: read(o0))
+.patternMix(type: radialLines, blendTex: read(o0))
 .write(o1)

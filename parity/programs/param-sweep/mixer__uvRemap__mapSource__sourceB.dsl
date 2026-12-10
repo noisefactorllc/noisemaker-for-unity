@@ -4,5 +4,5 @@ pattern()
 .write(o0)
 
 noise(ridges: true)
-.uvRemap(mapSource: sourceB, tex: read(o0), scale: 25)
+.uvRemap(mapSource: sourceB, uvTex: read(o0), scale: 25)
 .write(o1)

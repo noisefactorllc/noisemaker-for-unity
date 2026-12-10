@@ -1,6 +1,6 @@
 search synth
 
-modPattern(repeat3: 2.5)
+modPattern(repeat3: 3)
   .write(o0)
 
 render(o0)

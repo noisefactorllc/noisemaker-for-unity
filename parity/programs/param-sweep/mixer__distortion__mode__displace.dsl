@@ -4,5 +4,5 @@ cell()
 .write(o0)
 
 noise(ridges: true)
-.distortion(mode: displace, tex: read(o0))
+.distortion(mode: displace, displacementTex: read(o0))
 .write(o1)

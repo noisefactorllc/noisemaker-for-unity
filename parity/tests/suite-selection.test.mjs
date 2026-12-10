@@ -65,8 +65,8 @@ test('classic effect shader changes include the Node shader regression', () => {
   )
 })
 
-test('entrypoint changes select the selector regression suite', () => {
-  assert.deepEqual(selectedSuites('scripts/test'), ['node'])
+test('entrypoint changes select the graph and sweep suites that use its authority pin', () => {
+  assert.deepEqual(selectedSuites('scripts/test'), ['node', 'graph', 'sweep'])
 })
 
 test('shards partition only suites exercised by changed paths', () => {

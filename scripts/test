@@ -74,11 +74,13 @@ want_suite() { # want_suite <name>: 0 when this invocation runs <name>
       # so only those unity paths select these suites.
       graph:unity/com.noisemaker.hlsl/Effects/* | graph:unity/com.noisemaker.hlsl/Compiler/* \
         | graph:tools/graphdump/* | graph:tools/export-graph.mjs \
-        | graph:parity/programs/* | graph:--selftest/* | graph:parity/graph-diff.py) hit=1 ;;
+        | graph:parity/programs/* | graph:--selftest/* | graph:parity/graph-diff.py \
+        | graph:scripts/test) hit=1 ;;
       sweep:unity/com.noisemaker.hlsl/Effects/* | sweep:unity/com.noisemaker.hlsl/Compiler/* \
         | sweep:parity/param-sweep.mjs | sweep:parity/param-sweep-verify.sh \
         | sweep:parity/programs/param-sweep/* \
-        | sweep:tools/graphdump/* | sweep:tools/export-graph.mjs) hit=1 ;;
+        | sweep:tools/graphdump/* | sweep:tools/export-graph.mjs \
+        | sweep:scripts/test) hit=1 ;;
     esac
     if [ "$hit" -eq 1 ]; then break; fi
   done < <(printf '%s\n' "$CHANGED_FILES")
@@ -102,7 +104,7 @@ fi
 # rendered-pixel gate parity/upstream-cases-verify.sh pins its own capture
 # authority separately.
 REFERENCE_REPO="https://github.com/noisefactorllc/noisemaker.git"
-REFERENCE_SHA="478f94eae7ebe34116dfc661ac52b373b884008b"
+REFERENCE_SHA="74aae7c5dd3a641a74131651a82104897d57e2dc"
 
 DOTNET_SDK_VERSION="10.0.401"
 NUMPY_VERSION="2.4.6"

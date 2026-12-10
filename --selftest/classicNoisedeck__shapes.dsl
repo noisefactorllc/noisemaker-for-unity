@@ -1,6 +1,6 @@
-search classicNoisedeck
+search synth
 
-shapes()
+shape()
   .write(o0)
 
 render(o0)

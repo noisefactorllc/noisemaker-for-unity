@@ -24,7 +24,20 @@
         "sanMarco": 8,
         "siegel": 2,
         "starfish": 9
-      }
+      },
+      "displayOrder": [
+        "manual",
+        "basilica",
+        "dendrite",
+        "douadyRabbit",
+        "doubleSpiral",
+        "dragonCurve",
+        "galaxy",
+        "lightning",
+        "sanMarco",
+        "siegel",
+        "starfish"
+      ]
     },
     "outputMode": {
       "type": "int",
@@ -161,5 +174,6 @@
       }
     }
   ],
-  "textures": {}
+  "textures": {},
+  "tiling": "exact"
 }

@@ -2,7 +2,7 @@ search points, synth, render
 
 perlin()
   .pointsEmit(stateSize: 512)
-  .buddhabrot(stateSize: 513)
+  .buddhabrot(stateSize: 257)
   .pointsRender(intensity: 99)
   .write(o0)
 

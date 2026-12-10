@@ -25,7 +25,6 @@ namespace Noisemaker.Hlsl.Compiler
         private struct Lifetime { public int Start; public int End; }
         private struct FreeSlot { public string Id; public int AvailableAfter; }
 
-        // reference/04 §1.1 analyzeLiveness.
         private static Dictionary<string, Lifetime> AnalyzeLiveness(IReadOnlyList<Pass> passes)
         {
             var lifetime = new Dictionary<string, Lifetime>();
@@ -49,10 +48,17 @@ namespace Noisemaker.Hlsl.Compiler
                 Pass pass = passes[index];
                 if (pass.Inputs != null)
                     foreach (string tex in pass.Inputs.Values) Touch(tex, index);
-                if (pass.Outputs != null)
-                    foreach (string tex in pass.Outputs.Values) Touch(tex, index);
+                foreach (string tex in PassOutputTextures(pass)) Touch(tex, index);
             }
             return lifetime;
+        }
+
+        private static IEnumerable<string> PassOutputTextures(Pass pass)
+        {
+            if (pass.Outputs != null)
+                foreach (string texId in pass.Outputs.Values) if (!string.IsNullOrEmpty(texId)) yield return texId;
+            if (pass.StorageTextures != null)
+                foreach (string texId in pass.StorageTextures.Values) if (!string.IsNullOrEmpty(texId)) yield return texId;
         }
 
         // reference/04 §1.2 allocateResources. Returns texId -> "phys_N".
@@ -67,47 +73,45 @@ namespace Noisemaker.Hlsl.Compiler
             {
                 Pass pass = passes[i];
 
-                // 1. Allocate outputs (definitions).
-                if (pass.Outputs != null)
+                foreach (string texId in PassOutputTextures(pass))
                 {
-                    foreach (string texId in pass.Outputs.Values)
+                    if (texId == null) continue;
+                    if (texId.StartsWith("global_") || allocations.ContainsKey(texId)) continue;
+
+                    int freeIdx = -1;
+                    for (int k = 0; k < freeList.Count; k++)
+                        if (freeList[k].AvailableAfter < i) { freeIdx = k; break; }
+
+                    if (freeIdx != -1)
                     {
-                        if (texId == null) continue;
-                        if (texId.StartsWith("global_")) continue;
-                        if (allocations.ContainsKey(texId)) continue;
-
-                        int freeIdx = -1;
-                        for (int k = 0; k < freeList.Count; k++)
-                            if (freeList[k].AvailableAfter < i) { freeIdx = k; break; }
-
-                        if (freeIdx != -1)
-                        {
-                            FreeSlot item = freeList[freeIdx];
-                            freeList.RemoveAt(freeIdx);
-                            allocations.Add(texId, item.Id);
-                        }
-                        else
-                        {
-                            string id = "phys_" + physicalCount++;
-                            allocations.Add(texId, id);
-                        }
+                        FreeSlot item = freeList[freeIdx];
+                        freeList.RemoveAt(freeIdx);
+                        allocations.Add(texId, item.Id);
+                    }
+                    else
+                    {
+                        string id = "phys_" + physicalCount++;
+                        allocations.Add(texId, id);
                     }
                 }
 
-                // 2. Release inputs (last uses).
+                var touched = new List<string>();
                 if (pass.Inputs != null)
+                    foreach (string inputId in pass.Inputs.Values)
+                        if (!string.IsNullOrEmpty(inputId) && !touched.Contains(inputId))
+                            touched.Add(inputId);
+                foreach (string texId in PassOutputTextures(pass))
+                    if (!touched.Contains(texId))
+                        touched.Add(texId);
+                foreach (string texId in touched)
                 {
-                    foreach (string texId in pass.Inputs.Values)
+                    if (texId.StartsWith("global_")) continue;
+                    Lifetime l;
+                    if (lifetime.TryGetValue(texId, out l) && l.End == i)
                     {
-                        if (texId == null) continue;
-                        if (texId.StartsWith("global_")) continue;
-                        Lifetime l;
-                        if (lifetime.TryGetValue(texId, out l) && l.End == i)
-                        {
-                            string physId;
-                            if (allocations.TryGetValue(texId, out physId))
-                                freeList.Add(new FreeSlot { Id = physId, AvailableAfter = i });
-                        }
+                        string physId;
+                        if (allocations.TryGetValue(texId, out physId))
+                            freeList.Add(new FreeSlot { Id = physId, AvailableAfter = i });
                     }
                 }
             }

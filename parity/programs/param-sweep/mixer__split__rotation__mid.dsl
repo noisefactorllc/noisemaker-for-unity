@@ -4,5 +4,5 @@ noise(ridges: true, colorMode: mono)
 .write(o0)
 
 noise(seed: 2, ridges: true)
-.split(rotation: 180, tex: read(o0), softness: 1)
+.split(rotation: 180, blendTex: read(o0), softness: 1)
 .write(o1)

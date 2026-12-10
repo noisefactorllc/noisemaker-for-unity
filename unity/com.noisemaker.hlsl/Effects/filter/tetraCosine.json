@@ -115,7 +115,7 @@
       }
     },
     "repeat": {
-      "type": "float",
+      "type": "int",
       "default": 1,
       "uniform": "repeat",
       "min": 0,
@@ -149,5 +149,7 @@
     }
   ],
   "textures": {},
-  "defaultProgram": "search filter, synth\n\nnoise()\n  .tetraCosine()\n  .write(o0)"
+  "defaultProgram": "search filter, synth\n\nnoise()\n  .tetraCosine()\n  .write(o0)",
+  "tiling": "exact",
+  "loopLevel": "exact"
 }

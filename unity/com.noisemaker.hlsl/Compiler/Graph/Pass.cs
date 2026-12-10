@@ -163,6 +163,7 @@ namespace Noisemaker.Hlsl.Compiler.Graph
         public bool RequiresLegacyAudio { get; set; }
         public string NodeId { get; set; }
         public string StateId { get; set; }
+        public OrderedMap<string, string> StorageTextures { get; set; }
         public int? StepIndex { get; set; }       // step.temp; null on final_blit
         public bool InheritsVolumeSize { get; set; }
         public bool InheritsStateSize { get; set; }

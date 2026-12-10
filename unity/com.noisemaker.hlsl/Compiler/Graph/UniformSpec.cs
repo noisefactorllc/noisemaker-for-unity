@@ -20,5 +20,7 @@ namespace Noisemaker.Hlsl.Compiler.Graph
         public string Type { get; set; }
         // True for conditional pass-selection int choices under 2.x (expander.js).
         public bool LegacyRound { get; set; }
+        public double[] MinArray { get; set; }
+        public double[] MaxArray { get; set; }
     }
 }

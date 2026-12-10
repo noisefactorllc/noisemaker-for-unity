@@ -4,5 +4,5 @@ noise(ridges: true, colorMode: mono)
 .write(o0)
 
 noise(ridges: true)
-.patternMix(invert: sourceA, tex: read(o0))
+.patternMix(invert: sourceA, blendTex: read(o0))
 .write(o1)

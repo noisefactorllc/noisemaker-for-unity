@@ -4,5 +4,5 @@ noise(ridges: true, colorMode: mono)
 .write(o0)
 
 noise(ridges: true)
-.shapeMask(posX: 1, tex: read(o0))
+.shapeMask(posX: 1, blendTex: read(o0))
 .write(o1)

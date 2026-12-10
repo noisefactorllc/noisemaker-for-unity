@@ -1,4 +1,4 @@
-search classicNoisedeck
+search synth
 
 noise()
   .write(o0)

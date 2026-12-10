@@ -32,24 +32,21 @@ CLASSIC_MANIFEST = ROOT / "parity" / "programs" / "classic-manifest.tsv"
 CLASSIC_EXCEPTIONS = ROOT / "parity" / "programs" / "classic-exceptions.json"
 CLASSIC_FIXTURES = {
     "classicNoisedeck__bitEffects",
-    "classicNoisedeck__caustic",
-    "classicNoisedeck__cellNoise",
-    "classicNoisedeck__coalesce",
     "classicNoisedeck__colorLab",
-    "classicNoisedeck__composite",
     "classicNoisedeck__effects",
     "classicNoisedeck__effectsCgaOob",
     "classicNoisedeck__fractal",
     "classicNoisedeck__glitch",
-    "classicNoisedeck__kaleido",
     "classicNoisedeck__kaleido__shadow_red",
     "classicNoisedeck__lensDistortion",
-    "classicNoisedeck__moodscape",
-    "classicNoisedeck__noise3d",
     "classicNoisedeck__shapeMixer",
     "classicNoisedeck__shapes",
     "classicNoisedeck__shapes3d",
-    "classicNoisedeck__splat",
+    "filter__cellRefract",
+    "filter__kaleido",
+    "filter__refract",
+    "mixer__coalesce",
+    "mixer__composite",
 }
 SYNTH_MANIFEST = ROOT / "parity" / "programs" / "synth-manifest.tsv"
 SYNTH_EXCEPTIONS = ROOT / "parity" / "programs" / "synth-exceptions.json"
@@ -885,7 +882,7 @@ class RepositoryClassicPolicyContractTests(unittest.TestCase):
             for line in CLASSIC_MANIFEST.read_text().splitlines()
             if line.strip() and not line.lstrip().startswith("#")
         ]
-        self.assertEqual(len(manifest_lines), 19)
+        self.assertEqual(len(manifest_lines), 16)
         self.assertTrue(all(len(parts) == 2 for parts in manifest_lines))
         self.assertEqual({parts[0] for parts in manifest_lines}, CLASSIC_FIXTURES)
         self.assertTrue(all((ROOT / parts[1]).is_file() for parts in manifest_lines))
@@ -932,7 +929,7 @@ class RepositoryClassicPolicyContractTests(unittest.TestCase):
         self.assertEqual(0, completed.returncode, completed.stderr)
         self.assertIsNotNone(report)
         assert report is not None
-        self.assertEqual({"PASS": 18, "ALLOWED_NEAR": 1}, report["counts"])
+        self.assertEqual({"PASS": 15, "ALLOWED_NEAR": 1}, report["counts"])
         self.assertEqual([], report["unused_exceptions"])
 
 
@@ -1505,7 +1502,7 @@ class EffectDefinitionSpecificationTests(unittest.TestCase):
     def test_registered_effect_definitions_satisfy_specification(self):
         definitions_dir = ROOT / "unity" / "com.noisemaker.hlsl" / "Effects"
         definitions = sorted(definitions_dir.glob("*/*.json"))
-        self.assertEqual(len(definitions), 210)
+        self.assertEqual(len(definitions), 203)
         for definition_path in definitions:
             with self.subTest(file=definition_path.name):
                 defn = json.loads(definition_path.read_text(encoding="utf-8"))

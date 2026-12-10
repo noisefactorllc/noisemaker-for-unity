@@ -4,5 +4,5 @@ noise(scaleX: 100, scaleY: 100)
 .write(o0)
 
 noise(ridges: true, colorMode: mono)
-.shadow(offsetY: 0, tex: read(o0))
+.shadow(offsetY: 0, blendTex: read(o0))
 .write(o1)

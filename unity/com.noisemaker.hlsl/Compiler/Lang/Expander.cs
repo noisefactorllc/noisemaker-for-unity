@@ -393,7 +393,7 @@ namespace Noisemaker.Hlsl.Compiler
                         : ClaimSizeParam(volumeSizeParam, true);
                     _currentVolumeSizeParam = _stepVolumeSizeParam;
                 }
-                _inheritsUpstreamStateSize = !_legacy1x && _currentParticlePipelineId != null && !createsParticleTextures && pipelineUniforms.ContainsKey("stateSize");
+                _inheritsUpstreamStateSize = _currentParticlePipelineId != null && !createsParticleTextures && pipelineUniforms.ContainsKey("stateSize");
 
                 if (createsParticleTextures)
                 {
@@ -637,9 +637,9 @@ namespace Noisemaker.Hlsl.Compiler
                 if (shouldScopeParams)
                 {
                     bool isPrivateTex = !texName.StartsWith("global_") || IsPrivateGlobal(texName);
-                    Func<string, bool, string> chainSizeParam = (scopedParam, inherit) =>
+                    Func<string, string> chainSizeParam = (scopedParam) =>
                     {
-                        if (particleScoped || inherit) return scopedParam;
+                        if (particleScoped) return scopedParam;
                         if (_stateKey != null && isPrivateTex)
                         {
                             string tail = "_" + scopeSuffix;
@@ -686,7 +686,7 @@ namespace Noisemaker.Hlsl.Compiler
                 if (uniform != null && dflt != null && dflt.Kind != JsonKind.Null)
                 {
                     bool resetOwnVol = uniform == "volumeSize" && _ownsVolumeSize;
-                    bool resetOwnState = !_legacy1x && uniform == "stateSize" && _createsParticleTextures;
+                    bool resetOwnState = uniform == "stateSize" && _createsParticleTextures;
                     if (resetOwnVol || resetOwnState || !pipe.ContainsKey(uniform))
                     {
                         UniformValue val = ResolveDefaultUniform(def, dflt);
@@ -1018,6 +1018,11 @@ namespace Noisemaker.Hlsl.Compiler
                                 Min = hasRange ? def.Get("min").AsNumber : 0,
                                 Max = hasRange ? def.Get("max").AsNumber : 0
                             });
+                        }
+                        else if (type == "vec3") {
+                            double[] min = Vec3Components(def, "min"), max = Vec3Components(def, "max");
+                            if (min != null && max != null)
+                                pass.UniformSpecs.Add(uniform, new UniformSpec { Type = "vec3", MinArray = min, MaxArray = max });
                         }
                     }
 
@@ -1799,7 +1804,7 @@ namespace Noisemaker.Hlsl.Compiler
         // chainSizeParam (texture dims only) maps the scoped name of every other param
         // dim, volumeSize excepted, to the name of the node that claims it.
         private Dim ScopeDimSpec(Dim d, string scopeSuffix, OrderedMap<string, string> scopedParamMap, string texName = null,
-                                 Func<string, bool, string> chainSizeParam = null)
+                                 Func<string, string> chainSizeParam = null)
         {
             if (d == null) return null;
             if (d.Kind == DimKind.Param && d.Param != null)
@@ -1810,23 +1815,18 @@ namespace Noisemaker.Hlsl.Compiler
                     if (!d.Inherit) scopedParamMap.Add("volumeSize", scopedVol);
                     return Dim.FromParam(scopedVol, d.ParamDefault, d.Multiply, d.Power, d.DefaultValue, d.Inherit);
                 }
-                bool inheritsEmitterStateSize = d.Param == "stateSize" && _currentParticlePipelineId != null &&
-                                                !_createsParticleTextures && texName != null &&
-                                                (_legacy1x ? !texName.StartsWith("global_") : true);
+                bool inheritsEmitterStateSize = d.Param == "stateSize" && _currentParticlePipelineId != null && !_createsParticleTextures && texName != null;
                 string dimensionScope = inheritsEmitterStateSize ? _currentParticlePipelineId : scopeSuffix;
                 string scoped = d.Param + "_" + dimensionScope;
                 if (!inheritsEmitterStateSize && chainSizeParam != null)
-                    scoped = chainSizeParam(scoped, d.Inherit);
-                // An inherited dimension reads the scope's value and never writes
-                // this effect's own value over it (2.x also preserves emitter stateSize;
-                // shaders 1 keeps 1.x overwrite behavior).
-                if (!d.Inherit && (_legacy1x || !inheritsEmitterStateSize)) scopedParamMap.Add(d.Param, scoped);
+                    scoped = chainSizeParam(scoped);
+                if (!inheritsEmitterStateSize) scopedParamMap.Add(d.Param, scoped);
                 return Dim.FromParam(scoped, d.ParamDefault, d.Multiply, d.Power, d.DefaultValue, d.Inherit);
             }
             if (d.Kind == DimKind.ScreenDivide && d.ScreenDivide != null)
             {
                 string scoped = d.ScreenDivide + "_" + scopeSuffix;
-                if (chainSizeParam != null) scoped = chainSizeParam(scoped, false);
+                if (chainSizeParam != null) scoped = chainSizeParam(scoped);
                 scopedParamMap.Add(d.ScreenDivide, scoped);
                 return Dim.FromScreenDivide(scoped, d.DefaultValue);
             }
@@ -2052,6 +2052,24 @@ namespace Noisemaker.Hlsl.Compiler
             if (v == Math.Floor(v) && !double.IsInfinity(v))
                 return ((long)v).ToString(CultureInfo.InvariantCulture);
             return v.ToString("R", CultureInfo.InvariantCulture);
+        }
+
+        private static double[] Vec3Components(JsonValue def, string key)
+        {
+            JsonValue v = def.Get(key);
+            if (v == null) return null;
+            if (v.Kind == JsonKind.Number) { double n = v.AsNumber; return new[] { n, n, n }; }
+            if (v.Kind == JsonKind.Array) {
+                List<JsonValue> items = v.AsArray;
+                if (items.Count != 3) return null;
+                double[] outv = new double[3];
+                for (int i = 0; i < 3; i++) {
+                    if (items[i].Kind != JsonKind.Number) return null;
+                    outv[i] = items[i].AsNumber;
+                }
+                return outv;
+            }
+            return null;
         }
     }
 }

@@ -1,3 +1,3 @@
 search synth, mixer
-testPattern(pattern: colorBars).applyMode(tex: solid(color: #804020)).write(o0)
+testPattern(pattern: colorBars).applyMode(blendTex: solid(color: #804020)).write(o0)
 render(o0)

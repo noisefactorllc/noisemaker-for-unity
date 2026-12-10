@@ -681,8 +681,8 @@ namespace CompilerContractTests
                         if (spec == null || spec.Kind != JsonKind.Object) continue;
                         Check(spec.Has("param") && spec.Get("param").AsString == "stateSize",
                             behavior + ": base color " + dim + " reads stateSize");
-                        Check(spec.Has("inherit") && spec.Get("inherit").AsBool,
-                            behavior + ": base color " + dim + " inherits the pipeline stateSize");
+                        Check(!spec.Has("inherit"),
+                            behavior + ": base color " + dim + " declares no inherit flag (stateSize inheritance is unconditional)");
                         Check(spec.Has("default") && spec.Get("default").AsNumber == 256,
                             behavior + ": base color " + dim + " falls back to 256 like pointsEmit's state");
                     }
@@ -3336,7 +3336,6 @@ namespace CompilerContractTests
             Pass fwdViewPass = volFwd.Passes.Find(p => p.EffectKey == "render.volView");
             Check(fwdViewPass != null && fwdViewPass.Uniforms.ContainsKey(expectedVolKey) && fwdViewPass.Uniforms[expectedVolKey].Number == 32.0, "forward-referenced read3d resolves _id_ volumeSize param and value");
 
-            // 10. 2.x emitter stateSize preservation across downstream particle behaviors vs shaders 1 legacy overwrite
             var regSt = new EffectRegistry();
             regSt.Register(JsonValue.Parse(
                 "{\"name\":\"emitSt\",\"namespace\":\"render\",\"func\":\"emitSt\"," +
@@ -3356,7 +3355,7 @@ namespace CompilerContractTests
             Check(!st2.Passes[2].InheritsStateSize && st2.Passes[2].Uniforms["stateSize"].Number == 256.0, "2.x second emitter resets own stateSize default=256");
             Check(st2.Passes[3].InheritsStateSize && st2.Passes[3].Uniforms["stateSize"].Number == 256.0, "2.x second behavior inherits 256");
             var st1 = Expander.Expand(Validator.Validate(Parser.Parse(Lexer.Lex("search render, points\nshaders 1\nemitSt(stateSize: 64).behSt().write(o0)\nrender(o0)"), regSt), regSt), regSt);
-            Check(!st1.Passes[1].InheritsStateSize && st1.Passes[1].Uniforms["stateSize"].Number == 512.0, "shaders 1 preserves 1.x downstream stateSize overwrite");
+            Check(st1.Passes[1].InheritsStateSize && st1.Passes[1].Uniforms["stateSize"].Number == 64.0, "shaders 1 downstream behavior inherits stateSize=64 like 2.x");
 
             // 12. Caller user.* Portable overlay onto isolated legacy 1.x editions (non-mutating),
             //     tiling/loopLevel validation, and 2.x multi-instance flow()/pointsRender() isolation (driven by noise()).

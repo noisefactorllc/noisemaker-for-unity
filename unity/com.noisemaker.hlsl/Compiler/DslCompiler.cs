@@ -41,6 +41,85 @@ namespace Noisemaker.Hlsl.Compiler
 
     public static class DslCompiler
     {
+        private static readonly string[] CameraFieldNames = { "pos", "target", "up", "fov", "height", "near", "far" };
+
+        private static ProgramCameraSpec CompileProgramCameraCall(CallNode call)
+        {
+            var spec = new ProgramCameraSpec();
+            if (call == null)
+                throw new CompileException("camera() requires a call", null, new List<string> { "camera() requires a call" });
+            var seen = new HashSet<string>();
+            if (call.Kwargs != null) {
+                foreach (string key in call.Kwargs.Keys) {
+                    if (Array.IndexOf(CameraFieldNames, key) < 0)
+                        throw new CompileException("camera() unknown parameter '" + key + "'", null, new List<string> { "camera() unknown parameter '" + key + "'" });
+                    seen.Add(key);
+                }
+            }
+            double? fov = null, height = null, near = null, far = null;
+            double[] pos = null, target = null, up = null;
+            foreach (string name in CameraFieldNames) {
+                if (!seen.Contains(name)) continue;
+                Node node = call.Kwargs.Get(name);
+                if (name == "pos" || name == "target" || name == "up") {
+                    List<Node> elements;
+                    if (node is CallNode vec3 && vec3.Name == "vec3" && (vec3.Kwargs == null || vec3.Kwargs.Count == 0)) elements = vec3.Args;
+                    else if (node is ArrayLiteralNode arr) elements = arr.Elements;
+                    else throw CameraError(name + " must contain exactly 3 values");
+                    if (elements.Count != 3) throw CameraError(name + " must contain exactly 3 values");
+                    var value = new double[3];
+                    for (int i = 0; i < 3; i++) {
+                        if (elements[i] is NumberNode n) { value[i] = n.Value; continue; }
+                        if (IsAnimationDescriptor(elements[i])) return spec;
+                        throw CameraError(name + " must contain finite numbers, or osc(), midi() or audio() components");
+                    }
+                    if (name == "pos") pos = value;
+                    else if (name == "target") target = value;
+                    else up = value;
+                }
+                else
+                {
+                    if (node is NumberNode num) {
+                        if (name == "fov") fov = num.Value;
+                        else if (name == "height") height = num.Value;
+                        else if (name == "near") near = num.Value;
+                        else far = num.Value;
+                        continue;
+                    }
+                    if (IsAnimationDescriptor(node)) continue;
+                    throw CameraError(name + " must be a finite number");
+                }
+            }
+            if (fov.HasValue && !(fov.Value > 0 && fov.Value <= 179)) throw CameraError("fov must be between 0 and 179 degrees");
+            if (height.HasValue && !(height.Value > 0)) throw CameraError("height must be greater than zero");
+            if (near.HasValue && !(near.Value > 0)) throw CameraError("near must be greater than zero");
+            if (far.HasValue && !(far.Value > 0)) throw CameraError("far must be greater than zero");
+            if (near.HasValue && far.HasValue && !(far.Value > near.Value)) throw CameraError("far must be greater than near");
+            if (pos != null && target != null &&
+                BitConverter.SingleToInt32Bits((float)pos[0]) == BitConverter.SingleToInt32Bits((float)target[0]) &&
+                BitConverter.SingleToInt32Bits((float)pos[1]) == BitConverter.SingleToInt32Bits((float)target[1]) && BitConverter.SingleToInt32Bits((float)pos[2]) == BitConverter.SingleToInt32Bits((float)target[2]))
+                throw CameraError("camera() pos must not equal its target");
+            if (pos != null) spec.Pos = pos;
+            if (target != null) spec.Target = target;
+            if (up != null) spec.Up = up;
+            if (fov.HasValue) spec.Fov = fov.Value;
+            if (height.HasValue) spec.Height = height.Value;
+            if (near.HasValue) spec.Near = near.Value;
+            if (far.HasValue) spec.Far = far.Value;
+            return spec;
+        }
+
+        private static bool IsAnimationDescriptor(Node node)
+        {
+            return node is OscillatorNode || node is MidiNode || node is AudioNode;
+        }
+
+        private static CompileException CameraError(string message)
+        {
+            return new CompileException(message, null, new List<string> { message });
+        }
+
+
         // Compile DSL source into a RenderGraph. Throws DslSyntaxError on lex/parse errors,
         // CompileException on validator error-diagnostics or expansion errors (reference/02 §1.2).
         public static RenderGraph Compile(
@@ -88,6 +167,12 @@ namespace Noisemaker.Hlsl.Compiler
             if (errors.Count > 0)
                 throw new CompileException("ERR_COMPILATION_FAILED", validated.Diagnostics, null);
 
+            ProgramCameraSpec programCamera = null;
+            foreach (ChainStatementNode cameraStatement in ast.CameraStatements ?? new List<ChainStatementNode>()) {
+                ProgramCameraSpec cameraSpec = CompileProgramCameraCall((CallNode)cameraStatement.Chain[0]);
+                if (programCamera == null) programCamera = cameraSpec;
+            }
+
             ExpandResult expanded = Expander.Expand(validated, activeReg);
             if (expanded.Errors.Count > 0)
                 throw new CompileException("ERR_EXPANSION_FAILED", null, expanded.Errors);
@@ -104,7 +189,8 @@ namespace Noisemaker.Hlsl.Compiler
                 Passes = expanded.Passes,
                 Programs = expanded.Programs,
                 Allocations = allocations,
-                Textures = BuildTextures(expanded)
+                Textures = BuildTextures(expanded),
+                Camera = programCamera
             };
             return graph;
         }
@@ -280,8 +366,14 @@ namespace Noisemaker.Hlsl.Compiler
                 if (kv.Value.HasRange)
                 {
                     if (!firstSpecField) sb.Append(',');
-                    WriteKey(sb, "min"); sb.Append(JsNum(kv.Value.Min)); sb.Append(',');
-                    WriteKey(sb, "max"); sb.Append(JsNum(kv.Value.Max));
+                    if (kv.Value.MinArray != null) {
+                        WriteKey(sb, "min"); WriteNumArray(sb, kv.Value.MinArray); sb.Append(',');
+                        WriteKey(sb, "max"); WriteNumArray(sb, kv.Value.MaxArray);
+                    }
+                    else
+                    {
+                        WriteKey(sb, "min"); sb.Append(JsNum(kv.Value.Min)); sb.Append(','); WriteKey(sb, "max"); sb.Append(JsNum(kv.Value.Max));
+                    }
                 }
                 sb.Append('}');
             }
@@ -627,6 +719,14 @@ namespace Noisemaker.Hlsl.Compiler
             if (v == Math.Floor(v) && !double.IsInfinity(v) && Math.Abs(v) < 1e15)
                 return ((long)v).ToString(CultureInfo.InvariantCulture);
             return v.ToString("R", CultureInfo.InvariantCulture);
+        }
+
+        private static void WriteNumArray(StringBuilder sb, double[] values)
+        {
+            sb.Append('[');
+            for (int i = 0; i < values.Length; i++)
+                { if (i > 0) sb.Append(','); sb.Append(JsNum(values[i])); }
+            sb.Append(']');
         }
     }
 }

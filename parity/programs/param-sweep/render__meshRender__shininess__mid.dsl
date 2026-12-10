@@ -1,7 +1,7 @@
 search render
 
 meshLoader()
-  .meshRender(shininess: 128.5)
+  .meshRender(shininess: 129)
   .write(o0)
 
 render(o0)

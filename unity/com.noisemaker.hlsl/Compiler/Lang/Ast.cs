@@ -91,6 +91,13 @@ namespace Noisemaker.Hlsl.Compiler
         public int? LocCol { get; set; }
     }
 
+    public sealed class MigrationDirective
+    {
+        public double Value { get; set; }
+        public int? LocLine { get; set; }
+        public int? LocCol { get; set; }
+    }
+
     public sealed class ProgramNode : Node
     {
         public override NodeKind Kind { get { return NodeKind.Program; } }
@@ -101,6 +108,8 @@ namespace Noisemaker.Hlsl.Compiler
         public List<string> TrailingComments { get; set; }         // null if none
         public NamespaceMeta Namespace { get; set; }               // always present
         public ShadersDirective Shaders { get; set; }              // optional `shaders <version>` pragma
+        public MigrationDirective Migration { get; set; }
+        public List<ChainStatementNode> CameraStatements { get; set; }
     }
 
     // ---- Statements (reference/01 §6.2) --------------------------------------

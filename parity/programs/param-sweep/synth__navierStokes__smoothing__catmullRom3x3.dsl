@@ -9,7 +9,7 @@ noise(
   .write(o0)
 
 navierStokes(
-  smoothing: catmullRom3x3, tex: read(o0),
+  smoothing: catmullRom3x3, forceTex: read(o0),
   dyeDecay: 98,
   inputForce: 0.5,
   inputIntensity: 10

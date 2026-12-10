@@ -35,7 +35,7 @@
       }
     },
     "density": {
-      "type": "float",
+      "type": "int",
       "default": 20,
       "uniform": "density",
       "min": 1,
@@ -63,21 +63,21 @@
       "max": 10
     },
     "intensity": {
-      "type": "float",
+      "type": "int",
       "default": 90,
       "uniform": "intensity",
       "min": 0,
       "max": 100
     },
     "inputIntensity": {
-      "type": "float",
+      "type": "int",
       "default": 50,
       "uniform": "inputIntensity",
       "min": 0,
       "max": 100
     },
     "lifetime": {
-      "type": "float",
+      "type": "int",
       "default": 30,
       "uniform": "lifetime",
       "min": 0,
@@ -125,14 +125,12 @@
       "viewport": {
         "width": {
           "param": "volumeSize",
-          "default": 32,
-          "inputOverride": "inputTex3d"
+          "default": 32
         },
         "height": {
           "param": "volumeSize",
           "power": 2,
-          "default": 1024,
-          "inputOverride": "inputTex3d"
+          "default": 1024
         }
       }
     },
@@ -148,14 +146,12 @@
       "viewport": {
         "width": {
           "param": "volumeSize",
-          "default": 32,
-          "inputOverride": "inputTex3d"
+          "default": 32
         },
         "height": {
           "param": "volumeSize",
           "power": 2,
-          "default": 1024,
-          "inputOverride": "inputTex3d"
+          "default": 1024
         }
       }
     },
@@ -176,14 +172,12 @@
       "viewport": {
         "width": {
           "param": "volumeSize",
-          "default": 32,
-          "inputOverride": "inputTex3d"
+          "default": 32
         },
         "height": {
           "param": "volumeSize",
           "power": 2,
-          "default": 1024,
-          "inputOverride": "inputTex3d"
+          "default": 1024
         }
       },
       "drawMode": "points",
@@ -206,14 +200,12 @@
       "viewport": {
         "width": {
           "param": "volumeSize",
-          "default": 32,
-          "inputOverride": "inputTex3d"
+          "default": 32
         },
         "height": {
           "param": "volumeSize",
           "power": 2,
-          "default": 1024,
-          "inputOverride": "inputTex3d"
+          "default": 1024
         }
       }
     }
@@ -284,5 +276,7 @@
     }
   },
   "outputTex3d": "global_flow3d_blended",
-  "outputGeo": "geoBuffer"
+  "outputGeo": "geoBuffer",
+  "tiling": "none",
+  "tilingReason": "reads and writes persistent 3D agent state (global_flow3d_*) and scatters points"
 }

@@ -4,5 +4,5 @@ cell()
 .write(o0)
 
 noise(ridges: true)
-.distortion(mapSource: sourceA, tex: read(o0))
+.distortion(mapSource: sourceA, displacementTex: read(o0))
 .write(o1)

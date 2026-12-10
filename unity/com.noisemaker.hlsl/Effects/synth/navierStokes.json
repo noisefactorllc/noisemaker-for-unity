@@ -8,9 +8,10 @@
   ],
   "description": "Stable-fluids Navier-Stokes solver",
   "globals": {
-    "tex": {
+    "forceTex": {
       "type": "surface",
-      "default": "none"
+      "default": "none",
+      "unset": "black"
     },
     "zoom": {
       "type": "int",
@@ -106,7 +107,7 @@
       "program": "nsSplat",
       "inputs": {
         "bufTex": "global_ns_velocity",
-        "inputTex": "tex"
+        "inputTex": "forceTex"
       },
       "outputs": {
         "fragColor": "global_ns_velocity"
@@ -169,7 +170,7 @@
       "program": "ns",
       "inputs": {
         "fbTex": "global_ns_smoothed",
-        "inputTex": "tex"
+        "inputTex": "forceTex"
       },
       "outputs": {
         "fragColor": "outputTex"
@@ -205,5 +206,10 @@
       "format": "rgba16f"
     }
   },
-  "defaultProgram": "search synth\n\nnoise(\n  type: hermite,\n  ridges: true,\n  speed: 30,\n  colorMode: mono\n)\n  .write(o0)\n\nnavierStokes(\n  tex: read(o0),\n  dyeDecay: 98,\n  inputForce: 0.5,\n  inputIntensity: 10\n)\n  .write(o1)\n\nrender(o1)"
+  "defaultProgram": "search synth\n\nnoise(\n  type: hermite,\n  ridges: true,\n  speed: 30,\n  colorMode: mono\n)\n  .write(o0)\n\nnavierStokes(\n  forceTex: read(o0),\n  dyeDecay: 98,\n  inputForce: 0.5,\n  inputIntensity: 10\n)\n  .write(o1)\n\nrender(o1)",
+  "paramAliases": {
+    "tex": "forceTex"
+  },
+  "tiling": "none",
+  "tilingReason": "reads previous-frame fluid simulation state (global_ns_*)"
 }

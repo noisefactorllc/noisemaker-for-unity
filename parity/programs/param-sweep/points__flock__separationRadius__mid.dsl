@@ -2,7 +2,7 @@ search points, synth, render
 
 perlin()
   .pointsEmit()
-  .flock(separationRadius: 52.5)
+  .flock(separationRadius: 53)
   .pointsRender()
   .write(o0)
 

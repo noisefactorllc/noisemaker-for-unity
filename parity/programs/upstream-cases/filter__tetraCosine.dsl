@@ -1,0 +1,3 @@
+search synth, filter
+testPattern(pattern: gradient, gridSize: 8).tetraCosine(colorMode: oklab, offsetR: 0.42, offsetG: 0.55, offsetB: 0.48, ampR: 0.38, ampG: 0.62, ampB: 0.46, freqR: 1, freqG: 2, freqB: 3, phaseR: 0.08, phaseG: 0.41, phaseB: 0.76, rotation: fwd, repeat: 2.25, offset: 0.17, alpha: 0.82).write(o0)
+render(o0)

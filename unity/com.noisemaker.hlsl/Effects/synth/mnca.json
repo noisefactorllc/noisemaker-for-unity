@@ -8,9 +8,10 @@
   ],
   "description": "Multi-neighborhood cellular automata",
   "globals": {
-    "tex": {
+    "seedTex": {
       "type": "surface",
-      "default": "none"
+      "default": "none",
+      "unset": "black"
     },
     "zoom": {
       "type": "int",
@@ -163,7 +164,7 @@
       "program": "mncaFb",
       "inputs": {
         "bufTex": "global_mnca_state",
-        "seedTex": "tex"
+        "seedTex": "seedTex"
       },
       "outputs": {
         "fragColor": "global_mnca_state"
@@ -176,7 +177,7 @@
         "fbTex": "global_mnca_state",
         "prevFrameTex": "global_mnca_state",
         "bufTex": "global_mnca_state",
-        "seedTex": "tex"
+        "seedTex": "seedTex"
       },
       "outputs": {
         "fragColor": "outputTex"
@@ -195,5 +196,10 @@
       },
       "format": "rgba16f"
     }
-  }
+  },
+  "paramAliases": {
+    "tex": "seedTex"
+  },
+  "tiling": "none",
+  "tilingReason": "reads previous-frame cellular automata state (global_mnca_state)"
 }

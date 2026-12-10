@@ -38,6 +38,7 @@ namespace Noisemaker.Hlsl.Compiler
         private List<string> _programSearchOrder; // null until `search` parsed
         private readonly NamespaceMeta _programNamespace = new NamespaceMeta();
         private ShadersDirective _programShaders;
+        private MigrationDirective _programMigration;
         private static readonly Regex ShadersVersionRe = new Regex(@"^(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*)){0,2}$", RegexOptions.Compiled);
         private static readonly Regex Shaders1xRe = new Regex(@"^1(?:\.(0|[1-9][0-9]*)){0,2}$", RegexOptions.Compiled);
 
@@ -145,6 +146,7 @@ namespace Noisemaker.Hlsl.Compiler
         {
             var plans = new List<Node>();
             var vars = new List<VarAssignNode>();
+            var cameraStatements = new List<ChainStatementNode>();
             OutputRefNode render = null;
             var trailingComments = new List<string>();
 
@@ -169,7 +171,11 @@ namespace Noisemaker.Hlsl.Compiler
                 }
                 if (IsShadersDirectiveStart())
                 {
-                    ParseShadersDirective(plans, vars, render);
+                    ParseShadersDirective(plans, vars, render, cameraStatements);
+                    continue;
+                }
+                if (IsMigrationDirectiveStart()) {
+                    ParseMigrationDirective(plans, vars, render, cameraStatements);
                     continue;
                 }
                 if (Peek().Type == TokenType.RENDER)
@@ -196,6 +202,9 @@ namespace Noisemaker.Hlsl.Compiler
                     va.PlanIndex = plans.Count;
                     vars.Add(va);
                 }
+                else if (stmt is ChainStatementNode camStmt && IsProgramCameraStatement(camStmt)) {
+                    cameraStatements.Add(camStmt);
+                }
                 else if (stmt != null) plans.Add(stmt);
                 while (Peek().Type == TokenType.SEMICOLON) Advance();
             }
@@ -213,7 +222,9 @@ namespace Noisemaker.Hlsl.Compiler
                 Render = render,
                 Vars = vars.Count > 0 ? vars : null,
                 TrailingComments = trailingComments.Count > 0 ? trailingComments : null,
-                Shaders = _programShaders
+                Shaders = _programShaders,
+                Migration = _programMigration,
+                CameraStatements = cameraStatements.Count > 0 ? cameraStatements : null
             };
 
             // namespace meta (deep copy, reference/01 §6.1).
@@ -231,6 +242,34 @@ namespace Noisemaker.Hlsl.Compiler
             return program;
         }
 
+        private bool IsMigrationDirectiveStart()
+        {
+            Token t = Peek();
+            if (t.Type != TokenType.IDENT || t.Lexeme != "migration") return false;
+            Token nxt = TokenAt(_current + 1);
+            return nxt != null && nxt.Type != TokenType.LPAREN && nxt.Type != TokenType.DOT;
+        }
+
+        private void ParseMigrationDirective(List<Node> plans, List<VarAssignNode> vars, OutputRefNode render, List<ChainStatementNode> cameraStatements)
+        {
+            Token t = Advance();
+            if (_programMigration != null) throw ParserErrorAt("P013", "Only one migration directive is allowed per program", t);
+            if (plans.Count > 0 || vars.Count > 0 || render != null || cameraStatements.Count > 0) throw ParserErrorAt("P013", "'migration' directive must appear before other statements", t);
+            if (_programSearchOrder == null) throw ParserErrorAt("P013", "'migration' directive must follow the search directive", t);
+            Token valueToken = Peek();
+            if (valueToken.Type != TokenType.NUMBER || !Regex.IsMatch(valueToken.Lexeme, "^[0-9]+$") ||
+                !double.TryParse(valueToken.Lexeme, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out double revision) || revision < 1 || revision > 4294967295.0)
+                throw ParserErrorAt("P013", "The migration revision must be a whole number from 1 to 4294967295", valueToken);
+            Advance();
+            _programMigration = new MigrationDirective { Value = revision, LocLine = t.Line, LocCol = t.Col };
+            while (Peek().Type == TokenType.SEMICOLON) Advance();
+        }
+
+        private static bool IsProgramCameraStatement(ChainStatementNode stmt)
+        {
+            return stmt.Chain.Count == 1 && stmt.Chain[0] is CallNode c && c.Name == "camera" && stmt.Write == null && stmt.Write3d == null;
+        }
+
         private bool IsShadersDirectiveStart()
         {
             Token t = Peek();
@@ -242,12 +281,12 @@ namespace Noisemaker.Hlsl.Compiler
             return true;
         }
 
-        private void ParseShadersDirective(List<Node> plans, List<VarAssignNode> vars, OutputRefNode render)
+        private void ParseShadersDirective(List<Node> plans, List<VarAssignNode> vars, OutputRefNode render, List<ChainStatementNode> cameraStatements)
         {
             Token t = Advance(); // consume 'shaders'
             if (_programShaders != null)
                 throw ParserErrorAt("P014", "Only one shaders directive is allowed per program", t);
-            if (plans.Count > 0 || vars.Count > 0 || render != null)
+            if (plans.Count > 0 || vars.Count > 0 || render != null || cameraStatements.Count > 0)
                 throw ParserErrorAt("P014", "'shaders' directive must appear before other statements", t);
             if (_programSearchOrder == null)
                 throw ParserErrorAt("P014", "'shaders' directive must follow the search directive", t);

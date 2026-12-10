@@ -20,6 +20,18 @@ using System.Collections.Generic;
 
 namespace Noisemaker.Hlsl.Compiler.Graph
 {
+    public sealed class ProgramCameraSpec
+    {
+        public double[] Pos { get; set; } = new double[] { 0.0, 0.0, 5.0 };
+        public double[] Target { get; set; } = new double[] { 0.0, 0.0, 0.0 };
+        public double[] Up { get; set; } = new double[] { 0.0, 1.0, 0.0 };
+        public double Fov { get; set; } = 60.0;
+        public double Height { get; set; } = 2.0;
+        public double Near { get; set; } = 0.1;
+        public double Far { get; set; } = 1000.0;
+        public List<string> Bound { get; set; } = new List<string>();
+    }
+
     public sealed class RenderGraph
     {
         public string Id { get; set; }
@@ -46,6 +58,8 @@ namespace Noisemaker.Hlsl.Compiler.Graph
 
         public OrderedMap<string, Program> Programs { get; set; }
             = new OrderedMap<string, Program>();
+
+        public ProgramCameraSpec Camera { get; set; }
 
         // Convenience: parse a JSON string into a RenderGraph (delegates to GraphLoader).
         public static RenderGraph FromJson(string json)

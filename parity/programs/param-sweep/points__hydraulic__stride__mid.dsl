@@ -2,7 +2,7 @@ search points, synth, render
 
 perlin()
   .pointsEmit()
-  .hydraulic(stride: 500.5)
+  .hydraulic(stride: 501)
   .pointsRender()
   .write(o0)
 

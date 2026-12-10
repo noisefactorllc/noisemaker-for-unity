@@ -3,6 +3,7 @@
 // Usage: graphdump <effectsRoot> <manifest.tsv>   (lines: <dslPath>\t<outPath>)
 using System;
 using System.IO;
+using System.Linq;
 using Noisemaker.Hlsl.Compiler;
 using Noisemaker.Hlsl.Compiler.Graph;
 
@@ -35,7 +36,9 @@ namespace GraphDump
                 catch (Exception e)
                 {
                     fail++;
-                    Console.Error.WriteLine($"NM-GRAPH-FAIL {dslPath}: {e.Message}");
+                    var diags = e is CompileException ce ? ce.Diagnostics : null;
+                    var detail = diags != null ? string.Join(" | ", diags.Select(d => d.Code + ":" + d.Message)) : "";
+                    Console.Error.WriteLine($"NM-GRAPH-FAIL {dslPath}: {e.Message} {detail}");
                 }
             }
             Console.WriteLine($"graph-dump batch done: {ok} ok, {fail} fail");

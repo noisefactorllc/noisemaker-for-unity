@@ -9,7 +9,7 @@ noise(
   .write(o0)
 
 navierStokes(
-  inputDye: 0.5, tex: read(o0),
+  inputDye: 0.5, forceTex: read(o0),
   dyeDecay: 98,
   inputForce: 0.5,
   inputIntensity: 10

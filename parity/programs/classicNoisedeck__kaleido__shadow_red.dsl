@@ -1,4 +1,4 @@
-search classicNoisedeck, synth
+search filter, synth
 
 solid(color: #ff0044)
   .kaleido(kernel: shadow)

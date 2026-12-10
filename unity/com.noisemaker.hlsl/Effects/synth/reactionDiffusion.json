@@ -8,9 +8,10 @@
   ],
   "description": "Gray-Scott reaction-diffusion",
   "globals": {
-    "tex": {
+    "seedTex": {
       "type": "surface",
-      "default": "none"
+      "default": "none",
+      "unset": "black"
     },
     "zoom": {
       "type": "int",
@@ -171,7 +172,7 @@
       "program": "rdFb",
       "inputs": {
         "bufTex": "global_rd_state",
-        "inputTex": "tex"
+        "inputTex": "seedTex"
       },
       "outputs": {
         "fragColor": "global_rd_state"
@@ -183,7 +184,7 @@
       "program": "rd",
       "inputs": {
         "fbTex": "global_rd_state",
-        "inputTex": "tex"
+        "inputTex": "seedTex"
       },
       "outputs": {
         "fragColor": "outputTex"
@@ -202,5 +203,10 @@
       },
       "format": "rgba16f"
     }
-  }
+  },
+  "paramAliases": {
+    "tex": "seedTex"
+  },
+  "tiling": "none",
+  "tilingReason": "reads previous-frame reaction-diffusion state (global_rd_state)"
 }
