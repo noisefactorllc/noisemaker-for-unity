@@ -209,3 +209,53 @@ test('CPU overlays restart after clear and settle before frame zero', async () =
     ['regen', 'overlay-node', 'filter.fibers', uniforms], ['ready'], ['render']
   ])
 })
+
+test('a paused UI render after fixture validation cannot replace the captured frame', async () => {
+  const { page } = fakePage('webgl2')
+  const pipeline = window.__noisemakerRenderingPipeline
+  const texture = { effect: 'filter/text', uniform: 'textTex', width: 1, height: 1, data: [255, 255, 255, 255] }
+  pipeline.graph.passes = [{ id: 'text', effectNamespace: 'filter', effectFunc: 'text', inputs: { textTex: 'text-input' }, uniforms: {} }]
+  pipeline.backend.textures.set('actual-output', { handle: {}, width: 1, height: 1 })
+  let fixture
+  let output = [10, 20, 30, 255]
+  pipeline.backend.readPixels = async () => ({ width: 1, height: 1, data: Uint8Array.from(fixture) })
+  pipeline.backend.gl = {
+    FRAMEBUFFER_COMPLETE: 1,
+    createFramebuffer: () => ({}), bindFramebuffer () {}, framebufferTexture2D () {},
+    checkFramebufferStatus: () => 1, getExtension: () => null, finish () {}, deleteFramebuffer () {},
+    readPixels: (_x, _y, _w, _h, _format, _type, bytes) => bytes.set(output)
+  }
+  window.__noisemakerRegistry = { getEffect: () => ({ globals: {} }) }
+  window.__noisemakerCanvasRenderer = {
+    updateTextureFromSource: () => {
+      fixture = texture.data.slice()
+      return { width: 1, height: 1 }
+    }
+  }
+  globalThis.ImageData = class { constructor (data, width, height) { Object.assign(this, { data, width, height }) } }
+  globalThis.createImageBitmap = async image => image
+  const evaluate = page.evaluate
+  let changed = false
+  page.evaluate = async (fn, arg) => {
+    const result = await evaluate(fn, arg)
+    if (arg?.textures) {
+      // The demo can upload a UI canvas and render while paused between evaluations.
+      fixture = [0, 0, 0, 0]
+      output = [200, 210, 220, 255]
+      pipeline.render()
+      changed = true
+    }
+    return result
+  }
+  try {
+    const result = await renderOne(page, 'text()', 1, 0.25, 'old', 1, 0, null, null, null,
+      'webgl2', [texture], [{ id: 'text', uniforms: {} }])
+    assert.equal(changed, true)
+    assert.deepEqual(pngRows(result.png), [0, 10, 20, 30, 255])
+  } finally {
+    delete globalThis.ImageData
+    delete globalThis.createImageBitmap
+    delete window.__noisemakerCanvasRenderer
+    delete window.__noisemakerRegistry
+  }
+})
