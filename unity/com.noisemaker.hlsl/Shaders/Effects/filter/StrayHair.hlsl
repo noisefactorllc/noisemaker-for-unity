@@ -20,6 +20,8 @@
 
 #include "../../Include/NMFullscreen.hlsl"
 
+Texture2D inputTex;
+
 // ---- Per-effect named uniforms (mirror definition.js globals[*].uniform) -----
 float density;   // globals.density.uniform, [0,1]
 int   seed;      // globals.seed.uniform, int

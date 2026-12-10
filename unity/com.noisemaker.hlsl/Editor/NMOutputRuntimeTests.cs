@@ -170,6 +170,9 @@ namespace Noisemaker.Hlsl.Editor
             {
                 _suiteClock = System.Diagnostics.Stopwatch.StartNew();
                 _testsPassed = 0;
+                RunTest(nameof(TestVerticalProgramCameraView), TestVerticalProgramCameraView);
+                RunTest(nameof(TestParticleTrailSimulationClock), TestParticleTrailSimulationClock);
+                RunTest(nameof(TestConditionalSimulationWriter), TestConditionalSimulationWriter);
                 RunTest(nameof(TestResourcePlanResolvedTextures), TestResourcePlanResolvedTextures);
                 RunTest(nameof(TestSinkManager), TestSinkManager);
                 RunTest(nameof(TestFrameExportQueue), TestFrameExportQueue);
@@ -180,6 +183,7 @@ namespace Noisemaker.Hlsl.Editor
                 RunTest(nameof(TestMeshChainScopeResolution), TestMeshChainScopeResolution);
                 RunTest(nameof(TestMeshRenderShadedOutput), TestMeshRenderShadedOutput);
                 RunTest(nameof(TestCpuOverlayCanvasPrimitives), TestCpuOverlayCanvasPrimitives);
+                RunTest(nameof(TestRollingOverlayShaders), TestRollingOverlayShaders);
                 RunTest(nameof(TestCpuOverlayLifecycle), TestCpuOverlayLifecycle);
                 RunTest(nameof(TestLargeCpuOverlayExplicitRender), TestLargeCpuOverlayExplicitRender);
                 RunTest(nameof(TestLargeRendererExplicitFrame), TestLargeRendererExplicitFrame);
@@ -207,6 +211,91 @@ namespace Noisemaker.Hlsl.Editor
             _testsPassed++;
             Debug.Log("[NMOutputRuntimeTests] PASS " + name +
                 " (" + _suiteClock.ElapsedMilliseconds + " ms total)");
+        }
+
+        private static void TestVerticalProgramCameraView()
+        {
+            PreloadPackageShaders();
+            var graph = CreateSolidGraph();
+            graph.Camera = new ProgramCameraSpec { Pos = new double[] { 0, 5, 0 } };
+            var pipeline = new NMPipeline(graph);
+            try
+            {
+                pipeline.Init(2, 2);
+                pipeline.Render(0f);
+                Vector4 right = Shader.GetGlobalMatrix("_NM_ViewMatrix").GetRow(0);
+                Check(right == new Vector4(1f, 0f, 0f, 0f),
+                    "a camera looking straight down keeps world +X on the right");
+
+                graph.Camera.Pos = new double[] { 5, 0, 0 };
+                graph.Camera.Up = new double[] { 1, 0, 0 };
+                pipeline.Render(0.25f);
+                right = Shader.GetGlobalMatrix("_NM_ViewMatrix").GetRow(0);
+                Check(right == new Vector4(0f, -1f, 0f, 0f),
+                    "a camera with a parallel custom up vector preserves the reference orientation");
+            }
+            finally
+            {
+                pipeline.Dispose();
+            }
+        }
+
+        private static void TestParticleTrailSimulationClock()
+        {
+            PreloadPackageShaders();
+            RenderGraph graph = Noisemaker.Hlsl.Compiler.DslCompiler.Compile(
+                "search points, render, synth\n" +
+                "camera(pos: [0, 0, 2], target: [0, 0, 0], up: [0, 1, 0], fov: 70, height: 2)\n" +
+                "perlin(scale: 35, colorMode: rgb).write(o1)\n" +
+                "perlin(scale: 22, octaves: 4, colorMode: mono).write(o2)\n" +
+                "solid().pointsEmit(stateSize: x256)" +
+                ".heightGrid(heightTex: read(o2), diffuseTex: read(o1), heightScale: 25)" +
+                ".pointsRender(viewMode: perspective, rotation: vec3(31.512679, 0, 0), " +
+                "translation: vec3(0, -0.3, 0.55), zoom: 0.8).write(o0)\nrender(o0)",
+                LoadEffectRegistry());
+            var pipeline = new NMPipeline(graph);
+            try
+            {
+                pipeline.Init(256, 256);
+                pipeline.Render(0.25f);
+                ulong initial = TextureFingerprint(pipeline.GetOutput(), out _);
+                pipeline.Render(0.25f);
+                Check(TextureFingerprint(pipeline.GetOutput(), out _) == initial &&
+                    pipeline.FrameIndex == 2,
+                    "redrawing at the same loop time advanced the particle trail");
+
+                pipeline.Render(0.252f);
+                Check(TextureFingerprint(pipeline.GetOutput(), out _) != initial,
+                    "the next simulation grid step did not advance the particle trail");
+            }
+            finally { pipeline.Dispose(); }
+        }
+
+        private static void TestConditionalSimulationWriter()
+        {
+            PreloadPackageShaders();
+            RenderGraph graph = CreateSolidGraph();
+            graph.Passes[0].Outputs["color"] = "global_memory";
+            graph.Passes[0].Conditions = new PassConditions
+            {
+                RunIf = new List<PassCondition> { new PassCondition { Uniform = "frame", EqualsValue = 0 } }
+            };
+            graph.Passes[1].Inputs["src"] = "global_memory";
+
+            var pipeline = new NMPipeline(graph);
+            try
+            {
+                pipeline.Init(2, 2);
+                pipeline.Render(0.25f);
+                ulong initial = TextureFingerprint(pipeline.GetOutput(), out int nonzeroAlpha);
+                Check(nonzeroAlpha != 0, "the conditional writer did not run on the first simulation step");
+
+                graph.Passes[0].Uniforms["color"] = UniformValue.Of(new double[] { 1, 0, 0 });
+                pipeline.Render(0.252f);
+                Check(TextureFingerprint(pipeline.GetOutput(), out _) == initial,
+                    "a skipped simulation writer did not preserve the last write");
+            }
+            finally { pipeline.Dispose(); }
         }
 
         private static void TestResourcePlanResolvedTextures()
@@ -758,12 +847,36 @@ namespace Noisemaker.Hlsl.Editor
             }
         }
 
+        private static void TestRollingOverlayShaders()
+        {
+            PreloadPackageShaders();
+            var effects = LoadEffectRegistry();
+            foreach (string effect in new[] { "scratches", "strayHair" })
+            {
+                RenderGraph graph = Noisemaker.Hlsl.Compiler.DslCompiler.Compile(
+                    "search synth, filter\nsolid(color: #2b2b2b)." + effect + "().write(o0)\nrender(o0)",
+                    effects);
+                var pipeline = new NMPipeline(graph);
+                try
+                {
+                    pipeline.Init(64, 64);
+                    pipeline.Render(0.25f);
+                    Shader shader = FindShader("Noisemaker/filter/" + effect);
+                    Check(shader != null && shader.isSupported && !ShaderUtil.ShaderHasError(shader) &&
+                        pipeline.GetOutput() != null && pipeline.CpuOverlaysReady,
+                        effect + " did not render through its rolling shader passes");
+                }
+                finally { pipeline.Dispose(); }
+            }
+        }
+
         private static void TestCpuOverlayLifecycle()
         {
             PreloadPackageShaders();
             RenderGraph graph = Noisemaker.Hlsl.Compiler.DslCompiler.Compile(
-                "search synth, filter\n\nsolid(color: #2b2b2b).scratches(density: 0.3, seed: 1).write(o0)\nrender(o0)",
-                LoadEffectRegistry());
+                "search synth, filter\nshaders 1.5.48\n\nsolid(color: #2b2b2b).scratches(density: 0.3, seed: 1).write(o0)\nrender(o0)",
+                LoadEffectRegistry(),
+                legacyStore: Noisemaker.Hlsl.Compiler.Legacy1xStore.TryLoadDefaultPackageStore());
             string overlayId = null;
             foreach (Pass pass in graph.Passes)
                 if (pass.EffectKey == "filter.scratches")
@@ -775,16 +888,16 @@ namespace Noisemaker.Hlsl.Editor
             {
                 pipeline.Init(64, 64);
                 int nonzero;
-                ulong initial = OverlayFingerprint(pipeline.ResolveRead(overlayId), out nonzero);
+                ulong initial = TextureFingerprint(pipeline.ResolveRead(overlayId), out nonzero);
                 Check(nonzero > 0, "CPU overlay is empty after Init");
 
                 pipeline.SetUniform("density", 0.8);
-                ulong changedDensity = OverlayFingerprint(pipeline.ResolveRead(overlayId), out nonzero);
+                ulong changedDensity = TextureFingerprint(pipeline.ResolveRead(overlayId), out nonzero);
                 Check(nonzero > 0 && changedDensity != initial,
                     "density update did not regenerate CPU overlay");
 
                 pipeline.SetUniform("seed", 2);
-                ulong changedSeed = OverlayFingerprint(pipeline.ResolveRead(overlayId), out nonzero);
+                ulong changedSeed = TextureFingerprint(pipeline.ResolveRead(overlayId), out nonzero);
                 Check(nonzero > 0 && changedSeed != changedDensity,
                     "seed update did not regenerate CPU overlay");
 
@@ -792,7 +905,7 @@ namespace Noisemaker.Hlsl.Editor
                 RenderTexture resized = pipeline.ResolveRead(overlayId);
                 Check(resized != null && resized.width == 128 && resized.height == 128,
                     "CPU overlay did not resize with the pipeline");
-                OverlayFingerprint(resized, out nonzero);
+                TextureFingerprint(resized, out nonzero);
                 Check(nonzero > 0, "CPU overlay is empty after Resize");
             }
             finally { pipeline.Dispose(); }
@@ -802,8 +915,9 @@ namespace Noisemaker.Hlsl.Editor
         {
             PreloadPackageShaders();
             RenderGraph graph = Noisemaker.Hlsl.Compiler.DslCompiler.Compile(
-                "search synth, filter\n\nsolid(color: #2b2b2b).strayHair(density: 0.5, seed: 1).write(o0)\nrender(o0)",
-                LoadEffectRegistry());
+                "search synth, filter\nshaders 1.5.48\n\nsolid(color: #2b2b2b).strayHair(density: 0.5, seed: 1).write(o0)\nrender(o0)",
+                LoadEffectRegistry(),
+                legacyStore: Noisemaker.Hlsl.Compiler.Legacy1xStore.TryLoadDefaultPackageStore());
             string overlayId = null;
             foreach (Pass pass in graph.Passes)
                 if (pass.EffectKey == "filter.strayHair")
@@ -820,14 +934,14 @@ namespace Noisemaker.Hlsl.Editor
                 Check(pipeline.CpuOverlaysReady,
                     "explicit render returned before large overlay completed");
                 int nonzero;
-                ulong initial = OverlayFingerprint(pipeline.ResolveRead(overlayId), out nonzero);
+                ulong initial = TextureFingerprint(pipeline.ResolveRead(overlayId), out nonzero);
                 Check(nonzero > 0, "large CPU overlay is empty after render");
 
                 pipeline.SetUniform("seed", 2);
                 Check(!pipeline.CpuOverlaysReady,
                     "large seed change was not scheduled asynchronously");
                 pipeline.Render(0.25f);
-                ulong changed = OverlayFingerprint(pipeline.ResolveRead(overlayId), out nonzero);
+                ulong changed = TextureFingerprint(pipeline.ResolveRead(overlayId), out nonzero);
                 Check(pipeline.CpuOverlaysReady && nonzero > 0 && changed != initial,
                     "large seed change was not ready for explicit render");
             }
@@ -842,7 +956,7 @@ namespace Noisemaker.Hlsl.Editor
             try
             {
                 var renderer = gameObject.AddComponent<NMRenderer>();
-                renderer.Dsl = "search synth, filter\n\nsolid(color: #2b2b2b).strayHair(density: 0.5, seed: 1).write(o0)\nrender(o0)";
+                renderer.Dsl = "search synth, filter\nshaders 1.5.48\n\nsolid(color: #2b2b2b).strayHair(density: 0.5, seed: 1).write(o0)\nrender(o0)";
                 renderer.EffectsDirectory = System.IO.Path.GetFullPath(
                     "Packages/com.noisemaker.hlsl/Effects");
                 renderer.RenderWidth = renderer.RenderHeight = 1024;
@@ -1012,9 +1126,9 @@ namespace Noisemaker.Hlsl.Editor
             return new TextAsset(System.Text.Encoding.UTF8.GetBytes(json));
         }
 
-        private static ulong OverlayFingerprint(RenderTexture source, out int nonzeroAlpha)
+        private static ulong TextureFingerprint(RenderTexture source, out int nonzeroAlpha)
         {
-            Check(source != null, "CPU overlay texture missing");
+            Check(source != null, "texture missing");
             RenderTexture previous = RenderTexture.active;
             var readback = new Texture2D(source.width, source.height,
                 TextureFormat.RGBA32, false, true);

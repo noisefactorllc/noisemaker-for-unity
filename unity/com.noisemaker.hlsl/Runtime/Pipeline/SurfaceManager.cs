@@ -51,6 +51,12 @@ namespace Noisemaker.Hlsl
             new Dictionary<string, string>();
         private readonly Dictionary<string, string> _frameWrite =
             new Dictionary<string, string>();
+        private readonly HashSet<string> _written = new HashSet<string>();
+        private readonly Dictionary<string, (string Read, string Write)> _stepStart =
+            new Dictionary<string, (string Read, string Write)>();
+        private readonly Dictionary<string, (string Read, string Write)> _drawStart =
+            new Dictionary<string, (string Read, string Write)>();
+        private bool _trackWrites;
 
         // Graph feedback surfaces (reference pipeline.js _feedbackSurfaces): a
         // surface read BEFORE it is ever written (in pass order) and also
@@ -72,6 +78,8 @@ namespace Noisemaker.Hlsl
             new Regex(@"^mesh\d+_(positions|normals|uvs)$", RegexOptions.Compiled);
         private static readonly Regex StateNodePattern =
             new Regex(@"^(xyz|vel|rgba|points_trail|life_data|[a-z]+_base_color)_(?:node_\d+|id_[A-Za-z][A-Za-z0-9_]*@.+)$", RegexOptions.Compiled);
+
+        internal static bool IsMeshData(string name) => name != null && MeshDataPattern.IsMatch(name);
 
         public SurfaceManager(TextureStore store) { _store = store; }
 
@@ -316,8 +324,10 @@ namespace Noisemaker.Hlsl
 
         // ---- per-frame binding lifecycle ----------------------------------
         // reference §10 step 4: seed frameRead/frameWrite from surface.read/write.
-        public void BeginFrame()
+        public void BeginFrame(bool trackWrites = false)
         {
+            _trackWrites = trackWrites;
+            _written.Clear();
             _frameRead.Clear();
             _frameWrite.Clear();
             // Index-based iteration avoids OrderedMap enumerator boxing per frame.
@@ -352,6 +362,7 @@ namespace Noisemaker.Hlsl
 
                 // subsequent passes read the just-written texture
                 _frameRead[name] = writeId;
+                if (_trackWrites) _written.Add(name);
                 // next write goes to the old read buffer (ping-pong)
                 if (currentReadId != null)
                     _frameWrite[name] = currentReadId;
@@ -399,8 +410,7 @@ namespace Noisemaker.Hlsl
                 if (rec.IsMesh) continue;
                 rec.CurrentFrame = frameIndex;
 
-                if (IsStateSurface(name) || _feedbackSurfaces.Contains(name) ||
-                    _persistentSurfaces.Contains(name))
+                if (KeepsFinalBindings(name))
                 {
                     // persist final bindings (no swap) — sims and feedback
                     // continue from last buffers.
@@ -419,6 +429,49 @@ namespace Noisemaker.Hlsl
                     string tmp = rec.Read; rec.Read = rec.Write; rec.Write = tmp;
                 }
             }
+        }
+
+        private bool KeepsFinalBindings(string name)
+        {
+            return IsStateSurface(name) || _feedbackSurfaces.Contains(name) ||
+                _persistentSurfaces.Contains(name);
+        }
+
+        internal void ResetSimulationBindings()
+        {
+            _stepStart.Clear();
+            _drawStart.Clear();
+        }
+
+        internal void SwapSimulationSurfaces(HashSet<string> names, bool step)
+        {
+            var start = step ? _stepStart : _drawStart;
+            foreach (string name in names)
+            {
+                if (KeepsFinalBindings(name) || !_frameRead.TryGetValue(name, out string read) ||
+                    !_frameWrite.TryGetValue(name, out string write))
+                    continue;
+                if (start.TryGetValue(name, out var prior) &&
+                    ((prior.Read == read && prior.Write == write) ||
+                     (prior.Read == write && prior.Write == read)))
+                {
+                    _frameRead[name] = read = prior.Write;
+                    _frameWrite[name] = write = prior.Read;
+                }
+                start[name] = (read, write);
+            }
+        }
+
+        internal void PublishSimulationFrame(int frameIndex)
+        {
+            foreach (string name in _written)
+            {
+                SurfaceRecord record = _surfaces[name];
+                record.Read = _frameRead[name];
+                record.Write = _frameWrite[name];
+            }
+            for (int i = 0; i < _surfaces.Count; i++)
+                _surfaces.EntryAt(i).Value.CurrentFrame = frameIndex;
         }
 
         public void DestroyAll()

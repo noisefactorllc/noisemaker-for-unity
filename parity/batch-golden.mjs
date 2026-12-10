@@ -157,6 +157,9 @@ export async function renderOne (page, dsl, size, time, lastId, frames = 8, time
       // identical to the Unity 8×Render(0.25)-from-zero contract.
       p.frameIndex = 0
       p.lastTime = 0
+      // Seeking the paused demo may already have advanced its simulation.
+      // Clearing textures also needs a fresh clock anchor for frame zero.
+      if (p.hasSimulation) p.resetSimulation(t)
 
       // Async CPU overlays are textures too. Clearing the backend above erases
       // any upload that began during compile/resize, while an in-flight trace

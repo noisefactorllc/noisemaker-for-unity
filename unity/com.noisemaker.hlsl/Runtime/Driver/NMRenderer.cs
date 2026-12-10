@@ -184,6 +184,7 @@ namespace Noisemaker.Hlsl
             {
                 float duration = Mathf.Max(0.0001f, AnimationDuration);
                 float normalized = (Time.time / duration) % 1f;
+                _pipeline.SetLoopTiming(duration, true);
                 _pipeline.Render(normalized);
             }
             Output = _pipeline.GetOutput();
@@ -194,6 +195,7 @@ namespace Noisemaker.Hlsl
             double? presentationTimestampMilliseconds = null)
         {
             if (_pipeline == null) return;
+            _pipeline.SetLoopTiming(AnimationDuration, false);
             _pipeline.Render(normalizedTime, presentationTimestampMilliseconds);
             Output = _pipeline.GetOutput();
         }

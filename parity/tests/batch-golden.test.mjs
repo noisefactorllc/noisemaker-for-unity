@@ -177,3 +177,20 @@ test('CPU overlays restart after clear and settle before frame zero', async () =
     ['regen', 'overlay-node', 'filter.fibers', uniforms], ['ready'], ['render']
   ])
 })
+
+test('a stateful golden reanchors the clock after clearing its buffers', async () => {
+  const { page } = fakePage()
+  const events = []
+  const pipeline = window.__noisemakerRenderingPipeline
+  pipeline.hasSimulation = true
+  pipeline.backend.textures.set('state', {})
+  pipeline.backend.clearTexture = id => events.push(['clear', id])
+  window.__noisemakerSetPausedTime = time => events.push(['seek', time])
+  pipeline.resetSimulation = time => events.push(['reset', time])
+  pipeline.render = time => events.push(['render', time])
+
+  await renderOne(page, 'shape()', 1, 0.25, 'old', 2, 0, null, null, null, 'webgpu')
+  assert.deepEqual(events, [
+    ['seek', 0.25], ['clear', 'state'], ['reset', 0.25], ['render', 0.25], ['render', 0.25]
+  ])
+})

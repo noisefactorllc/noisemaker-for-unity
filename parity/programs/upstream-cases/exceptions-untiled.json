@@ -57,22 +57,6 @@
       "max_exceeded_channels": 9,
       "mechanism": "Sparse scanline error threshold ties."
     },
-    "filter__scratches": {
-      "max_abs_diff": 22,
-      "max_mean_abs_diff": 0.086,
-      "ssim_min": 0.99995,
-      "max_exceeded_pixels": 660,
-      "max_exceeded_channels": 1160,
-      "mechanism": "CPU hairline coverage and accumulated premultiplied byte blending differ from software Canvas."
-    },
-    "filter__strayHair": {
-      "max_abs_diff": 8,
-      "max_mean_abs_diff": 0.0027,
-      "ssim_min": 0.99999,
-      "max_exceeded_pixels": 15,
-      "max_exceeded_channels": 34,
-      "mechanism": "Identical seeded hair path; accumulated premultiplied byte rounding differs on 15 covered pixels."
-    },
     "filter__unsharpMask": {
       "max_abs_diff": 3,
       "max_mean_abs_diff": 0.000596,

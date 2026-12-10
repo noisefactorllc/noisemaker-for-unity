@@ -1,8 +1,6 @@
-// NMPipeline.cs — the per-frame executor. Ports reference/04 §10 (render(time))
-// control flow EXACTLY: normalized 0..1 time, deltaTime wrap = 1/60/10,
-// updateGlobalUniforms, per-frame frameRead/Write seeding, per-pass
-// shouldSkipPass + resolveRepeatCount + iterate + within-frame ping-pong,
-// present renderSurface, end-of-frame swapBuffers.
+// NMPipeline.cs — execute the graph and present its selected surface.
+// Feedback graphs run fixed simulation steps before the render-time passes.
+// Stateless and legacy graphs execute their passes in graph order.
 //
 // "Compile programs" is a no-op in Unity (shaders are precompiled assets); init
 // instead validates that the registry resolves a Shader for every pass.
@@ -59,6 +57,12 @@ namespace Noisemaker.Hlsl
 
         public int FrameIndex { get; private set; }
         private float _lastTime;
+        private readonly SimulationClock _clock = new SimulationClock();
+        private SimulationPasses _simulation;
+        private double _loopDuration = 10.0;
+        private bool _loopRunning;
+        private int _phaseFrame;
+        private float _phaseDeltaTime;
 
         // Tile / scale state (tiled hi-res export). Defaults: no tiling.
         private Vector2? _tileOffset;
@@ -165,10 +169,6 @@ namespace Noisemaker.Hlsl
         public void Init(int width, int height)
         {
             ApplyDeviceLimits(SystemInfo.maxTextureSize, DetectMrtFormatBudget());
-            // Poolability classification runs AFTER ApplyMrtFormatBudget so demoted
-            // formats participate in the (width, height, format) signature check,
-            // exactly like the reference's buildTexturePoolingPlan placement.
-            _poolable = TexturePoolability.ComputePoolable(Graph);
             ValidatePrograms();
             SeedScopedUniforms();
             Resize(width, height);
@@ -417,10 +417,44 @@ namespace Noisemaker.Hlsl
             _height = Mathf.Max(1, height);
             _sinkManager.Configure(new NMOutputDescriptor(_width, _height,
                 NMOutputAlphaMode.Premultiplied));
+            RecreateTextures();
+            InitCpuOverlays(false);
+        }
+
+        private void RecreateTextures()
+        {
+            SimulationPasses plan = SimulationPasses.Analyze(Graph, _width, _height,
+                UniformLookup, _nonnumericUniforms);
+            var before = new Dictionary<string, RenderTexture>();
+            if (_simulation != null && plan != null)
+                foreach (string id in plan.TrackedTextures)
+                    before.Add(id, TrackedTexture(id));
+
+            _simulation = plan;
+            _poolable = TexturePoolability.ComputePoolable(Graph);
+            if (plan != null) _poolable.ExceptWith(plan.HeldTextures);
             _store.SetScreenSize(_width, _height);
             _surfaces.CreateSurfaces(Graph, _width, _height, UniformLookup, _nonnumericUniforms);
             _store.AllocatePooled(Graph, UniformLookup, _poolable, _nonnumericUniforms);
-            InitCpuOverlays(false);
+            if (plan == null) return;
+
+            bool recreated = before.Count == 0;
+            foreach (string id in plan.TrackedTextures)
+            {
+                if (SurfaceManager.ParseGlobalName(id) == null) ResolvePhysical(id);
+                recreated |= !before.TryGetValue(id, out RenderTexture previous) ||
+                    !ReferenceEquals(previous, TrackedTexture(id));
+            }
+            if (recreated)
+            {
+                _clock.Reset();
+                _surfaces.ResetSimulationBindings();
+            }
+        }
+
+        private RenderTexture TrackedTexture(string id)
+        {
+            return _store.Get(SurfaceManager.ParseGlobalName(id) == null ? id : id + "_read");
         }
 
         private void InitCpuOverlays(bool debounce)
@@ -431,12 +465,10 @@ namespace Noisemaker.Hlsl
             foreach (Pass pass in Graph.Passes)
             {
                 if (string.IsNullOrEmpty(pass.NodeId) ||
-                    !NMWormOverlay.Supports(pass.EffectKey) || !seen.Add(pass.NodeId))
+                    !NMWormOverlay.Supports(pass.EffectKey) ||
+                    !pass.Inputs.TryGetValue("overlayTex", out string texId) ||
+                    !seen.Add(pass.NodeId))
                     continue;
-
-                string texId;
-                if (!pass.Inputs.TryGetValue("overlayTex", out texId))
-                    throw new System.InvalidOperationException("CPU overlay has no overlayTex: " + pass.Id);
                 RenderTexture target = ResolvePhysical(texId);
                 if (target == null)
                     throw new System.InvalidOperationException("CPU overlay texture missing: " + texId);
@@ -640,7 +672,7 @@ namespace Noisemaker.Hlsl
                         current.Kind != UniformValueKind.Number ||
                         current.Number == value) continue;
                     pass.Uniforms[name] = UniformValue.Of(value);
-                    overlayParamChanged = true;
+                    overlayParamChanged |= pass.Inputs.ContainsKey("overlayTex");
                 }
             }
 
@@ -670,15 +702,8 @@ namespace Noisemaker.Hlsl
 
             // If any texture spec references this param, surfaces/pool must resize.
             if (affectsDimensions)
-            {
-                // GAP-006: the plan re-derivation order matches Init (demoted formats
-                // cannot change here; the classification is structural, but keep the
-                // plan fresh alongside the recreate, like the reference does per
-                // recreateTextures call).
-                _poolable = TexturePoolability.ComputePoolable(Graph);
-                _surfaces.CreateSurfaces(Graph, _width, _height, UniformLookup, _nonnumericUniforms);
-                _store.AllocatePooled(Graph, UniformLookup, _poolable, _nonnumericUniforms);
-            }
+                RecreateTextures();
+            if (_simulation != null) _clock.MarkEdit();
             if (overlayParamChanged && _width > 0 && _height > 0)
                 InitCpuOverlays(true);
             // TODO(scope): per-pass uniform fan-out (_node_/_chain_) and palette
@@ -767,9 +792,11 @@ namespace Noisemaker.Hlsl
             PumpCpuOverlays();
             if (!CpuOverlaysReady) CompleteCpuOverlays();
 
-            // 2. deltaTime + wrap.
-            float deltaTime = _lastTime > 0f ? time - _lastTime : 0f;
-            if (deltaTime < 0f) deltaTime = WrapDelta; // time wrapped
+            SimulationClock.AdvanceResult advance = _simulation != null
+                ? _clock.Advance(time, !_loopRunning) : default;
+            float deltaTime = _simulation != null
+                ? (float)advance.DeltaTime : (_lastTime > 0f ? time - _lastTime : 0f);
+            if (deltaTime < 0f) deltaTime = WrapDelta;
             _lastTime = time;
 
             // 3. updateGlobalUniforms.
@@ -780,44 +807,21 @@ namespace Noisemaker.Hlsl
             // viewport handling).
             _backend.ScreenWidth = _width;
             _backend.ScreenHeight = _height;
-            // Per-frame normalized time for automation (oscillator) uniform evaluation
-            // (reference/04 §10.4 / §11). Same value passed to Render(time).
-            _backend.NormalizedTime = time;
-
-            // 4. seed frameRead/frameWrite from surfaces.
-            _surfaces.BeginFrame();
-
-            // 6. execute passes in order.
+            _surfaces.BeginFrame(_simulation != null);
             _cmd.Clear();
-            for (int i = 0; i < Graph.Passes.Count; i++)
+            if (_simulation != null)
             {
-                Pass pass = Graph.Passes[i];
-
-                // DSL LOOPS: a contiguous run of passes sharing a non-zero LoopGroupId is
-                // an iterated subchain bracket. Run the whole run N times, ping-ponging
-                // its global outputs between iterations (reference/04 §10.6). The grouping
-                // is contiguous by construction (the Expander tags passes only while inside
-                // the bracket), so scan forward for the run end and iterate the block.
-                if (pass.LoopGroupId != 0)
+                if (advance.Start) _surfaces.ResetSimulationBindings();
+                _surfaces.SwapSimulationSurfaces(_simulation.DrawSurfaces, false);
+                for (int index = 0; index < advance.Count; index++)
                 {
-                    i = ExecuteLoopBracket(i, time);
-                    continue;
-                }
-
-                if (ShouldSkipPass(pass)) continue;
-
-                int repeatCount = ResolveRepeatCount(pass, time);
-                for (int iter = 0; iter < repeatCount; iter++)
-                {
-                    _backend.ExecutePass(_cmd, pass, _uniformLookup, _nonnumericUniforms);
-                    _surfaces.UpdateFrameSurfaceBindings(pass); // §10.2
-                    if (repeatCount > 1)
-                        _surfaces.AdoptIterationBindings(pass); // §10.6
+                    float stepTime = (float)_clock.StepTime(advance.FirstStep + index);
+                    _surfaces.SwapSimulationSurfaces(_simulation.StepSurfaces, true);
+                    ExecutePasses(stepTime, (float)_clock.StepSize,
+                        unchecked((int)(advance.FirstFrame + index)), true);
                 }
             }
-
-            // 8. present renderSurface -> nothing here; the output RT is the frame-read
-            // texture of renderSurface. The Driver reads Output after Render.
+            ExecutePasses(time, deltaTime, FrameIndex, false);
 
             // execute the queued GPU work.
             Graphics.ExecuteCommandBuffer(_cmd);
@@ -828,11 +832,38 @@ namespace Noisemaker.Hlsl
                 _sinkManager.Submit(output, frameTimestampMilliseconds);
             }
 
-            // 9. end-of-frame swap.
-            _surfaces.SwapBuffers(FrameIndex);
-
-            // 10.
+            if (_simulation != null)
+                _surfaces.PublishSimulationFrame(FrameIndex);
+            else
+                _surfaces.SwapBuffers(FrameIndex);
             FrameIndex++;
+        }
+
+        private void ExecutePasses(float time, float deltaTime, int frame, bool step)
+        {
+            _backend.NormalizedTime = time;
+            _phaseFrame = frame;
+            _phaseDeltaTime = deltaTime;
+            if (_simulation != null) _binder.QueueSimulationTime(_cmd, time, deltaTime, frame);
+            for (int i = 0; i < Graph.Passes.Count; i++)
+            {
+                if (_simulation != null && _simulation.Step[i] != step) continue;
+                Pass pass = Graph.Passes[i];
+                if (pass.LoopGroupId != 0)
+                {
+                    i = ExecuteLoopBracket(i, time);
+                    continue;
+                }
+
+                if (ShouldSkipPass(pass)) continue;
+                int repeatCount = ResolveRepeatCount(pass, time);
+                for (int iter = 0; iter < repeatCount; iter++)
+                {
+                    _backend.ExecutePass(_cmd, pass, _uniformLookup, _nonnumericUniforms);
+                    _surfaces.UpdateFrameSurfaceBindings(pass);
+                    if (repeatCount > 1) _surfaces.AdoptIterationBindings(pass);
+                }
+            }
         }
 
         // DSL LOOPS: execute one iterated subchain bracket starting at pass index
@@ -885,14 +916,6 @@ namespace Noisemaker.Hlsl
         // live globals first, then the pass uniforms (same chain as resolveRepeatCount),
         // and compares numerically against `equals` (the JS `=== condition.equals`).
         //
-        // NOTE (reference dead-code parity): the port never attaches Pass.Conditions
-        // (the reference expander omits conditions from compiled passes — see Pass.cs),
-        // so c is always null here and this method always returns false. In particular
-        // pointsBillboardRender's two deposit passes (additive + premultiplied-alpha)
-        // BOTH run every frame, exactly as in the reference; the blendMode switch is
-        // effected by the blend-pass shader branch, not by skipping a deposit. The method
-        // is kept as the faithful mirror of Pipeline.shouldSkipPass (and to honor an
-        // explicit host-set condition if one is ever introduced).
         private bool ShouldSkipPass(Pass pass)
         {
             PassConditions c = pass.Conditions;
@@ -936,6 +959,15 @@ namespace Noisemaker.Hlsl
             if (pass.Uniforms.TryGetValue(uniform, out uv) &&
                 uv.Kind == UniformValueKind.Number)
                 return uv.Number;
+            if (!Graph.IsLegacy1x)
+            {
+                switch (uniform)
+                {
+                    case "frame": return _phaseFrame;
+                    case "time": return _backend.NormalizedTime;
+                    case "deltaTime": return _phaseDeltaTime;
+                }
+            }
             return null;
         }
 
@@ -1307,7 +1339,23 @@ namespace Noisemaker.Hlsl
             _renderScale = 1f;
         }
 
-        public void SyncTime(float t) { _lastTime = t; }
+        internal void SetLoopTiming(double duration, bool running)
+        {
+            if (_loopRunning != running)
+            {
+                _loopRunning = running;
+                _clock.ClearEdit();
+            }
+            if (_loopDuration.Equals(duration)) return;
+            _loopDuration = duration;
+            _clock.SetLoopDuration(duration);
+        }
+
+        public void SyncTime(float t)
+        {
+            _lastTime = t;
+            _clock.Seek(t);
+        }
 
         // ---- teardown ------------------------------------------------------
         public void Dispose(bool backendLost = false)

@@ -18,6 +18,7 @@
 
 using System;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Noisemaker.Hlsl.Compiler.Graph;
 
 namespace Noisemaker.Hlsl
@@ -165,7 +166,9 @@ namespace Noisemaker.Hlsl
             var right = Vector3.Cross(up, backward);
             if (right.Equals(Vector3.zero))
             {
-                up = up.x == 0 && up.y == 0 ? Vector3.up : Vector3.forward;
+                up = up.x == 0 && up.y == 0
+                    ? Vector3.up
+                    : Vector3.Dot(-backward, up) < 0 ? Vector3.back : Vector3.forward;
                 right = Vector3.Cross(up, backward);
             }
             double rightLength = Math.Sqrt((double)right.x * right.x + (double)right.y * right.y + (double)right.z * right.z);
@@ -221,6 +224,13 @@ namespace Noisemaker.Hlsl
                 fullResX != 0f ? 1f / fullResX : 0f,
                 fullResY != 0f ? 1f / fullResY : 0f, 0f, 0f));
             Shader.SetGlobalInt(IdFrame, frame);
+        }
+
+        internal void QueueSimulationTime(CommandBuffer commands, float time, float deltaTime, int frame)
+        {
+            commands.SetGlobalFloat(IdTime, time);
+            commands.SetGlobalFloat(IdDeltaTime, deltaTime);
+            commands.SetGlobalInt(IdFrame, frame);
         }
 
         // Write a pass's resolved uniforms + define ints onto the reused MPB.

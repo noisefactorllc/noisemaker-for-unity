@@ -57,22 +57,6 @@
       "max_exceeded_channels": 18,
       "mechanism": "Sparse scanline error threshold ties."
     },
-    "filter__scratches": {
-      "max_abs_diff": 22,
-      "max_mean_abs_diff": 0.067,
-      "ssim_min": 0.99992,
-      "max_exceeded_pixels": 730,
-      "max_exceeded_channels": 910,
-      "mechanism": "CPU hairline coverage and accumulated premultiplied byte blending differ from software Canvas."
-    },
-    "filter__strayHair": {
-      "max_abs_diff": 8,
-      "max_mean_abs_diff": 0.0027,
-      "ssim_min": 0.99999,
-      "max_exceeded_pixels": 15,
-      "max_exceeded_channels": 34,
-      "mechanism": "Identical seeded hair path; accumulated premultiplied byte rounding differs on 15 covered pixels."
-    },
     "filter__unsharpMask": {
       "max_abs_diff": 2,
       "max_mean_abs_diff": 0.000718,
@@ -112,14 +96,6 @@
       "max_exceeded_pixels": 826,
       "max_exceeded_channels": 2270,
       "mechanism": "Slime-mold sensor steering feedback amplifies cross-backend rounding."
-    },
-    "render__pointsBillboardRender": {
-      "max_abs_diff": 6,
-      "max_mean_abs_diff": 0.000107,
-      "ssim_min": 0.999999,
-      "max_exceeded_pixels": 1,
-      "max_exceeded_channels": 1,
-      "mechanism": "Sparse billboard raster coverage rounding ties."
     },
     "synth__newton": {
       "max_abs_diff": 245,

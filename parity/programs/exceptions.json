@@ -1,47 +1,15 @@
 {
   "schema_version": 1,
   "cases": {
-    "heightGrid_billboard": {
-      "max_abs_diff": 6,
-      "ssim_min": 0.9999999,
-      "max_exceeded_pixels": 1,
-      "max_exceeded_channels": 4,
-      "allowed_exceeded_pixels": [
-        [200, 92]
-      ],
-      "mechanism": "Sparse float32 screen-space-derivative tie at one points-billboard sprite pixel; cross-GPU Metal-vs-ANGLE transcendental class. Re-measured against reference 3f5775c6 (heightGrid Z mapping changed upstream)."
-    },
-    "heightmap3d_landscape": {
-      "max_abs_diff": 3,
-      "ssim_min": 0.9999999917,
-      "max_exceeded_pixels": 2,
-      "max_exceeded_channels": 4,
-      "allowed_exceeded_pixels": [
-        [53, 131],
-        [202, 131]
-      ],
-      "mechanism": "Sparse float32 landscape raymarch transcendental ULP flip at two heightfield surface pixels; cross-GPU Metal-vs-ANGLE class."
-    },
     "nm_chrome_test": {
       "max_abs_diff": 31,
       "ssim_min": 0.9999991485,
       "max_exceeded_pixels": 2,
       "max_exceeded_channels": 6,
       "allowed_exceeded_pixels": [
-        [43, 99],
-        [102, 117]
+        [173, 138]
       ],
-      "mechanism": "Sine tone-curve and pow specular amplification of ~1-ULP float32 transcendental differences at two sparse pixels after compile-time Noise type selection."
-    },
-    "parallax": {
-      "max_abs_diff": 26,
-      "ssim_min": 0.9999991327,
-      "max_exceeded_pixels": 2,
-      "max_exceeded_channels": 5,
-      "allowed_exceeded_pixels": [
-        [148, 39],
-        [117, 69]
-      ]
+      "mechanism": "A nearest-sample tie in the displaced RGBA8 blur feeds the chrome sine tone curve and specular boost."
     },
     "refract_mirror": {
       "max_abs_diff": 19,
