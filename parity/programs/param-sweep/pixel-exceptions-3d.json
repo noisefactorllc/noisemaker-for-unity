@@ -1,34 +1,10 @@
 {
  "schema_version": 1,
  "cases": {
-  "filter3d__flow3d__strideDeviation__mid": {
-   "max_abs_diff": 78.0,
-   "max_mean_abs_diff": 0.053432464599609375,
-   "ssim_min": 0.9996927738,
-   "max_exceeded_pixels": 215,
-   "max_exceeded_channels": 645,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)"
-  },
   "filter3d__palette3d__alpha__mid": {
    "max_abs_diff": 30.0,
    "max_mean_abs_diff": 0.000335693359375,
    "ssim_min": 0.9999978384,
-   "max_exceeded_pixels": 1,
-   "max_exceeded_channels": 3,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)"
-  },
-  "synth3d__cellularAutomata3d__ruleIndex__rule678": {
-   "max_abs_diff": 166.0,
-   "max_mean_abs_diff": 0.18372344970703125,
-   "ssim_min": 0.9986336238,
-   "max_exceeded_pixels": 1122,
-   "max_exceeded_channels": 3366,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9994)"
-  },
-  "synth3d__cellularAutomata3d__speed__mid": {
-   "max_abs_diff": 3.0,
-   "max_mean_abs_diff": 5.7220458984375e-05,
-   "ssim_min": 0.9999999774,
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)"

@@ -55,41 +55,51 @@ static const float NMN_TAU = 6.28318530718;
 static const float NMN_PHI = 1.6180339887;
 
 // ============================================================================
-// df64 emulated double-precision (verbatim from WGSL)
+// df64 emulated double-precision
 // ============================================================================
+
+// Match the GLSL rounding barriers in the compensated arithmetic.
+float df64_pin(float value)
+{
+    return asfloat(asuint(value) ^ (uint)(resolution.x < 0.0));
+}
 
 float2 df64_quick_two_sum(float a, float b)
 {
-    float s = a + b;
-    float e = b - (s - a);
+    float s = df64_pin(a + b);
+    float e = df64_pin(b - df64_pin(s - a));
     return float2(s, e);
 }
 
 float2 df64_two_sum(float a, float b)
 {
-    float s = a + b;
-    float v = s - a;
-    float e = (a - (s - v)) + (b - v);
+    float s = df64_pin(a + b);
+    float v = df64_pin(s - a);
+    float e = df64_pin(df64_pin(a - df64_pin(s - v)) + df64_pin(b - v));
     return float2(s, e);
 }
 
 float2 df64_two_prod(float a, float b)
 {
-    precise float p = a * b;
-    float ca = 4097.0 * a;
-    float ah = ca - (ca - a);
-    float al = a - ah;
-    float cb = 4097.0 * b;
-    float bh = cb - (cb - b);
-    float bl = b - bh;
-    float e = ((ah * bh - p) + ah * bl + al * bh) + al * bl;
+    float p = df64_pin(a * b);
+    float ca = df64_pin(4097.0 * a);
+    float ah = df64_pin(ca - df64_pin(ca - a));
+    float al = df64_pin(a - ah);
+    float cb = df64_pin(4097.0 * b);
+    float bh = df64_pin(cb - df64_pin(cb - b));
+    float bl = df64_pin(b - bh);
+
+    float e = df64_pin(df64_pin(ah * bh) - p);
+    e = df64_pin(e + df64_pin(ah * bl));
+    e = df64_pin(e + df64_pin(al * bh));
+    e = df64_pin(e + df64_pin(al * bl));
     return float2(p, e);
 }
 
 float2 df64_add(float2 a, float2 b)
 {
     float2 s = df64_two_sum(a.x, b.x);
-    s.y = s.y + a.y + b.y;
+    s.y += a.y + b.y;
     return df64_quick_two_sum(s.x, s.y);
 }
 
@@ -101,14 +111,14 @@ float2 df64_sub(float2 a, float2 b)
 float2 df64_mul(float2 a, float2 b)
 {
     float2 p = df64_two_prod(a.x, b.x);
-    p.y = p.y + a.x * b.y + a.y * b.x;
+    p.y += a.x * b.y + a.y * b.x;
     return df64_quick_two_sum(p.x, p.y);
 }
 
 float2 df64_mul_f(float2 a, float b)
 {
     float2 p = df64_two_prod(a.x, b);
-    p.y = p.y + a.y * b;
+    p.y += a.y * b;
     return df64_quick_two_sum(p.x, p.y);
 }
 

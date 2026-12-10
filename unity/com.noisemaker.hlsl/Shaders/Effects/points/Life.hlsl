@@ -8,23 +8,25 @@
 // Ported PIXEL-IDENTICALLY from the canonical WGSL sources (top-left origin,
 // no per-effect Y flip):
 //   wgsl/matrix.wgsl       progName "matrix"       (frag_matrix)
+//   wgsl/baseColor.wgsl    progName "baseColor"    (frag_baseColor)
 //   wgsl/agent.wgsl        progName "agent"        (frag_agent)   MRT drawBuffers:4
 //   wgsl/passthrough.wgsl  progName "passthrough"  (frag_passthrough)
 //
-// MULTI-PASS / AGENT-BASED MIDDLEWARE: 3 passes per frame in definition order:
+// MULTI-PASS / AGENT-BASED MIDDLEWARE: passes per frame in definition order:
 //   1. matrix  (fullscreen) — generates the 8x8 forceMatrix from matrixSeed.
-//   2. agent   (fullscreen, MRT 4 outputs) — reads agent state from the
+//   2. baseColor (fullscreen) — preserves the birth color while alive.
+//   3. agent   (fullscreen, MRT 4 outputs) — reads agent state from the
 //      PERSISTENT particle surfaces global_xyz/global_vel/global_rgba and the
 //      internal global_life_data, evaluates inter-particle forces via a spatial
 //      grid + the forceMatrix, integrates, and writes all 4 state textures back
 //      (MRT: location0=xyz, location1=vel, location2=rgba, location3=data).
-//   3. passthrough (fullscreen) — copies inputTex -> outputTex for 2D chain
+//   4. passthrough (fullscreen) — copies inputTex -> outputTex for 2D chain
 //      continuity (the downstream pointsRender effect does the points scatter).
 //
 // NOTE: This effect has NO deposit / drawMode:"points" pass. It is agent-update
 // MIDDLEWARE (per CLAUDE.md's Agent-Based Effects Pattern, the deposit/diffuse/
 // blend stages live in the separate points/pointsRender effect, which consumes
-// the global_xyz/global_vel/global_rgba surfaces this effect updates). All three
+// the global_xyz/global_vel/global_rgba surfaces this effect updates). All
 // passes here are fullscreen (#pragma vertex NMVertFullscreen). No custom
 // scatter vertex is required for this effect.
 //
@@ -41,7 +43,7 @@
 // specifically to get double-buffered ping-pong).
 //
 // MULTI-PASS effect → ships as a runtime-rendered Texture2D. No Shader Graph
-// Custom Function wrapper is provided (the C# runtime drives the 3 passes in
+// Custom Function wrapper is provided (the C# runtime drives the passes in
 // order, rebinding the global_xyz/vel/rgba/life_data + forceMatrix read/write
 // targets per pass). (Per PORTING-GUIDE step 4 / task: SKIP the Shader Graph
 // wrapper — multi-pass/agent.)
@@ -76,8 +78,9 @@
 
 // ---- Input samplers (runtime rebinds per pass per definition.js inputs{}) ----
 // matrix:      (no inputs)
-// agent:       xyzTex, velTex, rgbaTex, dataTex (Load); forceMatrix (Load);
-//              inputTex (Load)
+// baseColor:   xyzTex, rgbaTex, baseColorTex (Load)
+// agent:       xyzTex, velTex, rgbaTex, dataTex, forceMatrix, baseColorTex (Load);
+//              diffuseTex (Sample)
 // passthrough: inputTex (Sample)
 Texture2D    xyzTex;        SamplerState sampler_xyzTex;
 Texture2D    velTex;        SamplerState sampler_velTex;
@@ -174,6 +177,22 @@ float4 frag_matrix(NMVaryings i) : SV_Target
     float curveShape = life_hash(seed + 2u);
 
     return float4(strength, prefDist, curveShape, 1.0);
+}
+
+// Record a new birth color or retain the live particle's original color.
+float4 frag_baseColor(NMVaryings i) : SV_Target
+{
+    int3 texel = int3((int2)NM_FragCoord(i), 0);
+    float alive = xyzTex.Load(texel).w;
+    if (alive < 0.5)
+    {
+        return float4(0.0, 0.0, 0.0, 0.0);
+    }
+
+    float4 rgba = rgbaTex.Load(texel);
+    float4 kept = baseColorTex.Load(texel);
+    float4 base = (alive > 1.5 || kept.a == 0.0) ? rgba : kept;
+    return float4(base.rgb, max(base.a, 1.0 / 255.0));
 }
 
 // =============================================================================

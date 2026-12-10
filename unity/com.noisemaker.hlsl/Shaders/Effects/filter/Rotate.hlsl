@@ -16,7 +16,7 @@
 //   let aspect = texSize.x / texSize.y;
 //   uv -= vec2<f32>(0.5);
 //   uv.x = uv.x * aspect;
-//   uv = rotate2D(-angle * TAU / 360.0) * uv;
+//   uv = rotate2D(-angle * TAU / 360.0, uv);
 //   uv.x = uv.x / aspect;
 //   uv += vec2<f32>(0.5);
 //   // wrap modes ...
@@ -25,33 +25,9 @@
 // PORTING-GUIDE notes:
 //  * uv = fragCoord / textureDimensions(inputTex) — divides by the INPUT texture's
 //    own size, NOT fullResolution. This is the canonical WGSL form.
-//  * rotate2D helper is per-effect (mat2x2 column-major in WGSL -> float2x2 in HLSL;
-//    both store (c,-s,s,c) in the same layout — row-major HLSL mul(m,v) is identical
-//    to WGSL mat2x2 * vec2). See note below.
-//  * WebGL2 GLSL uses one floor-based mod for mirror wrap and fract for repeat.
-//  * `time` comes from NMFullscreen.hlsl engine alias (_NM_Time).
-//  * speed / wrap are declared as int uniforms (definition.js type:"int").
-//  * WGSL rotate2D(angle) constructs mat2x2<f32>(c, -s, s, c).
-//    In WGSL mat2x2<f32>(a,b,c,d) fills column-major: col0=(a,b), col1=(c,d).
-//    So col0=(c,-s), col1=(s,c). Matrix-vector: uv' = (c*x + s*y, -s*x + c*y).
-//    HLSL float2x2(c, -s, s, c) fills row-major: row0=(c,-s), row1=(s,c).
-//    mul(float2x2, float2) computes: (row0·v, row1·v) = (c*x - s*y, s*x + c*y).
-//    These differ! To match WGSL col-major * vec we must use mul(v, m) in HLSL
-//    (row-vec post-multiply), or equivalently mul(transpose(m), v).
-//    The transpose of float2x2(c,-s,s,c) is float2x2(c,s,-s,c), so:
-//      HLSL: mul(float2x2(c, s, -s, c), uv)  matches WGSL col-major mat * vec.
-//    Verified against GLSL: mat2(c,-s,s,c)*uv = (c*x-s*y, s*x+c*y) — same result.
-//    So HLSL float2x2 rows (c,s),(-s,c) gives (c*x+s*y, -s*x+c*y) — wait, let's
-//    be precise:
-//      WGSL mat2x2<f32>(c,-s,s,c) * uv:
-//        col0 = (c, -s), col1 = (s, c)
-//        result.x = col0.x * uv.x + col1.x * uv.y = c*x + s*y
-//        result.y = col0.y * uv.x + col1.y * uv.y = -s*x + c*y
-//      HLSL mul(float2x2(c,s,-s,c), uv):
-//        row0 = (c, s):  c*x + s*y  ✓
-//        row1 = (-s, c): -s*x + c*y ✓
-//    So nm_rotate2D uses float2x2(c, s, -s, c). // TODO(verify) matrix orientation
-//  * No PRNG, no pcg — no NMCore primitives used here.
+//  * Rotate the input coordinates with the WebGL2 matrix orientation.
+//  * WebGL2 GLSL uses floor-based mod for mirror wrap and fract for repeat.
+//  * time comes from NMFullscreen.hlsl. speed and wrap are integer uniforms.
 // =============================================================================
 
 #include "../../Include/NMFullscreen.hlsl"
@@ -63,19 +39,11 @@ int   speed;      // integer -4..4, default 0
 
 static const float NM_ROT_TAU = 6.283185307179586;
 
-// rotate2D helper — ported verbatim from the pinned reference: it returns the
-// rotated vector directly, using fma to match WebGL2's exact FMA evaluation
-// order of mat2(c, -s, s, c) * uv: both components fuse the cos*coord product
-// with the +/-sin*coord product so odd 45-degree diagonals stay bit-identical
-// when |sin| != |cos| by 1 ULP.
 float2 nm_rotate2D(float angle, float2 uv)
 {
     float c = cos(angle);
     float s = sin(angle);
-    return float2(
-        fma(c, uv.x, s * uv.y),
-        fma(c, uv.y, -s * uv.x)
-    );
+    return mul(float2x2(c, s, -s, c), uv);
 }
 
 // nm_rotate — core per-pixel evaluation.

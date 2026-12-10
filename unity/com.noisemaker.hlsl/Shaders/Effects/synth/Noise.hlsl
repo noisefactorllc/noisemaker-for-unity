@@ -526,7 +526,7 @@ float3 nmn_rgb2hsv(float3 rgb)
     return float3(h, s, cmax);
 }
 
-// oklab linear-sRGB forward matrices, verbatim from the WGSL consts.
+// Store the reference matrix columns as HLSL rows and multiply from the left.
 static const float3x3 NMN_FWD_A = float3x3(
     float3(1.0, 1.0, 1.0),
     float3(0.3963377774, -0.1055613458, -0.0894841775),
@@ -540,9 +540,9 @@ static const float3x3 NMN_FWD_B = float3x3(
 
 float3 nmn_linear_srgb_from_oklab(float3 c)
 {
-    float3 lms = mul(NMN_FWD_A, c);
+    float3 lms = mul(c, NMN_FWD_A);
     float3 cubed = lms * lms * lms;
-    return mul(NMN_FWD_B, cubed);
+    return mul(cubed, NMN_FWD_B);
 }
 
 float3 nmn_linearToSrgb(float3 lin)

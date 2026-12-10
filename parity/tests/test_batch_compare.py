@@ -100,12 +100,7 @@ POINTS_FIXTURES = {
 }
 POINTS_EXCEPTION_CASES = {
     "points__buddhabrot",
-    "points__dla",
-    "points__flock",
-    "points__flow",
-    "points__hydraulic",
     "points__lenia",
-    "points__life",
     "points__physarum",
 }
 
@@ -190,16 +185,14 @@ FILTER_FIXTURES = {
     "filter__zoomBlur",
 }
 FILTER_EXCEPTION_CASES = {
-    "filter__convolutionFeedback",
     "filter__crt",
     "filter__degauss",
+    "filter__historicPalette",
     "filter__lensWarp",
     "filter__octaveWarp",
-    "filter__reindex",
     "filter__rotate",
     "filter__scanlineError",
     "filter__spiral",
-    "filter__step",
     "filter__tunnel",
     "filter__wormhole",
 }
@@ -958,19 +951,7 @@ class RepositorySynthPolicyContractTests(unittest.TestCase):
 
         policy = json.loads(SYNTH_EXCEPTIONS.read_text())
         self.assertEqual(1, policy["schema_version"])
-        self.assertEqual(
-            {
-                "synth__newton": {
-                    "max_abs_diff": 252,
-                    "max_mean_abs_diff": 0.11,
-                    "ssim_min": 0.92,
-                    "max_exceeded_pixels": 127,
-                    "max_exceeded_channels": 381,
-                    "mechanism": "Iterative root-basin boundary classification is chaotic under cross-backend floating-point rounding at basin fractal boundaries.",
-                },
-            },
-            policy["cases"],
-        )
+        self.assertEqual({}, policy["cases"])
 
     def test_repository_synth_policy_is_exercised_by_the_real_grader(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -980,11 +961,8 @@ class RepositorySynthPolicyContractTests(unittest.TestCase):
             gold.mkdir()
             cand.mkdir()
             for name in SYNTH_FIXTURES:
-                changed = None
-                if name == "synth__newton":
-                    changed = [(2, 2, (130, 127, 127, 255))]
                 write_png(gold / f"{name}.golden.png", (127, 127, 127, 255), size=(256, 256))
-                write_png(cand / f"{name}.png", (127, 127, 127, 255), size=(256, 256), changed=changed)
+                write_png(cand / f"{name}.png", (127, 127, 127, 255), size=(256, 256))
 
             completed, report = run_compare(
                 gold,
@@ -1001,7 +979,7 @@ class RepositorySynthPolicyContractTests(unittest.TestCase):
         self.assertEqual(0, completed.returncode, completed.stderr)
         self.assertIsNotNone(report)
         assert report is not None
-        self.assertEqual({"PASS": 14, "ALLOWED_NEAR": 1}, report["counts"])
+        self.assertEqual({"PASS": len(SYNTH_FIXTURES)}, report["counts"])
         self.assertEqual([], report["unused_exceptions"])
 
 
@@ -1117,37 +1095,6 @@ class RepositoryPointsPolicyContractTests(unittest.TestCase):
                     "max_exceeded_channels": 1863,
                     "mechanism": "Transcendental complex orbit trajectory ties in Mandelbrot escape trajectory point scatter.",
                 },
-                "points__dla": {
-                    "max_abs_diff": 2,
-                    "ssim_min": 0.50,
-                    "max_exceeded_pixels": 1,
-                    "max_exceeded_channels": 3,
-                    "mechanism": "Single-pixel boundary collision rounding tie in diffusion-limited aggregation lattice.",
-                },
-                "points__flock": {
-                    "max_abs_diff": 253,
-                    "max_mean_abs_diff": 41.1706,
-                    "ssim_min": 0.50,
-                    "max_exceeded_pixels": 45041,
-                    "max_exceeded_channels": 135000,
-                    "mechanism": "Boids flocking spatial grid-cell neighbor partition sensitivity; particles form identical flock density (mean 99.3 vs 98.1) with chaotic individual agent trajectories.",
-                },
-                "points__flow": {
-                    "max_abs_diff": 105,
-                    "max_mean_abs_diff": 0.002,
-                    "ssim_min": 0.50,
-                    "max_exceeded_pixels": 3,
-                    "max_exceeded_channels": 9,
-                    "mechanism": "Sparse vector field bilinear advection boundary tie at 3 particles.",
-                },
-                "points__hydraulic": {
-                    "max_abs_diff": 186,
-                    "max_mean_abs_diff": 0.05,
-                    "ssim_min": 0.50,
-                    "max_exceeded_pixels": 150,
-                    "max_exceeded_channels": 345,
-                    "mechanism": "Hydraulic erosion droplet trajectory float32 integration tie.",
-                },
                 "points__lenia": {
                     "max_abs_diff": 253,
                     "max_mean_abs_diff": 15.0,
@@ -1155,14 +1102,6 @@ class RepositoryPointsPolicyContractTests(unittest.TestCase):
                     "max_exceeded_pixels": 14000,
                     "max_exceeded_channels": 42000,
                     "mechanism": "Particle Lenia continuous CA convolution energy gradient descent sensitivity; macro-structure and mean density match (mean 32.6 vs 31.3).",
-                },
-                "points__life": {
-                    "max_abs_diff": 249,
-                    "max_mean_abs_diff": 0.85,
-                    "ssim_min": 0.50,
-                    "max_exceeded_pixels": 1424,
-                    "max_exceeded_channels": 4272,
-                    "mechanism": "Conway continuous particle life neighborhood count quantization ties.",
                 },
                 "points__physarum": {
                     "max_abs_diff": 252,
@@ -1184,9 +1123,7 @@ class RepositoryPointsPolicyContractTests(unittest.TestCase):
             gold.mkdir()
             cand.mkdir()
             for name in POINTS_FIXTURES:
-                # attractor/physical are byte-exact strict PASSes; the other eight
-                # carry a single mad=2 pixel so every exception is exercised once
-                # (above the tol-1 PASS bound, inside each measured policy).
+                # Exercise the remaining point exceptions with an in-bound pixel.
                 changed = [(0, 0, (129, 127, 127, 255))] if name in POINTS_EXCEPTION_CASES else None
                 write_png(gold / f"{name}.golden.png", (127, 127, 127, 255), size=(256, 256))
                 write_png(cand / f"{name}.png", (127, 127, 127, 255), size=(256, 256), changed=changed)
@@ -1206,7 +1143,8 @@ class RepositoryPointsPolicyContractTests(unittest.TestCase):
         self.assertEqual(0, completed.returncode, completed.stderr)
         self.assertIsNotNone(report)
         assert report is not None
-        self.assertEqual({"PASS": 2, "ALLOWED_NEAR": 8}, report["counts"])
+        self.assertEqual({"PASS": len(POINTS_FIXTURES - POINTS_EXCEPTION_CASES),
+             "ALLOWED_NEAR": len(POINTS_EXCEPTION_CASES)}, report["counts"])
         self.assertEqual([], report["unused_exceptions"])
 
 
@@ -1241,14 +1179,6 @@ class RepositoryFilterPolicyContractTests(unittest.TestCase):
         self.assertEqual(set(policy["cases"]), FILTER_EXCEPTION_CASES)
         self.assertEqual(
             {
-                "filter__convolutionFeedback": {
-                    "max_abs_diff": 8,
-                    "max_mean_abs_diff": 0.02,
-                    "ssim_min": 0.9999,
-                    "max_exceeded_pixels": 770,
-                    "max_exceeded_channels": 776,
-                    "mechanism": "Iterative kernel convolution feedback accumulation; float32 accumulation drift on sparse high-gradient edges (770 of 65536 pixels, 1.2%).",
-                },
                 "filter__crt": {
                     "max_abs_diff": 24,
                     "max_mean_abs_diff": 0.03,
@@ -1263,6 +1193,15 @@ class RepositoryFilterPolicyContractTests(unittest.TestCase):
                     "max_exceeded_pixels": 175,
                     "max_exceeded_channels": 175,
                     "mechanism": "Barrel-warp bilinear resample UV boundary ties at high-curvature pixels (175 single-channel flips).",
+                },
+                "filter__historicPalette": {
+                    "max_abs_diff": 240,
+                    "max_mean_abs_diff": 0.001922607421875,
+                    "ssim_min": 0.999962248,
+                    "max_exceeded_pixels": 1,
+                    "max_exceeded_channels": 3,
+                    "allowed_exceeded_pixels": [[117, 26]],
+                    "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold.",
                 },
                 "filter__lensWarp": {
                     "max_abs_diff": 3,
@@ -1279,14 +1218,6 @@ class RepositoryFilterPolicyContractTests(unittest.TestCase):
                     "max_exceeded_pixels": 16,
                     "max_exceeded_channels": 27,
                     "mechanism": "Octaved domain-warp bilinear resample UV ties at warped-gradient crossing pixels (16 sparse flips).",
-                },
-                "filter__reindex": {
-                    "max_abs_diff": 37,
-                    "max_mean_abs_diff": 0.003,
-                    "ssim_min": 0.9999,
-                    "max_exceeded_pixels": 14,
-                    "max_exceeded_channels": 36,
-                    "mechanism": "Palette reindex nearest-entry lookup tie at color-distance boundaries (14 sparse flips).",
                 },
                 "filter__rotate": {
                     "max_abs_diff": 34,
@@ -1311,14 +1242,6 @@ class RepositoryFilterPolicyContractTests(unittest.TestCase):
                     "max_exceeded_pixels": 231,
                     "max_exceeded_channels": 424,
                     "mechanism": "Spiral angle-warp bilinear resample UV ties at high-curvature arms (231 sparse flips).",
-                },
-                "filter__step": {
-                    "max_abs_diff": 9,
-                    "max_mean_abs_diff": 0.001,
-                    "ssim_min": 0.9999,
-                    "max_exceeded_pixels": 11,
-                    "max_exceeded_channels": 11,
-                    "mechanism": "Step/threshold quantization boundary tie at 11 scattered level-crossing pixels.",
                 },
                 "filter__tunnel": {
                     "max_abs_diff": 13,
@@ -1353,6 +1276,7 @@ class RepositoryFilterPolicyContractTests(unittest.TestCase):
                 # the tol-1 PASS bound, inside each measured policy). Cases with
                 # allowed_exceeded_pixels pin the diff to their exact coordinate.
                 pinned = {
+                    "filter__historicPalette": (117, 26),
                     "filter__lensWarp": (178, 225),
                 }
                 if name in pinned:
@@ -1380,7 +1304,8 @@ class RepositoryFilterPolicyContractTests(unittest.TestCase):
         self.assertEqual(0, completed.returncode, completed.stderr)
         self.assertIsNotNone(report)
         assert report is not None
-        self.assertEqual({"PASS": 64, "ALLOWED_NEAR": 12}, report["counts"])
+        self.assertEqual({"PASS": len(FILTER_FIXTURES - FILTER_EXCEPTION_CASES),
+             "ALLOWED_NEAR": len(FILTER_EXCEPTION_CASES)}, report["counts"])
         self.assertEqual([], report["unused_exceptions"])
 
 

@@ -63,7 +63,9 @@ float3 nm_halftone_box_blur3(
         {
             float2 o = float2((float)x, (float)y) * fullTexel;
             float2 sampleUV = clamp(fullUV + o, float2(0.0, 0.0), float2(1.0, 1.0));
-            int2 coord = clamp((int2)floor(sampleUV * fullSize) - offsetI, int2(0, 0), maxCoord);
+            // Preserve the rounded full-image coordinate before the texel floor.
+            precise float2 samplePixel = sampleUV * fullSize;
+            int2 coord = clamp((int2)floor(samplePixel) - offsetI, int2(0, 0), maxCoord);
             sum += tex.Load(int3(coord, 0)).rgb;
         }
     }

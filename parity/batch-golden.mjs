@@ -108,7 +108,7 @@ export async function renderOne (page, dsl, size, time, lastId, frames = 8, time
   // Together these make the golden the SAME clean N-frames-from-zero render the
   // Unity side does, and removes the warm-up pollution + cross-effect leakage that
   // made stateful goldens bimodal.
-  await page.evaluate(async ({ t, frames, ts, region, meshText, textures, compiledPasses }) => {
+  const result = await page.evaluate(async ({ t, frames, ts, region, meshText, textures, compiledPasses, expectedBackend }) => {
     const p = window.__noisemakerRenderingPipeline
     const r = window.__noisemakerCanvasRenderer
     if (region) {
@@ -239,9 +239,9 @@ export async function renderOne (page, dsl, size, time, lastId, frames = 8, time
         if (actual.join() !== texture.data.slice(y * row, (y + 1) * row).join()) throw new Error('texture fixture texels differ after rendering: ' + id)
       }
     }
-  }, { t: time, frames, ts: timestep, region, meshText, textures, compiledPasses })
-  const result = await page.evaluate(async (expectedBackend) => {
-    const pipeline = window.__noisemakerRenderingPipeline
+    // Capture the validated frame before returning control to the demo's UI timers.
+    // Paused controls can still upload textures and render between evaluations.
+    const pipeline = p
     const backend = pipeline?.backend
     const actual = backend?.getName?.().toLowerCase()
     if (actual !== expectedBackend) throw new Error(`requested ${expectedBackend}, active ${actual || 'unknown'}`)
@@ -268,7 +268,7 @@ export async function renderOne (page, dsl, size, time, lastId, frames = 8, time
     else { const buf = new Uint8Array(width*height*4); gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,buf); rgba8 = Array.from(buf) }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fbo)
     return { width, height, pixels: rgba8, graphId: pipeline.graph.id }
-  }, expectedBackend)
+  }, { t: time, frames, ts: timestep, region, meshText, textures, compiledPasses, expectedBackend })
   if (result.error) throw new Error('readback: ' + result.error)
   const { width, height, pixels } = result
   const topDown = Buffer.alloc(width*height*4)

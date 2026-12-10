@@ -1,22 +1,6 @@
 {
   "schema_version": 1,
   "cases": {
-    "filter3d__flow3d": {
-      "max_abs_diff": 130.0,
-      "max_mean_abs_diff": 0.01171875,
-      "ssim_min": 0.9998238706,
-      "max_exceeded_pixels": 8,
-      "max_exceeded_channels": 24,
-      "mechanism": "Sparse volume-advection sample rounding ties."
-    },
-    "filter__convolutionFeedback": {
-      "max_abs_diff": 6,
-      "max_mean_abs_diff": 0.006806,
-      "ssim_min": 0.999998,
-      "max_exceeded_pixels": 79,
-      "max_exceeded_channels": 79,
-      "mechanism": "Repeated exp and weighted-sum rounding accumulates over feedback frames."
-    },
     "filter__crt": {
       "max_abs_diff": 26,
       "max_mean_abs_diff": 0.046601,
@@ -49,14 +33,6 @@
       "max_exceeded_channels": 18,
       "mechanism": "Sparse scanline error threshold ties."
     },
-    "filter__unsharpMask": {
-      "max_abs_diff": 2,
-      "max_mean_abs_diff": 0.000718,
-      "ssim_min": 0.999999,
-      "max_exceeded_pixels": 8,
-      "max_exceeded_channels": 8,
-      "mechanism": "Sparse convolution accumulation rounding ties."
-    },
     "mixer__uvRemap": {
       "max_abs_diff": 21,
       "max_mean_abs_diff": 0.004593,
@@ -64,38 +40,6 @@
       "max_exceeded_pixels": 11,
       "max_exceeded_channels": 19,
       "mechanism": "Gradient-derived UVs on image diagonals select neighboring input texels at a rounding boundary; Gradient already uses nm_atan2."
-    },
-    "points__hydraulic": {
-      "max_abs_diff": 255.0,
-      "max_mean_abs_diff": 45.467681884765625,
-      "ssim_min": 0.1004146557,
-      "max_exceeded_pixels": 12345,
-      "max_exceeded_channels": 36130,
-      "mechanism": "Hydraulic erosion droplet trajectory float32 integration tie."
-    },
-    "points__lenia": {
-      "max_abs_diff": 251.0,
-      "max_mean_abs_diff": 10.029449462890625,
-      "ssim_min": 0.8036618517,
-      "max_exceeded_pixels": 2473,
-      "max_exceeded_channels": 6637,
-      "mechanism": "Particle Lenia continuous-state convolution energy gradient amplifies cross-backend rounding."
-    },
-    "points__physarum": {
-      "max_abs_diff": 251,
-      "max_mean_abs_diff": 3.632721,
-      "ssim_min": 0.928172,
-      "max_exceeded_pixels": 826,
-      "max_exceeded_channels": 2270,
-      "mechanism": "Slime-mold sensor steering feedback amplifies cross-backend rounding."
-    },
-    "synth__newton": {
-      "max_abs_diff": 245,
-      "max_mean_abs_diff": 0.021241,
-      "ssim_min": 0.999546,
-      "max_exceeded_pixels": 5,
-      "max_exceeded_channels": 15,
-      "mechanism": "Sparse Newton root-basin boundary classification ties."
     }
   }
 }

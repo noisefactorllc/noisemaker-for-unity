@@ -29,13 +29,12 @@ Shader "Noisemaker/filter/spatter"
 
             float4 frag(NMVaryings i) : SV_Target
             {
-                // WGSL (lines 181-182):
-                //   let uv = (pos.xy + uniforms.tileOffset) / uniforms.fullResolution;
-                //   let base = textureSample(inputTex, inputSampler, uv);
-                // NM_GlobalCoord(i) = NM_FragCoord(i) + tileOffset (top-left, +0.5).
-                float2 uv = NM_GlobalCoord(i) / fullResolution;
-                float4 base = inputTex.Sample(sampler_inputTex, uv);
-                return nm_spatter(base, uv);
+                uint width, height;
+                inputTex.GetDimensions(width, height);
+                float2 tileUV = NM_FragCoord(i) / float2(width, height);
+                float2 globalUV = NM_GlobalCoord(i) / fullResolution;
+                float4 base = inputTex.Sample(sampler_inputTex, tileUV);
+                return nm_spatter(base, globalUV);
             }
             ENDHLSL
         }

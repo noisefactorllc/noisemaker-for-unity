@@ -17,12 +17,8 @@
 //    the ONLY shared PRNG primitive). Everything else (pcg(uint), hashf, gridVal,
 //    cubic, the *ExpGrid samplers and the *Fbm* helpers) is this effect's OWN copy
 //    — ported VERBATIM inline here. Do NOT hoist or substitute generic versions.
-//  * Sample UV (WGSL lines 181-182): uv = (position.xy + tileOffset) / fullResolution.
-//    NB: WGSL computes `dims = textureDimensions(inputTex)` but does NOT use it for
-//    the base sample — it samples at the fullResolution-based UV. We port the WGSL
-//    LITERALLY: base sample uses NM_GlobalCoord(i) / fullResolution (the GLSL divides
-//    by input dims instead; WGSL is canonical per golden rule 1). nUV reuses that
-//    same global UV times (aspect, 1).
+//  * The input sample uses the tile's local texture coordinates. Procedural
+//    noise uses aspect-corrected full-image coordinates, matching WebGL2.
 //  * Float->uint: `u32(seed)` and `u32(p.x + 32768)` are NUMERIC TRUNCATION casts
 //    ((uint) in HLSL), NOT asuint bit-reinterprets (H-table). p+32768 keeps lattice
 //    coords non-negative before the cast.

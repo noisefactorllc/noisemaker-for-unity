@@ -9,22 +9,7 @@
       "max_exceeded_channels": 1,
       "mechanism": "Sparse shape-mask threshold rounding tie."
     },
-    "filter3d__flow3d": {
-      "max_abs_diff": 110.0,
-      "max_mean_abs_diff": 0.005126953125,
-      "ssim_min": 0.9998905418,
-      "max_exceeded_pixels": 2,
-      "max_exceeded_channels": 6,
-      "mechanism": "Sparse volume-advection sample rounding ties."
-    },
-    "filter__convolutionFeedback": {
-      "max_abs_diff": 5,
-      "max_mean_abs_diff": 0.001648,
-      "ssim_min": 0.999999,
-      "max_exceeded_pixels": 15,
-      "max_exceeded_channels": 15,
-      "mechanism": "Repeated exp and weighted-sum rounding accumulates over feedback frames."
-    },
+
     "filter__degauss": {
       "max_abs_diff": 4,
       "max_mean_abs_diff": 0.000962,
@@ -65,22 +50,6 @@
       "max_exceeded_channels": 40,
       "mechanism": "Gradient-derived UVs on image diagonals select neighboring input texels at a rounding boundary; Gradient already uses nm_atan2."
     },
-    "points__lenia": {
-      "max_abs_diff": 234.0,
-      "max_mean_abs_diff": 0.3682098388671875,
-      "ssim_min": 0.9945624056,
-      "max_exceeded_pixels": 138,
-      "max_exceeded_channels": 341,
-      "mechanism": "Particle Lenia continuous-state convolution energy gradient amplifies cross-backend rounding."
-    },
-    "points__physarum": {
-      "max_abs_diff": 253,
-      "max_mean_abs_diff": 3.719193,
-      "ssim_min": 0.925892,
-      "max_exceeded_pixels": 846,
-      "max_exceeded_channels": 2322,
-      "mechanism": "Slime-mold sensor steering feedback amplifies cross-backend rounding."
-    },
     "render__pointsBillboardRender": {
       "max_abs_diff": 4,
       "max_mean_abs_diff": 0.0000762939453125,
@@ -89,14 +58,6 @@
       "max_exceeded_channels": 1,
       "allowed_exceeded_pixels": [[101, 33]],
       "mechanism": "Float32 raster coverage at the antialiased edge of an orthographic star billboard."
-    },
-    "synth__newton": {
-      "max_abs_diff": 249,
-      "max_mean_abs_diff": 0.030121,
-      "ssim_min": 0.999365,
-      "max_exceeded_pixels": 4,
-      "max_exceeded_channels": 12,
-      "mechanism": "Sparse Newton root-basin boundary classification ties."
     }
   }
 }

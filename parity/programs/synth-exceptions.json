@@ -1,13 +1,4 @@
 {
   "schema_version": 1,
-  "cases": {
-    "synth__newton": {
-      "max_abs_diff": 252,
-      "max_mean_abs_diff": 0.11,
-      "ssim_min": 0.92,
-      "max_exceeded_pixels": 127,
-      "max_exceeded_channels": 381,
-      "mechanism": "Iterative root-basin boundary classification is chaotic under cross-backend floating-point rounding at basin fractal boundaries."
-    }
-  }
+  "cases": {}
 }

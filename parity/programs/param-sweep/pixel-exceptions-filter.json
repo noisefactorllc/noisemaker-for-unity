@@ -17,62 +17,7 @@
    "max_exceeded_channels": 52,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
   },
-  "filter__convolutionFeedback__blurRadius__mid": {
-   "max_abs_diff": 8.0,
-   "max_mean_abs_diff": 0.015472412109375,
-   "ssim_min": 0.9999964833259583,
-   "max_exceeded_pixels": 748,
-   "max_exceeded_channels": 751,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
-  "filter__convolutionFeedback__sharpenAmount__mid": {
-   "max_abs_diff": 3.0,
-   "max_mean_abs_diff": 0.00553131103515625,
-   "ssim_min": 0.9999993164,
-   "max_exceeded_pixels": 61,
-   "max_exceeded_channels": 61,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
-  "filter__convolutionFeedback__sharpenRadius__mid": {
-   "max_abs_diff": 7.0,
-   "max_mean_abs_diff": 0.01094818115234375,
-   "ssim_min": 0.999998173,
-   "max_exceeded_pixels": 504,
-   "max_exceeded_channels": 504,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
-  "filter__craquelure__brightness__mid": {
-   "max_abs_diff": 2.0,
-   "max_mean_abs_diff": 0.012409210205078125,
-   "ssim_min": 0.9999977350234985,
-   "max_exceeded_pixels": 20,
-   "max_exceeded_channels": 23,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
-  "filter__craquelure__depth__mid": {
-   "max_abs_diff": 2.0,
-   "max_mean_abs_diff": 0.0232391357421875,
-   "ssim_min": 0.9999960064888,
-   "max_exceeded_pixels": 60,
-   "max_exceeded_channels": 74,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
-  "filter__craquelure__seed__mid": {
-   "max_abs_diff": 2.0,
-   "max_mean_abs_diff": 0.017913818359375,
-   "ssim_min": 0.9999964833259583,
-   "max_exceeded_pixels": 35,
-   "max_exceeded_channels": 43,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
-  "filter__craquelure__spacing__mid": {
-   "max_abs_diff": 3.0,
-   "max_mean_abs_diff": 0.020572662353515625,
-   "ssim_min": 0.9999957448,
-   "max_exceeded_pixels": 60,
-   "max_exceeded_channels": 75,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
+
   "filter__crt__alpha__mid": {
    "max_abs_diff": 48.0,
    "max_mean_abs_diff": 0.043148040771484375,
@@ -249,14 +194,6 @@
    "max_exceeded_channels": 68,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
   },
-  "filter__feedback__refractAAmt__mid": {
-   "max_abs_diff": 247.0,
-   "max_mean_abs_diff": 0.8641433715820312,
-   "ssim_min": 0.9874027967453003,
-   "max_exceeded_pixels": 1628,
-   "max_exceeded_channels": 4641,
-   "mechanism": "iterated feedback-buffer float32 chaos (corr(gold,cand)=0.9871)"
-  },
   "filter__grade__preset__solarize": {
    "max_abs_diff": 9.0,
    "max_mean_abs_diff": 0.00079345703125,
@@ -264,62 +201,6 @@
    "max_exceeded_pixels": 20,
    "max_exceeded_channels": 21,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
-  "filter__halftone__cyanAngle__mid": {
-   "max_abs_diff": 55.0,
-   "max_mean_abs_diff": 0.00225830078125,
-   "ssim_min": 0.9999971985816956,
-   "max_exceeded_pixels": 17,
-   "max_exceeded_channels": 29,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
-  "filter__halftone__magentaAngle__mid": {
-   "max_abs_diff": 55.0,
-   "max_mean_abs_diff": 0.00243377685546875,
-   "ssim_min": 0.9999966025352478,
-   "max_exceeded_pixels": 17,
-   "max_exceeded_channels": 30,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
-  "filter__halftone__mode__mono": {
-   "max_abs_diff": 55.0,
-   "max_mean_abs_diff": 0.01758575439453125,
-   "ssim_min": 0.999962086,
-   "max_exceeded_pixels": 82,
-   "max_exceeded_channels": 240,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
-  "filter__halftone__pattern__line": {
-   "max_abs_diff": 236.0,
-   "max_mean_abs_diff": 0.267094,
-   "ssim_min": 0.993414,
-   "max_exceeded_pixels": 221,
-   "max_exceeded_channels": 663,
-   "mechanism": "45-degree line-screen boundary ties: 212/221 differing pixels lie on golden edges; reference WebGL2 and WebGPU agree exactly"
-  },
-  "filter__halftone__sharpness__mid": {
-   "max_abs_diff": 43.0,
-   "max_mean_abs_diff": 0.00665283203125,
-   "ssim_min": 0.9999895246,
-   "max_exceeded_pixels": 64,
-   "max_exceeded_channels": 139,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
-  "filter__halftone__yellowAngle__mid": {
-   "max_abs_diff": 55.0,
-   "max_mean_abs_diff": 0.00231170654296875,
-   "ssim_min": 0.9999971373,
-   "max_exceeded_pixels": 17,
-   "max_exceeded_channels": 28,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
-  "filter__hatch__balance__mid": {
-   "max_abs_diff": 220.0,
-   "max_mean_abs_diff": 0.00241851806640625,
-   "ssim_min": 0.9997802904,
-   "max_exceeded_pixels": 1,
-   "max_exceeded_channels": 3,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9998)"
   },
   "filter__hatch__direction__leftDiag": {
    "max_abs_diff": 220.0,
@@ -337,22 +218,7 @@
    "max_exceeded_channels": 12,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)"
   },
-  "filter__hatch__mode__chalkCharcoal": {
-   "max_abs_diff": 110.0,
-   "max_mean_abs_diff": 0.0048370361328125,
-   "ssim_min": 0.9999536684,
-   "max_exceeded_pixels": 4,
-   "max_exceeded_channels": 12,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
-  "filter__hatch__mode__charcoal": {
-   "max_abs_diff": 170.0,
-   "max_mean_abs_diff": 0.00186920166015625,
-   "ssim_min": 0.9999502897262573,
-   "max_exceeded_pixels": 1,
-   "max_exceeded_channels": 3,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)"
-  },
+
   "filter__hatch__mode__coloredPencil": {
    "max_abs_diff": 238.0,
    "max_mean_abs_diff": 0.0682525634765625,
@@ -385,13 +251,497 @@
    "max_exceeded_channels": 6,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9999)"
   },
+  "filter__historicPalette__alpha__mid": {
+   "max_abs_diff": 120,
+   "max_mean_abs_diff": 0.001132965087890625,
+   "ssim_min": 0.9999890869,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold."
+  },
+  "filter__historicPalette__index__aboriginalDot": {
+   "max_abs_diff": 170,
+   "max_mean_abs_diff": 0.00152587890625,
+   "ssim_min": 0.9999732513,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold."
+  },
+  "filter__historicPalette__index__abstractExpressionism": {
+   "max_abs_diff": 225,
+   "max_mean_abs_diff": 0.001514434814453125,
+   "ssim_min": 0.9999629713,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold."
+  },
+  "filter__historicPalette__index__artDeco": {
+   "max_abs_diff": 201,
+   "max_mean_abs_diff": 0.0017547607421875,
+   "ssim_min": 0.9999670493,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold."
+  },
+  "filter__historicPalette__index__artNouveau": {
+   "max_abs_diff": 48,
+   "max_mean_abs_diff": 0.000354766845703125,
+   "ssim_min": 0.9999943831,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold."
+  },
+  "filter__historicPalette__index__caveArt": {
+   "max_abs_diff": 192,
+   "max_mean_abs_diff": 0.001750946044921875,
+   "ssim_min": 0.9999633827,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold."
+  },
+  "filter__historicPalette__index__chineseInk": {
+   "max_abs_diff": 63,
+   "max_mean_abs_diff": 0.000720977783203125,
+   "ssim_min": 0.9999961861,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold."
+  },
+  "filter__historicPalette__index__dutchGoldenAge": {
+   "max_abs_diff": 150,
+   "max_mean_abs_diff": 0.00136566162109375,
+   "ssim_min": 0.9999503729,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold."
+  },
+  "filter__historicPalette__index__fauvism": {
+   "max_abs_diff": 170,
+   "max_mean_abs_diff": 0.000823974609375,
+   "ssim_min": 0.9999688446,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold."
+  },
+  "filter__historicPalette__index__impressionism": {
+   "max_abs_diff": 24,
+   "max_mean_abs_diff": 0.000164031982421875,
+   "ssim_min": 0.9999866041,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold."
+  },
+  "filter__historicPalette__index__indianMiniature": {
+   "max_abs_diff": 126,
+   "max_mean_abs_diff": 0.000812530517578125,
+   "ssim_min": 0.9999970876,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold."
+  },
+  "filter__historicPalette__index__islamicGeometric": {
+   "max_abs_diff": 175,
+   "max_mean_abs_diff": 0.001155853271484375,
+   "ssim_min": 0.9999874476,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold."
+  },
+  "filter__historicPalette__index__kenteCloth": {
+   "max_abs_diff": 206,
+   "max_mean_abs_diff": 0.00145721435546875,
+   "ssim_min": 0.9999997787,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold."
+  },
+  "filter__historicPalette__index__maoriCarving": {
+   "max_abs_diff": 187,
+   "max_mean_abs_diff": 0.001941680908203125,
+   "ssim_min": 0.9999591821,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold."
+  },
+  "filter__historicPalette__index__mexicanMuralism": {
+   "max_abs_diff": 75,
+   "max_mean_abs_diff": 0.00034332275390625,
+   "ssim_min": 0.9999970444,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold."
+  },
+  "filter__historicPalette__index__minimalism": {
+   "max_abs_diff": 196,
+   "max_mean_abs_diff": 0.0022430419921875,
+   "ssim_min": 0.9999608003,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold."
+  },
+  "filter__historicPalette__index__persianMiniature": {
+   "max_abs_diff": 80,
+   "max_mean_abs_diff": 0.00051116943359375,
+   "ssim_min": 0.9999991951,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold."
+  },
+  "filter__historicPalette__index__popArt": {
+   "max_abs_diff": 214,
+   "max_mean_abs_diff": 0.001903533935546875,
+   "ssim_min": 0.9999921422,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold."
+  },
+  "filter__historicPalette__index__renaissance": {
+   "max_abs_diff": 165,
+   "max_mean_abs_diff": 0.0010528564453125,
+   "ssim_min": 0.9999433681,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold."
+  },
+  "filter__historicPalette__index__surrealism": {
+   "max_abs_diff": 204,
+   "max_mean_abs_diff": 0.001506805419921875,
+   "ssim_min": 0.9999488995,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold."
+  },
+  "filter__historicPalette__index__ukiyoe": {
+   "max_abs_diff": 199,
+   "max_mean_abs_diff": 0.00199127197265625,
+   "ssim_min": 0.9999330268,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold."
+  },
+  "filter__historicPalette__repeat__mid": {
+   "max_abs_diff": 240,
+   "max_mean_abs_diff": 0.009426116943359375,
+   "ssim_min": 0.9998641975,
+   "max_exceeded_pixels": 5,
+   "max_exceeded_channels": 15,
+   "allowed_exceeded_pixels": [
+    [
+     117,
+     26
+    ],
+    [
+     54,
+     110
+    ],
+    [
+     48,
+     111
+    ],
+    [
+     93,
+     122
+    ],
+    [
+     57,
+     203
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses the repeated palette thresholds."
+  },
+  "filter__historicPalette__rotation__fwd": {
+   "max_abs_diff": 225,
+   "max_mean_abs_diff": 0.001800537109375,
+   "ssim_min": 0.9999748373,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     183,
+     188
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input crosses a palette threshold after rotating luminance."
+  },
   "filter__historicPalette__smoothness__mid": {
-   "max_abs_diff": 2.0,
+   "max_abs_diff": 2,
    "max_mean_abs_diff": 0.00096893310546875,
-   "ssim_min": 0.9999999217,
-   "max_exceeded_pixels": 25,
-   "max_exceeded_channels": 29,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "ssim_min": 0.9999999044,
+   "max_exceeded_pixels": 24,
+   "max_exceeded_channels": 31,
+   "allowed_exceeded_pixels": [
+    [
+     246,
+     16
+    ],
+    [
+     117,
+     26
+    ],
+    [
+     228,
+     35
+    ],
+    [
+     54,
+     54
+    ],
+    [
+     72,
+     61
+    ],
+    [
+     27,
+     78
+    ],
+    [
+     57,
+     102
+    ],
+    [
+     93,
+     104
+    ],
+    [
+     111,
+     115
+    ],
+    [
+     153,
+     115
+    ],
+    [
+     108,
+     127
+    ],
+    [
+     39,
+     132
+    ],
+    [
+     39,
+     161
+    ],
+    [
+     165,
+     162
+    ],
+    [
+     99,
+     172
+    ],
+    [
+     36,
+     176
+    ],
+    [
+     62,
+     182
+    ],
+    [
+     147,
+     188
+    ],
+    [
+     201,
+     229
+    ],
+    [
+     84,
+     234
+    ],
+    [
+     0,
+     235
+    ],
+    [
+     36,
+     243
+    ],
+    [
+     216,
+     243
+    ],
+    [
+     27,
+     252
+    ]
+   ],
+   "mechanism": "Half-float rounding in the mono Noise input is amplified by the palette smoothstep transitions."
+  },
+  "filter__kaleido__loopOffset__noiseCatmullRom3x3": {
+   "max_abs_diff": 15.0,
+   "max_mean_abs_diff": 0.00017547607421875,
+   "ssim_min": 0.9999995094,
+   "max_exceeded_pixels": 2,
+   "max_exceeded_channels": 5,
+   "mechanism": "localized sample-UV float32 rounding ties"
+  },
+  "filter__kaleido__loopOffset__noiseCatmullRom4x4": {
+   "max_abs_diff": 13.0,
+   "max_mean_abs_diff": 8.0108642578125e-05,
+   "ssim_min": 0.9999997792,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "mechanism": "localized sample-UV float32 rounding ties"
+  },
+  "filter__kaleido__loopOffset__noiseSimplex": {
+   "max_abs_diff": 6.0,
+   "max_mean_abs_diff": 5.7220458984375e-05,
+   "ssim_min": 0.999999901,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "mechanism": "localized sample-UV float32 rounding ties"
+  },
+  "filter__kaleido__loopScale__mid": {
+   "max_abs_diff": 10.0,
+   "max_mean_abs_diff": 0.0004730224609375,
+   "ssim_min": 0.9999988795,
+   "max_exceeded_pixels": 8,
+   "max_exceeded_channels": 24,
+   "mechanism": "localized sample-UV float32 rounding ties"
+  },
+  "filter__kaleido__metric__diamond": {
+   "max_abs_diff": 20.0,
+   "max_mean_abs_diff": 0.000171661376953125,
+   "ssim_min": 0.9999992221,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "mechanism": "localized sample-UV float32 rounding ties"
+  },
+  "filter__kaleido__metric__hexagon": {
+   "max_abs_diff": 4.0,
+   "max_mean_abs_diff": 3.814697265625e-05,
+   "ssim_min": 0.9999999504,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "mechanism": "localized sample-UV float32 rounding ties"
   },
   "filter__lensWarp__displacement__mid": {
    "max_abs_diff": 7.0,
@@ -505,22 +855,7 @@
    "max_exceeded_channels": 15,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
   },
-  "filter__oilPaint__detail__mid": {
-   "max_abs_diff": 205.0,
-   "max_mean_abs_diff": 0.01270294189453125,
-   "ssim_min": 0.9999524354934692,
-   "max_exceeded_pixels": 94,
-   "max_exceeded_channels": 168,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
-  "filter__oilPaint__mode__dryBrush": {
-   "max_abs_diff": 73.0,
-   "max_mean_abs_diff": 0.0031890869140625,
-   "ssim_min": 0.999988005,
-   "max_exceeded_pixels": 30,
-   "max_exceeded_channels": 63,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
+
   "filter__oilPaint__mode__facet": {
    "max_abs_diff": 64.0,
    "max_mean_abs_diff": 0.003467559814453125,
@@ -528,38 +863,6 @@
    "max_exceeded_pixels": 15,
    "max_exceeded_channels": 42,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
-  "filter__oilPaint__mode__fresco": {
-   "max_abs_diff": 80.0,
-   "max_mean_abs_diff": 0.005451202392578125,
-   "ssim_min": 0.9999874830245972,
-   "max_exceeded_pixels": 50,
-   "max_exceeded_channels": 111,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
-  "filter__oilPaint__mode__knife": {
-   "max_abs_diff": 48.0,
-   "max_mean_abs_diff": 0.0023956298828125,
-   "ssim_min": 0.9999983676,
-   "max_exceeded_pixels": 37,
-   "max_exceeded_channels": 75,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
-  "filter__oilPaint__mode__sponge": {
-   "max_abs_diff": 77.0,
-   "max_mean_abs_diff": 0.003490447998046875,
-   "ssim_min": 0.9999962449073792,
-   "max_exceeded_pixels": 9,
-   "max_exceeded_channels": 21,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
-  "filter__oilPaint__seed__mid": {
-   "max_abs_diff": 77.0,
-   "max_mean_abs_diff": 0.003415,
-   "ssim_min": 0.999996,
-   "max_exceeded_pixels": 8,
-   "max_exceeded_channels": 21,
-   "mechanism": "eight sponge fbm hash pixels differ under Metal float32 arithmetic; reference WebGL2 and WebGPU agree exactly"
   },
   "filter__oilPaint__size__mid": {
    "max_abs_diff": 177.0,
@@ -583,14 +886,6 @@
    "ssim_min": 0.9999997615814209,
    "max_exceeded_pixels": 31,
    "max_exceeded_channels": 34,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
-  "filter__photocopy__darkness__mid": {
-   "max_abs_diff": 7.0,
-   "max_mean_abs_diff": 0.002246856689453125,
-   "ssim_min": 0.9999989867210388,
-   "max_exceeded_pixels": 17,
-   "max_exceeded_channels": 50,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
   },
   "filter__photocopy__detail__mid": {
@@ -647,6 +942,182 @@
    "ssim_min": 0.9999997615814209,
    "max_exceeded_pixels": 18,
    "max_exceeded_channels": 33,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__amount__mid": {
+   "max_abs_diff": 12.0,
+   "max_mean_abs_diff": 0.0003204345703125,
+   "ssim_min": 0.9999991737,
+   "max_exceeded_pixels": 7,
+   "max_exceeded_channels": 17,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__blendMode__add": {
+   "max_abs_diff": 16.0,
+   "max_mean_abs_diff": 0.00028228759765625,
+   "ssim_min": 0.999999778,
+   "max_exceeded_pixels": 6,
+   "max_exceeded_channels": 13,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__blendMode__colorBurn": {
+   "max_abs_diff": 36.0,
+   "max_mean_abs_diff": 0.000179290771484375,
+   "ssim_min": 0.9999973866,
+   "max_exceeded_pixels": 3,
+   "max_exceeded_channels": 3,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__blendMode__colorDodge": {
+   "max_abs_diff": 12.0,
+   "max_mean_abs_diff": 0.000152587890625,
+   "ssim_min": 0.999999948,
+   "max_exceeded_pixels": 4,
+   "max_exceeded_channels": 5,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__blendMode__darken": {
+   "max_abs_diff": 16.0,
+   "max_mean_abs_diff": 0.00017547607421875,
+   "ssim_min": 0.9999993499,
+   "max_exceeded_pixels": 4,
+   "max_exceeded_channels": 8,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__blendMode__difference": {
+   "max_abs_diff": 25.0,
+   "max_mean_abs_diff": 0.000392913818359375,
+   "ssim_min": 0.9999993395,
+   "max_exceeded_pixels": 6,
+   "max_exceeded_channels": 15,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__blendMode__exclusion": {
+   "max_abs_diff": 8.0,
+   "max_mean_abs_diff": 0.000148773193359375,
+   "ssim_min": 0.9999998261,
+   "max_exceeded_pixels": 5,
+   "max_exceeded_channels": 8,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__blendMode__glow": {
+   "max_abs_diff": 35.0,
+   "max_mean_abs_diff": 0.000213623046875,
+   "ssim_min": 0.9999995471,
+   "max_exceeded_pixels": 3,
+   "max_exceeded_channels": 6,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__blendMode__hardLight": {
+   "max_abs_diff": 27.0,
+   "max_mean_abs_diff": 0.000286102294921875,
+   "ssim_min": 0.9999993779,
+   "max_exceeded_pixels": 5,
+   "max_exceeded_channels": 9,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__blendMode__lighten": {
+   "max_abs_diff": 24.0,
+   "max_mean_abs_diff": 0.000179290771484375,
+   "ssim_min": 0.9999997343,
+   "max_exceeded_pixels": 4,
+   "max_exceeded_channels": 7,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__blendMode__multiply": {
+   "max_abs_diff": 11.0,
+   "max_mean_abs_diff": 0.000118255615234375,
+   "ssim_min": 0.9999994488,
+   "max_exceeded_pixels": 3,
+   "max_exceeded_channels": 6,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__blendMode__negation": {
+   "max_abs_diff": 25.0,
+   "max_mean_abs_diff": 0.000408172607421875,
+   "ssim_min": 0.9999996732,
+   "max_exceeded_pixels": 6,
+   "max_exceeded_channels": 16,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__blendMode__overlay": {
+   "max_abs_diff": 23.0,
+   "max_mean_abs_diff": 0.000240325927734375,
+   "ssim_min": 0.9999995062,
+   "max_exceeded_pixels": 4,
+   "max_exceeded_channels": 7,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__blendMode__phoenix": {
+   "max_abs_diff": 25.0,
+   "max_mean_abs_diff": 0.00037384033203125,
+   "ssim_min": 0.9999993425,
+   "max_exceeded_pixels": 6,
+   "max_exceeded_channels": 15,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__blendMode__reflect": {
+   "max_abs_diff": 56.0,
+   "max_mean_abs_diff": 0.000461578369140625,
+   "ssim_min": 0.9999986466,
+   "max_exceeded_pixels": 6,
+   "max_exceeded_channels": 11,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__blendMode__screen": {
+   "max_abs_diff": 14.0,
+   "max_mean_abs_diff": 0.0002593994140625,
+   "ssim_min": 0.9999997413,
+   "max_exceeded_pixels": 5,
+   "max_exceeded_channels": 10,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__blendMode__softLight": {
+   "max_abs_diff": 11.0,
+   "max_mean_abs_diff": 0.000152587890625,
+   "ssim_min": 0.9999998594,
+   "max_exceeded_pixels": 5,
+   "max_exceeded_channels": 8,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__blendMode__subtract": {
+   "max_abs_diff": 25.0,
+   "max_mean_abs_diff": 0.000125885009765625,
+   "ssim_min": 0.9999970904,
+   "max_exceeded_pixels": 3,
+   "max_exceeded_channels": 3,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__direction__mid": {
+   "max_abs_diff": 8.0,
+   "max_mean_abs_diff": 0.000186920166015625,
+   "ssim_min": 0.9999995901,
+   "max_exceeded_pixels": 4,
+   "max_exceeded_channels": 9,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__mix__mid": {
+   "max_abs_diff": 24.0,
+   "max_mean_abs_diff": 0.0003509521484375,
+   "ssim_min": 0.999999406,
+   "max_exceeded_pixels": 6,
+   "max_exceeded_channels": 15,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__wrap__clamp": {
+   "max_abs_diff": 5.0,
+   "max_mean_abs_diff": 8.0108642578125e-05,
+   "ssim_min": 0.9999998533,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "filter__refract__wrap__repeat": {
+   "max_abs_diff": 7.0,
+   "max_mean_abs_diff": 0.000156402587890625,
+   "ssim_min": 0.9999996366,
+   "max_exceeded_pixels": 3,
+   "max_exceeded_channels": 8,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
   },
   "filter__reindex__displacement__mid": {
@@ -959,14 +1430,6 @@
    "ssim_min": 0.9999997019767761,
    "max_exceeded_pixels": 54,
    "max_exceeded_channels": 55,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
-  },
-  "filter__unsharpMask__radius__mid": {
-   "max_abs_diff": 3.0,
-   "max_mean_abs_diff": 0.0004730224609375,
-   "ssim_min": 0.9999999581,
-   "max_exceeded_pixels": 24,
-   "max_exceeded_channels": 24,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
   },
   "filter__waves__strength__mid": {

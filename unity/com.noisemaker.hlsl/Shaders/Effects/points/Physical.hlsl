@@ -226,7 +226,9 @@ PhysicalAgentOutputs frag_agent(NMVaryings i)
 
     // Smooth wander perturbation using noise field.
     float noiseScale = 2.0;   // Adjust for normalized coords
-    float wanderAngle = physical_fbm(float2(px, py) * noiseScale + time * 0.5) * 6.283185 * 2.0;
+    float wanderPhase = time * 6.28318530718;
+    float2 wanderOffset = float2(cos(wanderPhase) - 1.0, sin(wanderPhase)) * 0.5;
+    float wanderAngle = physical_fbm(float2(px, py) * noiseScale + wanderOffset) * 6.283185 * 2.0;
     float wanderStrength = wander * 0.002;   // Scaled for normalized coords
     float wanderX = cos(wanderAngle) * wanderStrength;
     float wanderY = sin(wanderAngle) * wanderStrength;

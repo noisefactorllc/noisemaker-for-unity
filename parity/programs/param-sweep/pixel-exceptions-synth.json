@@ -1,124 +1,12 @@
 {
  "schema_version": 1,
  "cases": {
-  "synth__newton__centerX__mid": {
-   "max_abs_diff": 254.0,
-   "max_mean_abs_diff": 0.058834075927734375,
-   "ssim_min": 0.9961698172,
-   "max_exceeded_pixels": 62,
-   "max_exceeded_channels": 186,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
-  },
-  "synth__newton__centerY__mid": {
-   "max_abs_diff": 246.0,
-   "max_mean_abs_diff": 0.1584320068359375,
-   "ssim_min": 0.9930443288,
-   "max_exceeded_pixels": 170,
-   "max_exceeded_channels": 510,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
-  },
-  "synth__newton__degreeRange__mid": {
-   "max_abs_diff": 251.0,
-   "max_mean_abs_diff": 0.522618,
-   "ssim_min": 0.989978,
-   "max_exceeded_pixels": 472,
-   "max_exceeded_channels": 1416,
-   "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 470 pixels (SSIM 0.989686)"
-  },
-  "synth__newton__degreeSpeed__mid": {
-   "max_abs_diff": 217.0,
-   "max_mean_abs_diff": 0.073586,
-   "ssim_min": 0.998754,
-   "max_exceeded_pixels": 82,
-   "max_exceeded_channels": 246,
-   "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 84 pixels (SSIM 0.998728)"
-  },
-  "synth__newton__degree__mid": {
-   "max_abs_diff": 251.0,
-   "max_mean_abs_diff": 0.093934,
-   "ssim_min": 0.998604,
-   "max_exceeded_pixels": 116,
-   "max_exceeded_channels": 348,
-   "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 141 pixels (SSIM 0.997895)"
-  },
-  "synth__newton__invert__true": {
-   "max_abs_diff": 251.0,
-   "max_mean_abs_diff": 0.09418487548828125,
-   "ssim_min": 0.9986042807,
-   "max_exceeded_pixels": 114,
-   "max_exceeded_channels": 342,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
-  },
-  "synth__newton__iterations__mid": {
-   "max_abs_diff": 215.0,
-   "max_mean_abs_diff": 0.08719253540039062,
-   "ssim_min": 0.998769788,
-   "max_exceeded_pixels": 108,
-   "max_exceeded_channels": 324,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
-  },
-  "synth__newton__outputMode__iteration": {
-   "max_abs_diff": 204.0,
-   "max_mean_abs_diff": 0.06267929077148438,
-   "ssim_min": 0.9972901851,
-   "max_exceeded_pixels": 232,
-   "max_exceeded_channels": 696,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
-  },
-  "synth__newton__outputMode__rootIndex": {
-   "max_abs_diff": 212.0,
-   "max_mean_abs_diff": 0.09039688110351562,
-   "ssim_min": 0.9986596345,
-   "max_exceeded_pixels": 96,
-   "max_exceeded_channels": 288,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
-  },
-  "synth__newton__poi__manual": {
-   "max_abs_diff": 168.0,
-   "max_mean_abs_diff": 0.0048980712890625,
-   "ssim_min": 0.999922678,
-   "max_exceeded_pixels": 4,
-   "max_exceeded_channels": 12,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
-  },
   "synth__newton__poi__octoFlower8": {
    "max_abs_diff": 254.0,
    "max_mean_abs_diff": 0.23402023315429688,
    "ssim_min": 0.9961785058,
    "max_exceeded_pixels": 208,
    "max_exceeded_channels": 624,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
-  },
-  "synth__newton__poi__pentaSpiral5": {
-   "max_abs_diff": 222.0,
-   "max_mean_abs_diff": 0.07339096069335938,
-   "ssim_min": 0.9987565569,
-   "max_exceeded_pixels": 86,
-   "max_exceeded_channels": 258,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
-  },
-  "synth__newton__poi__spiralJunction3": {
-   "max_abs_diff": 171.0,
-   "max_mean_abs_diff": 0.004085540771484375,
-   "ssim_min": 0.9999180467,
-   "max_exceeded_pixels": 4,
-   "max_exceeded_channels": 12,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
-  },
-  "synth__newton__poi__starCenter5": {
-   "max_abs_diff": 216.0,
-   "max_mean_abs_diff": 0.07358551025390625,
-   "ssim_min": 0.9987542612,
-   "max_exceeded_pixels": 80,
-   "max_exceeded_channels": 240,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
-  },
-  "synth__newton__poi__triplePoint3": {
-   "max_abs_diff": 168.0,
-   "max_mean_abs_diff": 0.0048980712890625,
-   "ssim_min": 0.999922678,
-   "max_exceeded_pixels": 4,
-   "max_exceeded_channels": 12,
    "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
   },
   "synth__newton__relaxRange__mid": {
@@ -129,14 +17,6 @@
    "max_exceeded_channels": 636,
    "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 230 pixels (SSIM 0.996227)"
   },
-  "synth__newton__relaxSpeed__mid": {
-   "max_abs_diff": 247.0,
-   "max_mean_abs_diff": 0.179101,
-   "ssim_min": 0.997108,
-   "max_exceeded_pixels": 202,
-   "max_exceeded_channels": 606,
-   "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 216 pixels (SSIM 0.996571)"
-  },
   "synth__newton__relaxation__mid": {
    "max_abs_diff": 249.0,
    "max_mean_abs_diff": 0.3004302978515625,
@@ -144,30 +24,6 @@
    "max_exceeded_pixels": 341,
    "max_exceeded_channels": 1023,
    "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
-  },
-  "synth__newton__rotation__mid": {
-   "max_abs_diff": 255.0,
-   "max_mean_abs_diff": 0.15592575073242188,
-   "ssim_min": 0.9974825422,
-   "max_exceeded_pixels": 157,
-   "max_exceeded_channels": 471,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
-  },
-  "synth__newton__tolerance__mid": {
-   "max_abs_diff": 251.0,
-   "max_mean_abs_diff": 0.09386444091796875,
-   "ssim_min": 0.9986050618,
-   "max_exceeded_pixels": 112,
-   "max_exceeded_channels": 336,
-   "mechanism": "df64 intermediate rounding and Newton basin sensitivity: precise HLSL reduced Unity/WebGL2 differences from 124 to 112 pixels and removed the four previous Unity-only outliers; WebGL2/WebGPU differ at 140 pixels, overlapping 108 of the remaining 112, with four symmetric center-basin pixels unique to Unity; both reference backends repeat byte-identically"
-  },
-  "synth__newton__zoomSpeed__mid": {
-   "max_abs_diff": 253.0,
-   "max_mean_abs_diff": 0.127911,
-   "ssim_min": 0.997921,
-   "max_exceeded_pixels": 118,
-   "max_exceeded_channels": 354,
-   "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 150 pixels (SSIM 0.996911)"
   }
  }
 }

@@ -1,12 +1,13 @@
 Shader "Noisemaker/points/life"
 {
     // points/life — Particle-Life: type-based attraction/repulsion particle
-    // simulation. Agent-based MIDDLEWARE. 3 passes per frame in definition order:
+    // simulation. Agent-based MIDDLEWARE. passes per frame in definition order:
     //   matrix       (fullscreen)        — builds the 8x8 forceMatrix from seed.
+    //   baseColor    (fullscreen)        — preserves the original birth color.
     //   agent        (fullscreen, MRT 4) — force eval + integration; reads the
     //                  PERSISTENT particle surfaces global_xyz/global_vel/
     //                  global_rgba + internal global_life_data + forceMatrix +
-    //                  inputTex, writes all 4 state textures via MRT
+    //                  baseColorTex and diffuseTex, writes all 4 state textures via MRT
     //                  (SV_Target0..3 == location0..3 == xyz,vel,rgba,data).
     //   passthrough  (fullscreen)        — copies inputTex -> outputTex.
     // No deposit / drawMode:"points" pass exists in this effect (the points
@@ -38,7 +39,20 @@ Shader "Noisemaker/points/life"
             ENDHLSL
         }
 
-        // progName "agent" (passes[1]) — force eval + integration, MRT 4 outputs
+        Pass
+        {
+            Name "baseColor"
+            Blend Off
+            HLSLPROGRAM
+            #pragma vertex NMVertFullscreen
+            #pragma fragment frag_baseColor
+            #pragma target 4.5
+            #pragma exclude_renderers gles
+            #include "Life.hlsl"
+            ENDHLSL
+        }
+
+        // progName "agent" (passes[2]) — force eval + integration, MRT 4 outputs
         Pass
         {
             Name "agent"
@@ -52,7 +66,7 @@ Shader "Noisemaker/points/life"
             ENDHLSL
         }
 
-        // progName "passthrough" (passes[2]) — copy inputTex -> outputTex
+        // progName "passthrough" (passes[3]) — copy inputTex -> outputTex
         Pass
         {
             Name "passthrough"

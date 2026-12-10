@@ -101,6 +101,7 @@ float sigmaG;         // globals.sigmaG        default 0.15
 float repulsion;      // globals.repulsion     default 0.5
 float dt;             // globals.dt            default 0.25
 float diffuseActive;  // globals.diffuseTex colorModeUniform (1 when diffuseTex is wired)
+float4 _NM_ScreenResolution;
 
 // WGSL selectedDiffuse: clamp uv, convert to texel coords, textureLoad.
 float4 lenia_selectedDiffuse(float2 uv)
@@ -307,13 +308,9 @@ AgentFieldOutput frag_agentField(NMVaryings i)
 {
     AgentFieldOutput o;
 
-    // Reference uses the GLOBAL canvas resolution uniform ([width,height], set by
-    // pipeline.js updateGlobalUniforms — NOT re-derived per render target). The
-    // agentField pass renders OVER the stateSize x stateSize agent state texture,
-    // so _NM_Resolution (current target size) would be the state size here, NOT the
-    // canvas size. _NM_FullResolution carries the untiled canvas size independent of
-    // the bound target, matching the reference's globalUniforms.resolution. // TODO(verify)
-    float2 resolutionU = fullResolution;
+    // Reference resolution is the canvas size, even when rendering a state texture
+    // or when this canvas covers only one tile of the full image.
+    float2 resolutionU = _NM_ScreenResolution.xy;
     float muGU = muG;
     float sigmaGU = sigmaG;
     float repulsionU = repulsion;

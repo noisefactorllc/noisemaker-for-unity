@@ -49,6 +49,14 @@ class ParitySummaryTests(unittest.TestCase):
         self.assertEqual([case.id for case in selected], ["root/blendMode", "v104-tiled/mandala_tiled"])
         self.assertEqual(len(self.summary.select_cases(cases, [])), 2554)
 
+    def test_exception_policies_name_current_fixtures(self):
+        cases = self.summary.catalog(ROOT)
+        comparator = self.summary.comparator(ROOT)
+        for path in sorted({case.exceptions for case in cases if case.exceptions}):
+            group = [case for case in cases if case.exceptions == path]
+            with self.subTest(policy=Path(path).name):
+                comparator.load_exceptions(Path(path), [case.name for case in group], group[0].ssim_min)
+
     def test_real_comparator_defers_bounded_near_until_visual_review(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
