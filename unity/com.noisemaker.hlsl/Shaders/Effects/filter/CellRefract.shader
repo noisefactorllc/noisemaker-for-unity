@@ -1,6 +1,6 @@
-Shader "Noisemaker/classicNoisedeck/cellRefract"
+Shader "Noisemaker/filter/cellRefract"
 {
-    // classicNoisedeck/cellRefract — cell-noise distance-field refraction of the
+    // filter/cellRefract — cell-noise distance-field refraction of the
     // input feed with an optional convolution/pixellate/posterize kernel. Single
     // render pass (program "cellRefract"). The runtime binds inputTex + all
     // uniforms via MaterialPropertyBlock using the reference uniform names.

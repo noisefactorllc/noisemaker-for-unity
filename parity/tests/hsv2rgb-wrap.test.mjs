@@ -18,12 +18,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 // [HLSL file, upstream GLSL dir]
 const CASES = [
   ['BitEffects', 'bitEffects'],
-  ['Caustic', 'caustic'],
-  ['CellNoise', 'cellNoise'],
   ['Effects', 'effects'],
   ['Fractal', 'fractal'],
-  ['Moodscape', 'moodscape'],
-  ['Shapes', 'shapes'],
   ['Shapes3d', 'shapes3d'],
 ];
 

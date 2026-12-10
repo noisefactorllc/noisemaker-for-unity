@@ -2,7 +2,7 @@
 #define NM_SG_KALEIDO_INCLUDED
 
 // =============================================================================
-// ShaderGraph Custom Function wrapper for classicNoisedeck/kaleido.
+// ShaderGraph Custom Function wrapper for filter/kaleido.
 //
 // Single-input filter, single render pass — this wrapper IS provided.
 // Each global param from definition.js maps to a named input; METRIC,

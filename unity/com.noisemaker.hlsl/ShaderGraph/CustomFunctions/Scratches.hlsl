@@ -4,57 +4,62 @@
 // =============================================================================
 // ShaderGraph/CustomFunctions/Scratches.hlsl
 //
-// Shader Graph Custom Function wrapper for filter/scratches.
-//
-// IMPORTANT — PARTIAL SUPPORT ONLY:
-//   The scratches effect requires a CPU-generated overlay texture (overlayTex)
-//   produced by asyncInit / traceWorms (4 layers of worm-traced white scratch
-//   lines). This texture is NOT procedurally generatable in a single Shader Graph
-//   node — it must be baked at init time by C# and supplied as a Texture2D.
-//
-//   This wrapper exposes the GPU blend pass only. The caller must:
-//     1. Run the C# asyncInit equivalent to produce OverlayTex.
-//     2. Supply OverlayTex as a node input here.
-//   Without a valid OverlayTex the output equals the input unchanged (overlay.a=0).
+// Shader Graph Custom Function wrapper for filter/scratches (the single fully
+// procedural GPU pass; the CPU asyncInit + overlayTex design is gone upstream).
 //
 // Inputs:
-//   InputTex   : main scene/effect input surface
-//   OverlayTex : CPU-baked scratch mask (RGBA, white lines on transparent BG)
-//   SS         : sampler state (unused by blend — both textures are .Load()ed)
+//   InputTex   : main input surface
 //   UV         : 0..1 fragment UV (top-left origin, WGSL convention)
-//   Resolution : render target pixel dimensions (to convert UV → integer coord)
+//   Density    : scratch spawn density [0,1], default 0.5
+//   Seed       : integer seed, default 1
 //   Alpha      : scratch intensity [0,1], default 0.75
 // =============================================================================
 
 #include "../../Shaders/Effects/filter/Scratches.hlsl"
 
-// InputTex   : main input surface
-// OverlayTex : CPU-baked scratch mask
-// SS         : sampler state (required by Shader Graph node type; unused internally)
-// UV         : 0..1 fragment UV
-// Resolution : pixel dimensions of the render target (float2)
-// Alpha      : scratch intensity
 void NM_Scratches_float(
     UnityTexture2D    InputTex,
-    UnityTexture2D    OverlayTex,
-    UnitySamplerState SS,
     float2            UV,
-    float2            Resolution,
+    float             Density,
+    float             Seed,
     float             Alpha,
     out float4        Out)
 {
-    // Override the uniform declared in Scratches.hlsl for this invocation.
-    // (Shader Graph passes Alpha as a direct parameter.)
-    alpha = Alpha;   // TODO(verify): check that writing the global here does not
-                     // conflict with a MaterialPropertyBlock binding at the same time.
+    uint tw, th;
+    InputTex.tex.GetDimensions(tw, th);
+    int2 texDims = int2((int)tw, (int)th);
+    int2 maxCoord = texDims - int2(1, 1);
+    float2 texSize = float2(texDims);
+    float2 pos = UV * texSize;
+    float2 tileOffsetLocal = float2(0.0, 0.0);
 
-    // Convert normalised UV to integer pixel coord (mirrors WGSL i32(pos.x/y)).
-    int2 coord = int2(UV * Resolution);
+    float4 base = InputTex.tex.Load(int3(clamp((int2)pos, int2(0, 0), maxCoord), 0));
+    float2 p = (pos + tileOffsetLocal) * (SCR_GRID_FREQ / max(min(texSize.x, texSize.y), 1.0));
+    float2 gp = float2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y);
+    int2 cell = (int2)floor(gp);
+    uint cellKey = ((uint)cell.x & 0xffffu) | (((uint)cell.y) << 16u);
+    uint h0 = scr_hash_u32(cellKey ^ (nm_seed_u32((int)Seed) * 0x6c8e9cf5u));
+    if ((h0 & 0xffu) > (uint)(90.0 + clamp(Density, 0.0, 1.0) * 145.0))
+    {
+        Out = base;
+        return;
+    }
 
-    float4 base    = InputTex.tex.Load(int3(coord, 0));
-    float4 overlay = OverlayTex.tex.Load(int3(coord, 0));
+    float2 dp = frac(gp) - float2(
+        0.45 + (float)((h0 >> 19u) & 63u) * (0.10 / 63.0),
+        0.45 + (float)(h0 >> 25u) * (0.10 / 127.0)
+    );
+    float2 q = ((h0 & 0x100u) != 0u) ? dp.yx : dp;
+    float sgn = ((h0 & 0x200u) != 0u) ? 1.0 : -1.0;
+    float u = ((h0 & 0x400u) != 0u) ? ((q.x + sgn * q.y) * 0.707107) : q.x;
+    float v = ((h0 & 0x400u) != 0u) ? ((q.y - sgn * q.x) * 0.707107) : q.y;
 
-    Out = nm_scratches_blend(base, overlay);
+    float halfLen = 0.24 + (float)((h0 >> 13u) & 7u) * 0.028;
+    float bend = (float)((h0 >> 16u) & 7u) * 0.06 - 0.21;
+    float tilt = (float)((h0 >> 11u) & 7u) * 0.11 - 0.385;
+    float nd = abs(v - ((bend * u + tilt) * u - bend * 0.02)) * 36.0;
+    float sc = clamp((1.0 - nd) * 1.15, 0.0, 1.0) * clamp((halfLen - abs(u)) * 12.0, 0.0, 1.0) * max(Alpha, 0.0);
+    Out = float4(max(base.rgb, float3(sc, sc, sc)), base.a);
 }
 
 #endif // NM_SCRATCHES_SG_INCLUDED

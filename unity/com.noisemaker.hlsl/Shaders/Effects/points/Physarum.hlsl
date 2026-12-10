@@ -110,28 +110,17 @@ float4 physarum_selectedDiffuse(float2 uv)
     return diffuseTex.Load(int3(pixel, 0));
 }
 
-// WGSL spawnColor: the color render/pointsEmit gives an agent spawned at pos.
-float4 physarum_spawnColor(float2 pos)
+// The agent's color without a diffuse map. baseColorTex keeps it (alpha > 0)
+// while a diffuse map is active and is cleared otherwise. pointsEmit marks a
+// freshly spawned agent with xyz.w > 1.5 so respawns take the new birth color
+// without comparing rgba against inputTex.
+float4 physarum_baseColor(int2 coord, float4 rgba, float alive)
 {
-    uint dw, dh;
-    inputTex.GetDimensions(dw, dh);
-    int2 coord = (int2)(pos * float2((float)dw, (float)dh));
-    float4 sampled = inputTex.Load(int3(coord, 0));
-    return sampled.a > 0.0 ? sampled : float4(1.0, 1.0, 1.0, 1.0);
+    if (alive > 1.5) return rgba;
+    float4 kept = baseColorTex.Load(int3(coord, 0));
+    return kept.a == 0.0 ? rgba : kept;
 }
 
-// WGSL baseColor: the agent's color without a diffuse map. baseColorTex keeps
-// it (alpha > 0) while a diffuse map is active and is cleared otherwise, so
-// this is rgba unless the agent still carries a diffuse color and has not
-// respawned.
-float4 physarum_baseColor(int2 coord, float4 rgba, float2 pos)
-{
-    float4 kept = baseColorTex.Load(int3(coord, 0));
-    if (kept.a == 0.0) return rgba;
-    float4 spawn = physarum_spawnColor(pos);
-    float4 spawnDelta = abs(round(rgba * 255.0) - round(clamp(spawn, 0.0, 1.0) * 255.0));
-    return all(spawnDelta <= float4(1.0, 1.0, 1.0, 1.0)) ? rgba : kept;
-}
 
 float4 physarum_keptBaseColor(float4 base)
 {
@@ -244,7 +233,7 @@ PhysAgentOutputs frag_agent(NMVaryings i)
     float4 xyz  = xyzTex.Load(int3(coord, 0));
     float4 vel  = velTex.Load(int3(coord, 0));
     float4 rgba = rgbaTex.Load(int3(coord, 0));
-    float4 base = physarum_baseColor(coord, rgba, xyz.xy);
+    float4 base = physarum_baseColor(coord, rgba, xyz.w);
 
     float2 pos     = xyz.xy;   // normalized [0,1]
     float  heading = xyz.z;    // radians
@@ -322,7 +311,7 @@ PhysAgentOutputs frag_agent(NMVaryings i)
     // Update age.
     float newAge = age + 0.016;
 
-    o.outXYZ  = float4(newPos, newHeading, 1.0);   // alive = 1
+    o.outXYZ  = float4(newPos, newHeading, alive);   // preserve alive/respawn flag
     o.outVel  = float4(0.0, 0.0, newAge, seed);
     o.outRGBA = diffuseActive > 0.5 ? physarum_selectedDiffuse(o.outXYZ.xy) : base;
     o.outBaseColor = physarum_keptBaseColor(base);                              // color unchanged

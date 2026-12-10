@@ -2,10 +2,10 @@
 #define NM_EFFECT_KALEIDO_INCLUDED
 
 // =============================================================================
-// Kaleido.hlsl — classicNoisedeck/kaleido (func: "kaleido")
+// Kaleido.hlsl — filter/kaleido (func: "kaleido")
 //
 // Ported PIXEL-IDENTICALLY from the canonical WGSL source:
-//   shaders/effects/classicNoisedeck/kaleido/wgsl/kaleido.wgsl
+//   shaders/effects/filter/kaleido/wgsl/kaleido.wgsl
 // (GLSL consulted only to disambiguate coordinates / texel size / tiling.)
 //
 // Single-input filter. Samples the input feed with mirrored kaleidoscopic
@@ -109,47 +109,31 @@ int kl_positiveModulo(int value, int modulus)
     return r;
 }
 
-float3 kl_randomFromLatticeWithOffset(float2 st, float freq, int2 offset)
+// The pinned reference hashes lattice CELLS directly (no frac/seed-frac mix):
+// fn randomFromLatticeCell(cell: vec2i, freqInt: i32) -> vec3f.
+float3 kl_randomFromLatticeCell(int2 cell, int freqInt)
 {
-    float2 lattice = st * freq;
-    float2 baseFloor = floor(lattice);
-    int2 base = (int2)baseFloor + offset;
-    // (frac unused beyond xCombined per WGSL; kept literal) ---------------------
-    float2 frac_ = lattice - baseFloor;
-    int seedInt = (int)floor((float)seed);
-    float seedFrac = frac((float)seed);
-    float xCombined = frac_.x + seedFrac;
-    int xi = base.x + seedInt + (int)floor(xCombined);
-    int yi = base.y;
-    if (wrap != 0)
+    int xi = cell.x + seed;
+    int yi = cell.y;
+    if (wrap != 0 && freqInt > 0)
     {
-        int freqInt = (int)(freq + 0.5);
-        if (freqInt > 0)
-        {
-            xi = kl_positiveModulo(xi, freqInt);
-            yi = kl_positiveModulo(yi, freqInt);
-        }
+        xi = kl_positiveModulo(xi, freqInt);
+        yi = kl_positiveModulo(yi, freqInt);
     }
-    uint xBits = (uint)xi;
-    uint yBits = (uint)yi;
-    uint seedBits = (uint)seed;  // GLSL uint(seed): the integer, not float bits
-    uint fracBits = asuint(seedFrac);
-    uint3 jitter = uint3(
-        (fracBits * 374761393u) ^ 0x9E3779B9u,
-        (fracBits * 668265263u) ^ 0x7F4A7C15u,
-        (fracBits * 2246822519u) ^ 0x94D049B4u
-    );
-    uint3 state = uint3(xBits, yBits, seedBits) ^ jitter;
-    uint3 prngState = nm_pcg(state);
+    uint3 jitter = uint3(0x9E3779B9u, 0x7F4A7C15u, 0x94D049B4u);
+    uint3 state = uint3((uint)xi, (uint)yi, nm_seed_u32(seed)) ^ jitter;
+    uint3 prngState = nm_pcg3d(state);
     float denom = 4294967295.0;
     return float3((float)prngState.x / denom, (float)prngState.y / denom, (float)prngState.z / denom);
 }
 
 float kl_constant(float2 st, float freq)
 {
-    float3 randTime = kl_randomFromLatticeWithOffset(st, freq, int2(40, 0));
-    float scaledTime = kl_periodicFunction(randTime.x - time) * kl_map(abs(speed), 0.0, 100.0, 0.0, 0.333);
-    float3 rand = kl_randomFromLatticeWithOffset(st, freq, int2(0, 0));
+        int2 base = (int2)floor(st * freq);
+    int freqInt = (int)(freq + 0.5);
+    float3 randTime = kl_randomFromLatticeCell(base + int2(40, 0), freqInt);
+    float scaledTime = kl_periodicFunction(randTime.x - frac(time)) * kl_map(abs(speed), 0.0, 100.0, 0.0, 0.333);
+    float3 rand = kl_randomFromLatticeCell(base, freqInt);
     return kl_periodicFunction(rand.y - scaledTime);
 }
 
@@ -262,12 +246,14 @@ float kl_simplexValue(float2 v)
 float kl_sineNoise(float2 st_in, float freq)
 {
     float2 st = st_in - float2(0.5 * kl_aspectRatio(), 0.5);
-    float3 rand = kl_randomFromLatticeWithOffset(st, freq, int2(20, 0));
+    int2 base = (int2)floor(st * freq);
+    int freqInt = (int)(freq + 0.5);
+    float3 rand = kl_randomFromLatticeCell(base + int2(20, 0), freqInt);
     float waveFreq = rand.x * 50.0;
     float waveAmp = rand.y;
     float wavePhase = rand.z * KL_TAU;
-    float3 randTime = kl_randomFromLatticeWithOffset(st, freq, int2(40, 0));
-    float phaseOffset = kl_periodicFunction(randTime.x - time) * kl_map(abs(speed), 0.0, 100.0, 0.0, 0.333);
+    float3 randTime = kl_randomFromLatticeCell(base + int2(40, 0), freqInt);
+    float phaseOffset = kl_periodicFunction(randTime.x - frac(time)) * kl_map(abs(speed), 0.0, 100.0, 0.0, 0.333);
     float dist = length(st);
     float sineWave = sin(dist * waveFreq + wavePhase - phaseOffset) * waveAmp;
     return kl_periodicFunction(sineWave);
@@ -533,7 +519,7 @@ float2 kl_kaleidoscope(float2 st_in, float sides, float blendy)
     float r = kl_getMetric(st_in) + blendy;
     float2 st = st_in - float2(0.5 * kl_aspectRatio(), 0.5);
     float a = nm_atan2(st.y, st.x);
-    float dir = time;
+    float dir = frac(time);
     if (DIRECTION == 1) { dir *= -1.0; }
     else if (DIRECTION == 2) { dir = 1.0; }
     float ma = nm_mod(a + radians(90.0) - radians(360.0 / sides * dir), KL_TAU / sides);

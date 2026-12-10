@@ -2,8 +2,8 @@
 #define NM_COALESCE_INCLUDED
 
 // =============================================================================
-// Coalesce.hlsl — classicNoisedeck/coalesce, ported PIXEL-IDENTICALLY from:
-//   shaders/effects/classicNoisedeck/coalesce/wgsl/coalesce.wgsl
+// Coalesce.hlsl — mixer/coalesce, ported PIXEL-IDENTICALLY from:
+//   shaders/effects/mixer/coalesce/wgsl/coalesce.wgsl
 //
 // Provides blend modes plus a refractive cloaking mix that cross-samples both
 // synth inputs. Single render pass.

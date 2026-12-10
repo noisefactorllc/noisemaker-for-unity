@@ -1,6 +1,6 @@
-Shader "Noisemaker/classicNoisedeck/refract"
+Shader "Noisemaker/filter/refract"
 {
-    // classicNoisedeck/refract — noise-based UV warp with 18 blend modes.
+    // filter/refract — noise-based UV warp with 18 blend modes.
     // Single render pass (filter). RGB+alpha output.
     // The runtime binds inputTex and all uniforms via MaterialPropertyBlock.
 

@@ -91,27 +91,15 @@ float wallMargin;        // default 50
 float noiseWeight;       // default 0.1
 float diffuseActive;     // globals.diffuseTex colorModeUniform (1 when diffuseTex is wired)
 
-// WGSL spawnColor: the color render/pointsEmit gives an agent spawned at pos.
-float4 flock_spawnColor(float2 pos)
+// The agent's color without a diffuse map. baseColorTex keeps it (alpha > 0)
+// while a diffuse map is active and is cleared otherwise. pointsEmit marks a
+// freshly spawned agent with xyz.w > 1.5 so respawns take the new birth color
+// without comparing rgba against inputTex.
+float4 flock_baseColor(int2 coord, float4 rgba, float alive)
 {
-    uint dw, dh;
-    inputTex.GetDimensions(dw, dh);
-    int2 coord = (int2)(pos * float2((float)dw, (float)dh));
-    float4 sampled = inputTex.Load(int3(coord, 0));
-    return sampled.a > 0.0 ? sampled : float4(1.0, 1.0, 1.0, 1.0);
-}
-
-// WGSL baseColor: the agent's color without a diffuse map. baseColorTex keeps
-// it (alpha > 0) while a diffuse map is active and is cleared otherwise, so
-// this is rgba unless the agent still carries a diffuse color and has not
-// respawned.
-float4 flock_baseColor(int2 coord, float4 rgba, float2 pos)
-{
+    if (alive > 1.5) return rgba;
     float4 kept = baseColorTex.Load(int3(coord, 0));
-    if (kept.a == 0.0) return rgba;
-    float4 spawn = flock_spawnColor(pos);
-    float4 spawnDelta = abs(round(rgba * 255.0) - round(clamp(spawn, 0.0, 1.0) * 255.0));
-    return all(spawnDelta <= float4(1.0, 1.0, 1.0, 1.0)) ? rgba : kept;
+    return kept.a == 0.0 ? rgba : kept;
 }
 
 float4 flock_keptBaseColor(float4 base)
@@ -232,7 +220,7 @@ FlockAgentOutputs frag_agent(NMVaryings i)
     float4 xyz  = xyzTex.Load(int3(coord, 0));
     float4 vel  = velTex.Load(int3(coord, 0));
     float4 rgba = rgbaTex.Load(int3(coord, 0));
-    float4 base = flock_baseColor(coord, rgba, xyz.xy);
+    float4 base = flock_baseColor(coord, rgba, xyz.w);
 
     // Extract components
     float px = xyz.x;   // normalized x
@@ -469,7 +457,7 @@ FlockAgentOutputs frag_agent(NMVaryings i)
     float newPy = pos.y / canvasRes.y;
 
     FlockAgentOutputs o;
-    o.xyz  = float4(newPx, newPy, xyz.z, 1.0);
+    o.xyz  = float4(newPx, newPy, xyz.z, alive);
     o.vel  = float4(velocity, age, seed);
     o.rgba = diffuseActive > 0.5 ? flock_selectedDiffuse(o.xyz.xy) : base;
     o.baseColor = flock_keptBaseColor(base);

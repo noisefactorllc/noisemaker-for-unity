@@ -43,6 +43,10 @@
 
 #include "../../Include/NMFullscreen.hlsl"
 
+// The shared marcher's light direction, from shaders/src/rendering/marcher-fragments.js
+// (this effect uses MARCHER_LIGHT_X = 1.0).
+static const float NM_MARCHER_LIGHT_X = 1.0;
+
 // ---- MRT output struct (matches WGSL FragmentOutput) ------------------------
 struct RenderCubemap3dFragmentOutput
 {
@@ -389,7 +393,7 @@ bool rc3_isosurfaceTrace(float3 ro, float3 rd, out float outDist, out float3 out
 float3 rc3_shade(float3 p, float3 rd)
 {
     float3 n = rc3_calcNormal(p);
-    float3 lightDir = normalize(float3(1.0, 1.0, -1.0));
+    float3 lightDir = normalize(float3(NM_MARCHER_LIGHT_X, 1.0, -1.0));
 
     float diff = max(dot(n, lightDir), 0.0);
     float amb = 0.15;
@@ -416,7 +420,7 @@ float3 rc3_shade(float3 p, float3 rd)
 // Voxel shading with flat face normals.
 float3 rc3_shadeVoxel(float3 p, float3 rd, float3 n, int3 voxel)
 {
-    float3 lightDir = normalize(float3(1.0, 1.0, -1.0));
+    float3 lightDir = normalize(float3(NM_MARCHER_LIGHT_X, 1.0, -1.0));
 
     float diff = max(dot(n, lightDir), 0.0);
     float amb = 0.3;

@@ -1,6 +1,6 @@
-Shader "Noisemaker/classicNoisedeck/kaleido"
+Shader "Noisemaker/filter/kaleido"
 {
-    // classicNoisedeck/kaleido — kaleidoscopic mirrored-wedge sampling of the
+    // filter/kaleido — kaleidoscopic mirrored-wedge sampling of the
     // input feed with an animated radial "offset" loop and an optional
     // convolution/pixellate/posterize kernel. Single render pass (program
     // "kaleido"). The runtime binds inputTex + all uniforms via

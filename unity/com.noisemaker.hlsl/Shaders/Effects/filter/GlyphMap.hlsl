@@ -189,9 +189,22 @@ float nm_glyphMap_glyphPixel(int g, int x, int y)
 // pass and any wrapper share identical math. Ported VERBATIM from glyphMap.wgsl
 // main().
 // -----------------------------------------------------------------------------
+// Sample inputTex at a global pixel coordinate via integer texel coordinates
+// (matching inputTex's nearest-neighbor sampling without dividing by the
+// tile's texture size, which rounds differently on non-power-of-two tiles).
+float4 nm_glyphMap_sample_input_at(Texture2D inputTex, float2 globalPx, int2 texDims, float2 tileOffsetLocal)
+{
+    int2 maxCoord = texDims - int2(1, 1);
+    int2 coord = clamp((int2)floor(globalPx) - (int2)tileOffsetLocal, int2(0, 0), maxCoord);
+    return inputTex.Load(int3(coord, 0));
+}
+
 float4 nm_glyphMap(float2 pos, float2 texSize, Texture2D inputTex, SamplerState ss,
                    float2 frameSize, float2 frameOffset, float frameScale)
 {
+    uint guw, guh;
+    inputTex.GetDimensions(guw, guh);
+    int2 texDims = int2((int)guw, (int)guh);
     float2 tileOffsetLocal = frameOffset;
     bool isTile = any(frameSize != texSize);
     // Match the GLSL cell scaling for every frame. Tiled frames use a global
@@ -216,11 +229,7 @@ float4 nm_glyphMap(float2 pos, float2 texSize, Texture2D inputTex, SamplerState 
 
     // Sample the center of the cell for brightness
     float2 cellCenter = (cellIndex + 0.5) * csf;
-    float2 sampleUV = (cellCenter - tileOffsetLocal) / texSize;
-    if (isTile) {
-        sampleUV = clamp(sampleUV, float2(0.0, 0.0), float2(1.0, 1.0));
-    }
-    float4 srcColor = inputTex.Sample(ss, sampleUV);
+    float4 srcColor = nm_glyphMap_sample_input_at(inputTex, cellCenter, texDims, tileOffsetLocal);
 
     // Compute luminance
     float luma = dot(srcColor.rgb, float3(0.299, 0.587, 0.114));

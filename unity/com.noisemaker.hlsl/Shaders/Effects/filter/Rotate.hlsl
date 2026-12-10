@@ -63,16 +63,19 @@ int   speed;      // integer -4..4, default 0
 
 static const float NM_ROT_TAU = 6.283185307179586;
 
-// rotate2D helper — ported verbatim from WGSL (col-major semantics, see above).
-// Returns the equivalent HLSL row-major matrix that produces identical results
-// when applied with mul(nm_rotate2D(a), uv).
-float2x2 nm_rotate2D(float angle)
+// rotate2D helper — ported verbatim from the pinned reference: it returns the
+// rotated vector directly, using fma to match WebGL2's exact FMA evaluation
+// order of mat2(c, -s, s, c) * uv: both components fuse the cos*coord product
+// with the +/-sin*coord product so odd 45-degree diagonals stay bit-identical
+// when |sin| != |cos| by 1 ULP.
+float2 nm_rotate2D(float angle, float2 uv)
 {
     float c = cos(angle);
     float s = sin(angle);
-    // float2x2 rows: (c, s), (-s, c)  →  mul(m, v) = (c*x+s*y, -s*x+c*y)
-    // which matches WGSL mat2x2<f32>(c,-s,s,c) * v column-major multiply.
-    return float2x2(c, s, -s, c);
+    return float2(
+        fma(c, uv.x, s * uv.y),
+        fma(c, uv.y, -s * uv.x)
+    );
 }
 
 // nm_rotate — core per-pixel evaluation.
@@ -95,7 +98,7 @@ float2 nm_rotate_uv(float2 uv, float2 texSize)
     float2 center = float2(0.5, 0.5);
     uv -= center;
     uv.x = uv.x * aspect;
-    uv = mul(nm_rotate2D(-angle * NM_ROT_TAU / 360.0), uv);
+    uv = nm_rotate2D(-angle * NM_ROT_TAU / 360.0, uv);
     uv.x = uv.x / aspect;
     uv += center;
 

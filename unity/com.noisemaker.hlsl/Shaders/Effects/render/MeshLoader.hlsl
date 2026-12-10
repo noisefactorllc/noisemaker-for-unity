@@ -59,15 +59,23 @@ Texture2D    normalsTex;     SamplerState sampler_normalsTex;
 // =============================================================================
 float4 frag_preview(NMVaryings i) : SV_Target
 {
-    // WGSL: let uv = (position.xy + u.tileOffset) / u.fullResolution;
-    float2 uv = NM_GlobalCoord(i) / fullResolution;
+    // The pinned reference samples the packed mesh textures by their OWN
+    // dimensions rather than scaling them across the output frame.
+    float2 fullRes = fullResolution.x > 0.0 ? fullResolution : resolution;
+    float2 globalUV = NM_GlobalCoord(i) / fullRes;
+    uint pw, ph;
+    positionsTex.GetDimensions(pw, ph);
+    float2 positionsUV = NM_FragCoord(i) / float2((float)pw, (float)ph);
+    uint nw, nh;
+    normalsTex.GetDimensions(nw, nh);
+    float2 normalsUV = NM_FragCoord(i) / float2((float)nw, (float)nh);
 
     // Sample mesh textures using UV coordinates.
-    float4 pos    = positionsTex.Sample(sampler_positionsTex, uv);
-    float4 normal = normalsTex.Sample(sampler_normalsTex, uv);
+    float4 pos    = positionsTex.Sample(sampler_positionsTex, positionsUV);
+    float4 normal = normalsTex.Sample(sampler_normalsTex, normalsUV);
 
     float3 color;
-    if (uv.x < 0.5)
+    if (globalUV.x < 0.5)
     {
         // Position visualization: map -1..1 to 0..1
         color = pos.xyz * 0.5 + 0.5;

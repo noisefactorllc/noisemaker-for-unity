@@ -85,6 +85,7 @@ Texture2D    rgbaTex;       SamplerState sampler_rgbaTex;
 Texture2D    dataTex;       SamplerState sampler_dataTex;
 Texture2D    forceMatrix;   SamplerState sampler_forceMatrix;
 Texture2D    inputTex;      SamplerState sampler_inputTex;
+Texture2D    baseColorTex;  SamplerState sampler_baseColorTex;
 Texture2D    diffuseTex;    SamplerState sampler_diffuseTex;
 
 // ---- Per-effect named uniforms (match definition.js globals[*].uniform) -------
@@ -464,7 +465,7 @@ LifeAgentOutputs frag_agent(NMVaryings i)
     // Update age
     age += 0.016;
 
-    float4 outColor = rgba;
+    float4 outColor = baseColorTex.Load(int3(coord, 0));
     if (diffuseActive > 0.5)
     {
         outColor = life_diffuseSample(pos);
@@ -473,19 +474,9 @@ LifeAgentOutputs frag_agent(NMVaryings i)
     {
         outColor = float4(life_typeColor((int)typeId, typeCount), 1.0);
     }
-    else
-    {
-        // Sample from input texture based on position (WGSL textureLoad path:
-        // inputCoord = vec2i(pos * inputDims), point fetch on the input texture).
-        uint iw, ih;
-        inputTex.GetDimensions(iw, ih);
-        float2 inputDims = float2((float)iw, (float)ih);
-        int2 inputCoord = (int2)(pos * inputDims);
-        outColor = inputTex.Load(int3(inputCoord, 0));
-    }
 
     // Output updated state
-    OUT.xyz  = float4(pos, 0.0, 1.0);
+    OUT.xyz  = float4(pos, 0.0, alive);
     OUT.vel  = float4(velocity, age, seed);
     OUT.rgba = outColor;
     OUT.data = float4(typeId, mass, 0.0, 1.0);

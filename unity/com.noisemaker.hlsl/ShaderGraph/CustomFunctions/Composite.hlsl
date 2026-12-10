@@ -1,9 +1,9 @@
 #ifndef NM_COMPOSITE_SG_INCLUDED
 #define NM_COMPOSITE_SG_INCLUDED
 
-// ShaderGraph Custom Function wrapper for classicNoisedeck/composite.
+// ShaderGraph Custom Function wrapper for mixer/composite.
 // Mixer: two texture inputs (InputTex = A, Tex = B).
-// The core math lives in Shaders/Effects/classicNoisedeck/Composite.hlsl;
+// The core math lives in Shaders/Effects/mixer/Composite.hlsl;
 // this wrapper re-exposes it with UnityTexture2D / UnitySamplerState types so
 // Shader Graph's "Custom Function (File)" node can wire it directly.
 //
@@ -11,7 +11,7 @@
 // than global uniforms (each SG node instance can have its own values).
 // The runtime shader path uses the global uniforms declared in Composite.hlsl.
 
-#include "Packages/com.noisemaker.hlsl/Shaders/Effects/classicNoisedeck/Composite.hlsl"
+#include "Packages/com.noisemaker.hlsl/Shaders/Effects/mixer/Composite.hlsl"
 
 void NM_Composite_float(
     UnityTexture2D   InputTex,

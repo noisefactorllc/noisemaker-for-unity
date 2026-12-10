@@ -47,7 +47,7 @@ test('parity-summary changes select their Python regression suite', () => {
 })
 
 test('viewer-port changes include the Node suite that imports it', () => {
-  assert.deepEqual(selectedSuites('parity/viewer-port.mjs'), ['node', 'python', 'sweep'])
+  assert.deepEqual(selectedSuites('parity/viewer-port.mjs'), ['node', 'python'])
 })
 
 test('definition converter changes select its Node regression suite', () => {
@@ -57,17 +57,22 @@ test('definition converter changes select its Node regression suite', () => {
 test('classic effect shader changes include the Node shader regression', () => {
   assert.deepEqual(
     selectedSuites('unity/com.noisemaker.hlsl/Shaders/Effects/classicNoisedeck/colorLab.hlsl'),
-    suiteNames
+    ['node', 'python', 'contract']
+  )
+  assert.deepEqual(
+    selectedSuites('unity/com.noisemaker.hlsl/Shaders/Effects/filter/halftone.hlsl'),
+    ['node', 'python', 'contract']
   )
 })
 
 test('entrypoint changes select the selector regression suite', () => {
-  assert.deepEqual(selectedSuites('scripts/test'), ['node', 'graph', 'sweep'])
+  assert.deepEqual(selectedSuites('scripts/test'), ['node'])
 })
 
 test('shards partition only suites exercised by changed paths', () => {
   const changed = 'parity/viewer-port.mjs\nscripts/parity-summary'
-  assert.deepEqual(selectedSuites(changed, 0, 2), ['node', 'sweep'])
+  assert.deepEqual(selectedSuites(changed, 0, 2), ['node'])
   assert.deepEqual(selectedSuites(changed, 1, 2), ['python'])
   assert.deepEqual(selectedSuites('scripts/parity-summary', 0, 2), [])
+  assert.deepEqual(selectedSuites('parity/programs/param-sweep/x.dsl', 0, 2), ['sweep'])
 })

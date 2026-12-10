@@ -4,7 +4,7 @@
 // =============================================================================
 // ShaderGraph/CustomFunctions/Coalesce.hlsl
 //
-// Shader Graph Custom Function wrapper for classicNoisedeck/coalesce.
+// Shader Graph Custom Function wrapper for mixer/coalesce.
 // Add a Custom Function node, point it at this file, select NM_Coalesce_float,
 // and wire the named inputs.
 //
@@ -33,7 +33,7 @@ Texture2D inputTex;
 SamplerState sampler_inputTex;
 Texture2D tex;
 SamplerState sampler_tex;
-#include "../../Shaders/Effects/classicNoisedeck/Coalesce.hlsl"
+#include "../../Shaders/Effects/mixer/Coalesce.hlsl"
 
 void NM_Coalesce_float(
     UnityTexture2D    InputTex,

@@ -107,25 +107,15 @@ float4 hydraulic_selectedDiffuse(float2 uv)
     return diffuseTex.Load(int3(pixel, 0));
 }
 
-// Color render/pointsEmit gives an agent spawned at pos (WGSL spawnColor).
-float4 hydraulic_spawnColor(float2 pos)
-{
-    uint dw, dh;
-    inputTex.GetDimensions(dw, dh);
-    float4 sampled = inputTex.Load(int3((int2)(pos * float2((float)dw, (float)dh)), 0));
-    return sampled.a > 0.0 ? sampled : float4(1.0, 1.0, 1.0, 1.0);
-}
-
 // The agent's color without a diffuse map. baseColorTex keeps it (alpha > 0)
-// while a diffuse map is active and is cleared otherwise, so this is rgba
-// unless the agent still carries a diffuse color and has not respawned.
-float4 hydraulic_baseColor(int2 coord, float4 rgba, float2 pos)
+// while a diffuse map is active and is cleared otherwise. pointsEmit marks a
+// freshly spawned agent with xyz.w > 1.5 so respawns take the new birth color
+// without comparing rgba against inputTex.
+float4 hydraulic_baseColor(int2 coord, float4 rgba, float alive)
 {
+    if (alive > 1.5) return rgba;
     float4 kept = baseColorTex.Load(int3(coord, 0));
-    if (kept.a == 0.0) return rgba;
-    float4 spawn = hydraulic_spawnColor(pos);
-    float4 spawnDelta = abs(round(rgba * 255.0) - round(clamp(spawn, 0.0, 1.0) * 255.0));
-    return all(spawnDelta <= float4(1.0, 1.0, 1.0, 1.0)) ? rgba : kept;
+    return kept.a == 0.0 ? rgba : kept;
 }
 
 float4 hydraulic_keptBaseColor(float4 base)
@@ -237,7 +227,7 @@ HydraulicAgentOut frag_agent(NMVaryings i)
     float4 xyz = xyzTex.Load(int3(coord, 0));
     float4 vel = velTex.Load(int3(coord, 0));
     float4 rgba = rgbaTex.Load(int3(coord, 0));
-    float4 base = hydraulic_baseColor(coord, rgba, xyz.xy);
+    float4 base = hydraulic_baseColor(coord, rgba, xyz.w);
 
     // Extract components
     // xyz stores normalized coords [0,1], convert to pixel coords for algorithm

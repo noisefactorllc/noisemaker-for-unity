@@ -80,7 +80,12 @@ HeightGridAgentOutputs frag_agent(NMVaryings i)
         elevation * heightScale + heightOffset,
         (0.5 - uv.y) * gridDepth, 1.0);
     o.outVel = float4(0.0, 0.0, 0.0, velTex.Load(int3(coord, 0)).w);
-    o.outRGBA = diffuseTex.Sample(sampler_diffuseTex, uv);
+    // The rgba8 state texture's float-to-unorm8 rounding of the 127.5 halfway
+    // value differs per driver (measured 128 on SwiftShader, 127 on ANGLE
+    // D3D11). Quantize to the state grid here with the deterministic
+    // round-half-up idiom, so every driver stores the same byte and the
+    // sampled 8-bit value round-trips exactly.
+    o.outRGBA = floor(diffuseTex.Sample(sampler_diffuseTex, uv) * 255.0 + 0.5) / 255.0;
     return o;
 }
 

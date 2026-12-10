@@ -72,6 +72,8 @@ Texture2D xyzTex;     SamplerState sampler_xyzTex;
 Texture2D velTex;     SamplerState sampler_velTex;
 Texture2D rgbaTex;    SamplerState sampler_rgbaTex;
 Texture2D inputTex;   SamplerState sampler_inputTex;
+Texture2D diffuseTex; SamplerState sampler_diffuseTex;
+float diffuseActive;  // globals.diffuseActive.uniform (1 when a diffuse map is wired)
 
 // ---- Per-effect named uniforms (match definition.js globals[*].uniform) -----
 // Engine globals (time, resolution, ...) come from NMFullscreen aliases.
@@ -197,13 +199,25 @@ PointsEmitOutputs frag_init(NMVaryings i)
         newPos = float3(clamp(newPos.xy, float2(0.0, 0.0), float2(1.0, 1.0)), 0.0);
     }
 
-    // Sample color from inputTex via Load (avoids uniform control-flow issue).
-    // WGSL: texCoord = vec2<i32>(newPos.xy * vec2<f32>(textureDimensions(inputTex))).
-    uint tw, th;
-    inputTex.GetDimensions(tw, th);
-    float2 texDims = float2((float)tw, (float)th);
-    int2 texCoord = (int2)(newPos.xy * texDims);
-    float4 sampledCol = inputTex.Load(int3(texCoord, 0));
+    // Sample color from diffuseTex when active, otherwise chained inputTex.
+    // Use textureLoad to avoid uniform control flow issue.
+    float4 sampledCol;
+    if (diffuseActive > 0.5)
+    {
+        uint dw, dh;
+        diffuseTex.GetDimensions(dw, dh);
+        int2 dDims = int2((int)dw, (int)dh);
+        int2 dCoord = clamp((int2)(newPos.xy * float2(dDims)), int2(0, 0), dDims - int2(1, 1));
+        sampledCol = diffuseTex.Load(int3(dCoord, 0));
+    }
+    else
+    {
+        uint tw, th;
+        inputTex.GetDimensions(tw, th);
+        float2 texDims = float2((float)tw, (float)th);
+        int2 texCoord = (int2)(newPos.xy * texDims);
+        sampledCol = inputTex.Load(int3(texCoord, 0));
+    }
     // Use sampled color if texture has content (alpha > 0), otherwise white.
     float4 newCol = (sampledCol.a > 0.0) ? sampledCol : float4(1.0, 1.0, 1.0, 1.0);
 

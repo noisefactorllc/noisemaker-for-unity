@@ -2,57 +2,82 @@
 #define NM_STRAYHAIR_INCLUDED
 
 // =============================================================================
-// StrayHair.hlsl — filter/strayHair, ported PIXEL-IDENTICALLY from canonical WGSL:
-//   shaders/effects/filter/strayHair/wgsl/strayHairBlend.wgsl
+// StrayHair.hlsl — filter/strayHair, ported VERBATIM from the pinned WGSL:
+//   shaders/effects/filter/strayHair/wgsl/strayHair.wgsl
 //
-// Composites a CPU-rendered hair overlay (overlayTex) onto inputTex using
-// premultiplied-alpha blending. Single GPU pass ("blend" / program "strayHairBlend").
-//
-// WGSL main():
-//   let coord   = vec2<i32>(i32(pos.x), i32(pos.y));
-//   let base    = textureLoad(inputTex, coord, 0);
-//   let overlay = textureLoad(overlayTex, coord, 0);
-//   let a       = overlay.a * alpha;
-//   let result  = base.rgb * (1.0 - a) + overlay.rgb * a;
-//   return vec4<f32>(result, base.a);
+// Procedural stray-hair overlay: up to two hashed strand anchors per frame,
+// each drawing one thin curved dark hair. Single fully GPU render pass.
 //
 // PORTING-GUIDE notes:
-//  * WGSL uses textureLoad (integer pixel coordinates, no sampler). HLSL equivalent:
-//    Texture2D.Load(int3(x, y, 0)). NM_FragCoord(i) gives pixel center (+0.5);
-//    truncate to int with (int2) to get the pixel index matching i32(pos.x/y).
-//  * No per-effect math helpers — only the three named uniforms: density, seed, alpha.
-//    density and seed are consumed by the CPU asyncInit (traceWorms); only alpha
-//    is used in this GPU blend pass (definition.js passes[0].uniforms).
-//  * No PRNG, no atan2, no nm_mod — no numeric hazards in this pass.
-//  * overlayTex is a CPU-rendered rgba8 texture (the hair strands canvas).
-//    Both textures are loaded at integer coords — no sampler state required for
-//    the core logic. We still declare SamplerState objects in the .shader so that
-//    the engine property system is satisfied, but Load() is used for actual reads.
+//  * The WGSL defines its own nm_hash_u32 locally (a murmur-style finalize that
+//    DIFFERS from the shared hash library's nm_hash_u32). It is ported inline
+//    as sh_hash_u32 to avoid clashing with NMCore's different function.
+//    nm_seed_u32 is bit-identical to NMCore's and is reused from there.
+//  * Full 32-bit float (H4). No half/min16float.
+//  * select(b, a, cond) (WGSL) -> cond ? a : b (HLSL); mix -> lerp.
+//  * textureLoad -> Texture2D.Load on integer texel coords (bit-exact).
 // =============================================================================
 
 #include "../../Include/NMFullscreen.hlsl"
 
-// ---- Per-effect named uniforms (definition.js globals[*].uniform) -----------
-// density and seed drive the CPU asyncInit; only alpha is read in the GPU pass.
-float density;  // globals.density.uniform "density", default 0.5
-int   seed;     // globals.seed.uniform    "seed",    default 1
-float alpha;    // globals.alpha.uniform   "alpha",   default 0.5
+// ---- Per-effect named uniforms (mirror definition.js globals[*].uniform) -----
+float density;   // globals.density.uniform, [0,1]
+int   seed;      // globals.seed.uniform, int
+float alpha;     // globals.alpha.uniform, [0,1]
 
-// -----------------------------------------------------------------------------
-// nm_strayHairBlend — core per-pixel evaluation. Ported VERBATIM from WGSL.
-//   base    : pixel fetched from inputTex  at integer coord
-//   overlay : pixel fetched from overlayTex at integer coord
-//   alpha   : uniform blend weight
-// Returns blended RGBA.
-// -----------------------------------------------------------------------------
-float4 nm_strayHairBlend(float4 base, float4 overlay, float a_uniform)
+// The WGSL's local 32-bit hash (murmur-style finalize). NOT the shared
+// library's nm_hash_u32 (different constant schedule) — kept effect-local.
+uint sh_hash_u32(uint x)
 {
-    // WGSL: let a = overlay.a * alpha;
-    float a = overlay.a * a_uniform;
-    // WGSL: let result = base.rgb * (1.0 - a) + overlay.rgb * a;
-    float3 result = base.rgb * (1.0 - a) + overlay.rgb * a;
-    // WGSL: return vec4<f32>(result, base.a);
-    return float4(result, base.a);
+    uint h = (x ^ (x >> 15u)) * 0x85ebca6bu;
+    return h ^ (h >> 13u);
+}
+
+// ---- Pass: "strayHair" (progName "strayHair") ---------------------------------
+float4 NMFrag_strayHair(NMVaryings i) : SV_Target
+{
+    float2 pos = NM_FragCoord(i);
+    uint tw, th;
+    inputTex.GetDimensions(tw, th);
+    int2 maxCoord = int2((int)tw, (int)th) - int2(1, 1);
+    float4 base = inputTex.Load(int3(clamp((int2)pos, int2(0, 0), maxCoord), 0));
+    float2 fullRes = fullResolution;
+    float rPx = 0.114 * max(min(fullRes.x, fullRes.y), 1.0);
+    float2 p = pos + tileOffset;
+    uint s = nm_seed_u32(seed) * 0x9e3779b1u;
+
+    uint h = sh_hash_u32(s ^ 0x243f6a88u);
+    float2 dp = p - fullRes * (float2(0.13, 0.13) + float2((float)(h & 0xffu), (float)((h >> 8u) & 0xffu)) * (0.74 / 255.0));
+    float m = max(abs(dp.x), abs(dp.y));
+
+    if (density > 0.55)
+    {
+        uint h1 = sh_hash_u32(s ^ 0x85ebca6bu);
+        float2 t1 = p - fullRes * (float2(0.13, 0.13) + float2((float)(h1 & 0xffu), (float)((h1 >> 8u) & 0xffu)) * (0.74 / 255.0));
+        float m1 = max(abs(t1.x), abs(t1.y));
+        bool k1 = m1 < m;
+        dp = k1 ? t1 : dp;
+        h = k1 ? h1 : h;
+        m = min(m, m1);
+    }
+    if (m >= rPx)
+    {
+        return base;
+    }
+
+    dp = dp * (0.114 / rPx);
+    float2 q = ((h & 0x10000u) != 0u) ? dp.yx : dp;
+    float sgn = ((h & 0x20000u) != 0u) ? 1.0 : -1.0;
+    float u = ((h & 0x40000u) != 0u) ? ((q.x + sgn * q.y) * 0.707107) : q.x;
+    float v = ((h & 0x40000u) != 0u) ? ((q.y - sgn * q.x) * 0.707107) : q.y;
+
+    float b = (float)((h >> 19u) & 15u) * 0.55 - 4.125;
+    float t = (float)((h >> 23u) & 15u) * 0.056 - 0.42;
+    float halfLen = 0.068 + (float)((h >> 27u) & 7u) * 0.005;
+    float invR = min(420.0, (0.72 / 0.114) * rPx);
+    float nd = abs(v - ((b * u + t) * u - b * 0.0022)) * invR;
+    float outA = max(1.0 - nd, 0.0) * clamp((halfLen - abs(u)) * 18.0, 0.0, 1.0) * 0.85 * max(alpha, 0.0);
+    return float4(lerp(base.rgb, float3(0.05, 0.05, 0.05), outA), base.a);
 }
 
 #endif // NM_STRAYHAIR_INCLUDED

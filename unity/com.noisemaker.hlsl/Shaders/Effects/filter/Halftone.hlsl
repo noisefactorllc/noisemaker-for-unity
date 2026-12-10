@@ -47,31 +47,37 @@ float2 nm_halftone_rotate2d(float2 v, float angleDeg)
     return float2(co * v.x + si * v.y, -si * v.x + co * v.y);
 }
 
+// 3x3 box blur in full-image UV coordinates, resolved to integer tile texels
+// via textureLoad so non-power-of-two padded tiles never divide by tile size
+// while one-pass sampling remains bit-identical to fullResolution sampling.
 float3 nm_halftone_box_blur3(
-    Texture2D tex, SamplerState ss, float2 uv, float2 texel)
+    Texture2D tex, float2 fullUV, float2 fullSize, float2 fullTexel, int2 maxCoord)
 {
     float3 sum = float3(0.0, 0.0, 0.0);
+    int2 offsetI = (int2)tileOffset;
     [unroll]
     for (int y = -1; y <= 1; y++)
     {
         [unroll]
         for (int x = -1; x <= 1; x++)
         {
-            float2 o = float2((float)x, (float)y) * texel;
-            sum += tex.Sample(ss, clamp(uv + o, 0.0, 1.0)).rgb;
+            float2 o = float2((float)x, (float)y) * fullTexel;
+            float2 sampleUV = clamp(fullUV + o, float2(0.0, 0.0), float2(1.0, 1.0));
+            int2 coord = clamp((int2)floor(sampleUV * fullSize) - offsetI, int2(0, 0), maxCoord);
+            sum += tex.Load(int3(coord, 0)).rgb;
         }
     }
     return sum / 9.0;
 }
 
 float3 nm_halftone_cell_sample(
-    Texture2D tex, SamplerState ss, float2 ruv, float angleDeg,
-    float2 texel, float2 texSize)
+    Texture2D tex, float2 ruv, float angleDeg,
+    float2 fullSize, float2 fullTexel, int2 maxCoord)
 {
     float2 cellId = floor(ruv) + 0.5;
     float2 cellCenterGc = nm_halftone_rotate2d(cellId * frequency, -angleDeg);
-    float2 cellUV = clamp((cellCenterGc - tileOffset) / texSize, 0.0, 1.0);
-    return nm_halftone_box_blur3(tex, ss, cellUV, texel);
+    float2 cellUV = clamp(cellCenterGc / fullSize, 0.0, 1.0);
+    return nm_halftone_box_blur3(tex, cellUV, fullSize, fullTexel, maxCoord);
 }
 
 float nm_halftone_coverage(float d, float value, float sharpnessPct)
@@ -102,13 +108,14 @@ float4 nm_halftone(Texture2D tex, SamplerState ss, float2 pos)
 {
     uint tw, th;
     tex.GetDimensions(tw, th);
-    float2 texSize = float2(tw, th);
+    int2 texDims = int2((int)tw, (int)th);
+    int2 maxCoord = texDims - int2(1, 1);
+    float2 texSize = float2(texDims);
     float2 fullSize = texSize;
     if (fullResolution.x > 0.0) fullSize = fullResolution;
+    float2 fullTexel = 1.0 / fullSize;
     float2 globalCoord = pos + tileOffset;
-    float2 uv = pos / texSize;
-    float2 texel = 1.0 / texSize;
-    float alpha = tex.Sample(ss, uv).a;
+    float alpha = tex.Load(int3(clamp((int2)pos, int2(0, 0), maxCoord), 0)).a;
     float4 result = float4(0.0, 0.0, 0.0, alpha);
 
     [branch]
@@ -118,10 +125,10 @@ float4 nm_halftone(Texture2D tex, SamplerState ss, float2 pos)
         float2 ruvM = nm_halftone_rotate2d(globalCoord, magentaAngle) / frequency;
         float2 ruvY = nm_halftone_rotate2d(globalCoord, yellowAngle) / frequency;
         float2 ruvK = nm_halftone_rotate2d(globalCoord, blackAngle) / frequency;
-        float valC = nm_halftone_rgb_to_cmyk(nm_halftone_cell_sample(tex, ss, ruvC, cyanAngle, texel, texSize)).r;
-        float valM = nm_halftone_rgb_to_cmyk(nm_halftone_cell_sample(tex, ss, ruvM, magentaAngle, texel, texSize)).g;
-        float valY = nm_halftone_rgb_to_cmyk(nm_halftone_cell_sample(tex, ss, ruvY, yellowAngle, texel, texSize)).b;
-        float valK = nm_halftone_rgb_to_cmyk(nm_halftone_cell_sample(tex, ss, ruvK, blackAngle, texel, texSize)).a;
+        float valC = nm_halftone_rgb_to_cmyk(nm_halftone_cell_sample(tex, ruvC, cyanAngle, fullSize, fullTexel, maxCoord)).r;
+        float valM = nm_halftone_rgb_to_cmyk(nm_halftone_cell_sample(tex, ruvM, magentaAngle, fullSize, fullTexel, maxCoord)).g;
+        float valY = nm_halftone_rgb_to_cmyk(nm_halftone_cell_sample(tex, ruvY, yellowAngle, fullSize, fullTexel, maxCoord)).b;
+        float valK = nm_halftone_rgb_to_cmyk(nm_halftone_cell_sample(tex, ruvK, blackAngle, fullSize, fullTexel, maxCoord)).a;
         float inkC = nm_halftone_round_dot_coverage(frac(ruvC) - 0.5, valC, sharpness);
         float inkM = nm_halftone_round_dot_coverage(frac(ruvM) - 0.5, valM, sharpness);
         float inkY = nm_halftone_round_dot_coverage(frac(ruvY) - 0.5, valY, sharpness);
@@ -137,7 +144,7 @@ float4 nm_halftone(Texture2D tex, SamplerState ss, float2 pos)
         if (PATTERN == 2)
         {
             float2 center = fullSize * 0.5;
-            value = 1.0 - nm_halftone_lum(nm_halftone_box_blur3(tex, ss, uv, texel));
+            value = 1.0 - nm_halftone_lum(nm_halftone_box_blur3(tex, globalCoord / fullSize, fullSize, fullTexel, maxCoord));
             float rd = length(globalCoord - center) / frequency;
             d = abs(frac(rd) - 0.5);
         }
@@ -145,7 +152,7 @@ float4 nm_halftone(Texture2D tex, SamplerState ss, float2 pos)
         {
             float2 ruv = nm_halftone_rotate2d(globalCoord, monoAngle) / frequency;
             value = 1.0 - nm_halftone_lum(
-                nm_halftone_cell_sample(tex, ss, ruv, monoAngle, texel, texSize));
+                nm_halftone_cell_sample(tex, ruv, monoAngle, fullSize, fullTexel, maxCoord));
             float2 off = frac(ruv) - 0.5;
             dotOffset = off;
             d = PATTERN == 1 ? abs(off.y) : length(off);

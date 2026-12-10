@@ -5,7 +5,7 @@ Shader "Noisemaker/synth/noise"
     //
     // The runtime binds per-effect params via MaterialPropertyBlock by the
     // names declared in Noise.hlsl (scaleX, scaleY, seed, loopScale, speed,
-    // octaves, ridges, wrap, colorMode, NOISE_TYPE, LOOP_OFFSET). The registry
+    // octaves, ridges, wrap, hueRotation, hueRange, COLOR_MODE, NOISE_TYPE, LOOP_OFFSET). The registry
     // also selects a material keyword for each declared NOISE_TYPE choice.
 
 

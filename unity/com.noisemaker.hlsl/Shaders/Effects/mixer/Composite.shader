@@ -1,6 +1,6 @@
-Shader "Noisemaker/classicNoisedeck/composite"
+Shader "Noisemaker/mixer/composite"
 {
-    // classicNoisedeck/composite — blend two inputs (A = inputTex, B = tex) with
+    // mixer/composite — blend two inputs (A = inputTex, B = tex) with
     // one of 16 keyed/channel-driven composite modes. Single render pass.
     // Properties are for the inspector only; the runtime binds params via
     // MaterialPropertyBlock using the reference uniform names.

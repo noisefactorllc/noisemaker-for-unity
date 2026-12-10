@@ -63,6 +63,10 @@
 
 #include "../../Include/NMFullscreen.hlsl"
 
+// The shared marcher's light direction, from shaders/src/rendering/marcher-fragments.js
+// (MARCHER_LIGHT_X = -1.0).
+static const float NM_MARCHER_LIGHT_X = -1.0;
+
 // ---- MRT output struct (matches WGSL FragmentOutput) ------------------------
 struct Render3dFragmentOutput
 {
@@ -414,7 +418,7 @@ float3 r3d_shade(float3 p, float3 rd)
 {
     float3 n = r3d_calcNormal(p);
     // Light from -X (volume never mirrored; noisemaker 700ac32e).
-    float3 lightDir = normalize(float3(-1.0, 1.0, -1.0));
+    float3 lightDir = normalize(float3(NM_MARCHER_LIGHT_X, 1.0, -1.0));
 
     float diff = max(dot(n, lightDir), 0.0);
     float amb = 0.15;
@@ -442,7 +446,7 @@ float3 r3d_shade(float3 p, float3 rd)
 float3 r3d_shadeVoxel(float3 p, float3 rd, float3 n, int3 voxel)
 {
     // Light from -X (volume never mirrored; noisemaker 700ac32e).
-    float3 lightDir = normalize(float3(-1.0, 1.0, -1.0));
+    float3 lightDir = normalize(float3(NM_MARCHER_LIGHT_X, 1.0, -1.0));
 
     float diff = max(dot(n, lightDir), 0.0);
     float amb = 0.3;

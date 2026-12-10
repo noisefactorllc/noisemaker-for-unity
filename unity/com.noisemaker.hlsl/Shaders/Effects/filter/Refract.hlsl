@@ -2,10 +2,10 @@
 #define NM_EFFECT_REFRACT_INCLUDED
 
 // =============================================================================
-// Refract.hlsl — classicNoisedeck/refract (func: "refract")
+// Refract.hlsl — filter/refract (func: "refract")
 //
 // Ported PIXEL-IDENTICALLY from the canonical WGSL source:
-//   shaders/effects/classicNoisedeck/refract/wgsl/refract.wgsl
+//   shaders/effects/filter/refract/wgsl/refract.wgsl
 //
 // Noise-based UV perturbation (brightness-driven cosine/sine warp, or
 // image-derivative warp) with 18 blend modes and mirror/repeat/clamp wrap.

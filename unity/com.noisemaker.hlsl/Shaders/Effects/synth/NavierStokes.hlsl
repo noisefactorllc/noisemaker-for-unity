@@ -86,17 +86,6 @@ int   seed;             // globals.seed        default 1
 // =============================================================================
 static const int NS_NUM_INIT_VORTICES = 9;
 
-float ns_hash11(float x)
-{
-    return frac(sin(x * 12.9898) * 43758.5453);
-}
-
-float2 ns_hash22(float2 p)
-{
-    float2 q = float2(dot(p, float2(127.1, 311.7)), dot(p, float2(269.5, 183.3)));
-    return frac(sin(q) * 43758.5453);
-}
-
 float ns_lum(float3 c)
 {
     return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
@@ -104,7 +93,7 @@ float ns_lum(float3 c)
 
 float4 frag_nsSplat(NMVaryings i) : SV_Target
 {
-    float seedF      = (float)seed;
+    uint seedU       = nm_seed_u32((int)round((float)seed));
     float speedU     = speed;
     float inputForceU = inputForce;
     float inputDyeU  = inputDye;
@@ -127,11 +116,11 @@ float4 frag_nsSplat(NMVaryings i) : SV_Target
         float dye = 0.0;
         for (int vi = 0; vi < NS_NUM_INIT_VORTICES; vi = vi + 1)
         {
-            float idf = (float)vi;
-            float2 c = ns_hash22(float2(idf * 7.31 + 1.0, seedF * 13.7 + idf));
+            uint baseIdx = (uint)vi * 4u;
+            float2 c = float2(nm_rand_f32(seedU, baseIdx), nm_rand_f32(seedU, baseIdx + 1u));
             float signv = -1.0;
-            if (ns_hash11(idf * 4.17 + seedF * 5.9) > 0.5) { signv = 1.0; }
-            float radius = 0.10 + 0.06 * ns_hash11(idf * 2.11 + seedF);
+            if (nm_rand_f32(seedU, baseIdx + 2u) > 0.5) { signv = 1.0; }
+            float radius = 0.10 + 0.06 * nm_rand_f32(seedU, baseIdx + 3u);
 
             float2 d = uv - c;
             float r2 = dot(d, d);
@@ -360,7 +349,7 @@ float4 ns_smooth_catmull4v(float4 p0, float4 p1, float4 p2, float4 p3, float t)
 float4 frag_nsSmooth(NMVaryings i) : SV_Target
 {
     float2 resolutionU = resolution;
-    int smoothingI = (int)((float)smoothing);
+    int smoothingI = (int)round((float)smoothing);
 
     uint tw, th;
     canvasTex.GetDimensions(tw, th);

@@ -34,7 +34,8 @@ float speed;        // globals.speed.uniform
 int   octaves;      // globals.octaves.uniform
 int   ridges;       // globals.ridges.uniform   (boolean -> int, tested >0.5 below)
 int   wrap;         // globals.wrap.uniform      (boolean -> int, tested >0.5 below)
-int   colorMode;    // globals.colorMode.uniform
+float hueRotation;  // globals.hueRotation.uniform
+float hueRange;     // globals.hueRange.uniform
 
 // The registry selects one keyword variant per declared noise type. The int
 // uniform remains for the fallback variant and graph uniform compatibility.
@@ -70,6 +71,23 @@ int LOOP_OFFSET;    // was globals.loopOffset.define = "LOOP_OFFSET"
 #define NMN_TYPE NOISE_TYPE
 #endif
 
+// COLOR_MODE is compile-time in the pinned reference (the catalog declares it
+// as a per-choice define, like NOISE_TYPE). Same keyword pattern as NMN_TYPE.
+#if defined(NM_COLOR_MODE_0)
+#define NMN_COLOR_MODE 0
+#elif defined(NM_COLOR_MODE_1)
+#define NMN_COLOR_MODE 1
+#elif defined(NM_COLOR_MODE_2)
+#define NMN_COLOR_MODE 2
+#elif defined(NM_COLOR_MODE_3)
+#define NMN_COLOR_MODE 3
+#elif defined(NM_COLOR_MODE_4)
+#define NMN_COLOR_MODE 4
+#else
+#define NMN_COLOR_MODE COLOR_MODE
+#endif
+int COLOR_MODE;     // was globals.colorMode.define = "COLOR_MODE"
+
 // PI / TAU exactly as in the WGSL source.
 static const float NMN_PI  = 3.14159265359;
 static const float NMN_TAU = 6.28318530718;
@@ -79,6 +97,27 @@ static const float NMN_TAU = 6.28318530718;
 // `pcg`, `prng`, `random`, `periodicFunction` are bit-identical to NMCore's
 // nm_* equivalents and are reused from there (the only sanctioned sharing).
 // -----------------------------------------------------------------------------
+
+// The pinned reference (74aae7c5) changed noise's local periodicFunction to
+// `cos(p * TAU) * 0.5 + 0.5`, a different rounding order than NMCore's
+// `(cos + 1.0) * 0.5`. Ported verbatim as a local function.
+float nmn_periodicFunction(float p)
+{
+    return cos(p * NMN_TAU) * 0.5 + 0.5;
+}
+
+// The reference replaced float-domain prng with an integer-domain variant:
+// fold each i32 lane (p>=0 ? u32(p)*2 : u32(-p)*2+1), then PCG-3D. nm_pcg is
+// the identical PCG-3D (see NMCore), so reuse it.
+float3 nmn_prng_i32(int3 p)
+{
+    uint3 folded = uint3(
+        (p.x >= 0) ? ((uint)p.x * 2u) : ((uint)(-p.x) * 2u + 1u),
+        (p.y >= 0) ? ((uint)p.y * 2u) : ((uint)(-p.y) * 2u + 1u),
+        (p.z >= 0) ? ((uint)p.z * 2u) : ((uint)(-p.z) * 2u + 1u)
+    );
+    return (float3)nm_pcg(folded) / 4294967295.0;
+}
 
 // blendBicubic(p0,p1,p2,p3,t) — uniform cubic B-spline basis (/6).
 float nmn_blendBicubic(float p0, float p1, float p2, float p3, float t)
@@ -164,7 +203,7 @@ float nmn_constantFromLatticeWithOffset(float2 lattice, float2 freq, float s, fl
     uint3 state = uint3(xBits, yBits, seedBits) ^ jitter;
     uint3 prngState = nm_pcg(state);
     float noiseValue = (float)prngState.x / 4294967295.0;
-    return nm_periodicFunction(noiseValue - blend);
+    return nmn_periodicFunction(noiseValue - blend);
 }
 
 float nmn_constantFromLattice(float2 lattice, float2 freq, float s, float blend)
@@ -280,7 +319,7 @@ float3 nmn_mod289v3(float3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
 float2 nmn_mod289v2(float2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
 float3 nmn_permute(float3 x)  { return nmn_mod289v3(((x*34.0)+1.0)*x); }
 
-float nmn_simplexValue(float2 st, float2 freq, float s, float blend)
+float nmn_simplexRaw(float2 st, float2 freq, float s)
 {
     float4 C = float4(0.211324865405187, 0.366025403784439, -0.577350269189626, 0.024390243902439);
     float2 uv = st * freq;
@@ -305,8 +344,12 @@ float nmn_simplexValue(float2 st, float2 freq, float s, float blend)
     g.x = a0.x * x0.x + h.x * x0.y;
     g.y = a0.y * x12.x + h.y * x12.y;
     g.z = a0.z * x12.z + h.z * x12.w;
-    float v = 130.0 * dot(m, g);
-    return nm_periodicFunction(nm_map(v, -1.0, 1.0, 0.0, 1.0) - blend);
+    return 130.0 * dot(m, g);
+}
+
+float nmn_simplexValue(float2 st, float2 freq, float s, float blend)
+{
+    return nmn_periodicFunction(nm_map(nmn_simplexRaw(st, freq, s), -1.0, 1.0, 0.0, 1.0) - blend);
 }
 
 float nmn_sineNoise(float2 st, float2 freq, float s, float blend)
@@ -316,11 +359,12 @@ float nmn_sineNoise(float2 st, float2 freq, float s, float blend)
     float a = blend;
     float b = blend;
     float c = 1.0 - blend;
-    float3 r1 = nm_prng(float3(s, s, s)) * 0.75 + 0.125;
-    float3 r2 = nm_prng(float3(s + 10.0, s + 10.0, s + 10.0)) * 0.75 + 0.125;
+    int si = (int)floor(s + 0.5);
+    float3 r1 = nmn_prng_i32(int3(si, si, si)) * 0.75 + 0.125;
+    float3 r2 = nmn_prng_i32(int3(si + 10, si + 10, si + 10)) * 0.75 + 0.125;
     float x = sin(r1.x * stt.y + sin(r1.y * stt.x + a) + sin(r1.z * stt.x + b) + c);
     float y = sin(r2.x * stt.x + sin(r2.y * stt.y + b) + sin(r2.z * stt.y + c) + a);
-    return (x + y) * 0.5 + 0.5;
+    return (x + y) * 0.25 + 0.5;
 }
 
 // value() dispatch by the selected compile-time type, or runtime fallback.
@@ -362,10 +406,11 @@ float nmn_rings(float2 st, float freq, float aspect)
     return cos(dist * NMN_PI * freq);
 }
 
-float nmn_diamonds(float2 st, float freq, float2 pos, float aspect)
+float nmn_diamonds(float2 st, float freq, float2 pos, float fullResY, float aspect)
 {
-    // WGSL uses resolution.y here (NOT fullResolution.y) — preserve (spec H2).
-    float2 stt = pos / resolution.y;
+    // The pinned reference divides by fullResolution.y (passed in), not the
+    // packed resolution.y uniform.
+    float2 stt = pos / fullResY;
     stt -= float2(0.5 * aspect, 0.5);
     stt *= freq;
     return (cos(stt.x * NMN_PI) + cos(stt.y * NMN_PI));
@@ -381,7 +426,9 @@ float nmn_shape(float2 st, int sides, float blend, float aspect)
 }
 
 // offset() dispatch by LOOP_OFFSET. `seed` (float) read from the global uniform.
-float nmn_offset(float2 st, float2 freq, float2 pos, float aspect)
+// The pinned reference passes fullResolution.y in for the diamonds branch and
+// receives the GLOBAL pixel position (fragCoord + tileOffset) as `pos`.
+float nmn_offset(float2 st, float2 freq, float2 pos, float fullResY, float aspect)
 {
     [branch] if (LOOP_OFFSET == 10)  { return nmn_circles(st, freq.x, aspect); }
     [branch] if (LOOP_OFFSET == 20)  { return nmn_shape(st, 3, freq.x * 0.5, aspect); }
@@ -403,7 +450,7 @@ float nmn_offset(float2 st, float2 freq, float2 pos, float aspect)
         return nmn_value(stt, freq, seed + 50.0, 0.0);
     }
     [branch] if (LOOP_OFFSET == 400) { return 1.0 - nmn_rings(st, freq.x, aspect); }
-    [branch] if (LOOP_OFFSET == 410) { return 1.0 - nmn_diamonds(st, freq.x, pos, aspect); }
+    [branch] if (LOOP_OFFSET == 410) { return 1.0 - nmn_diamonds(st, freq.x, pos, fullResY, aspect); }
     return 0.0;
 }
 
@@ -416,43 +463,198 @@ float3 nmn_generate_octave(float2 st, float2 freq, float s, float blend, float l
     return color;
 }
 
+// Bit-exact simplex normalization table for the multires NOISE_TYPE==10 path.
+static const float NMN_SIMPLEX_INV_NORM[8] =
+{
+    2.000000000, 1.828766038, 1.797316747, 1.790698427,
+    1.789268335, 1.788957577, 1.788889967, 1.788875254
+};
+
+// Color helpers ported inline from noise.wgsl (the guide: no shared color
+// libraries in effect includes; these match this effect's WGSL verbatim).
+float3 nmn_hsv2rgb(float3 hsv)
+{
+    float h = frac(hsv.x);
+    float s = hsv.y;
+    float v = hsv.z;
+
+    float c = v * s;
+    float h6 = h * 6.0;
+    float x = c * (1.0 - abs((h6 - 2.0 * floor(h6 * 0.5)) - 1.0));
+    float m = v - c;
+
+    float3 rgb;
+    if (h6 < 1.0)      { rgb = float3(c, x, 0.0); }
+    else if (h6 < 2.0) { rgb = float3(x, c, 0.0); }
+    else if (h6 < 3.0) { rgb = float3(0.0, c, x); }
+    else if (h6 < 4.0) { rgb = float3(0.0, x, c); }
+    else if (h6 < 5.0) { rgb = float3(x, 0.0, c); }
+    else               { rgb = float3(c, 0.0, x); }
+
+    return rgb + float3(m, m, m);
+}
+
+float3 nmn_rgb2hsv(float3 rgb)
+{
+    float r = rgb.r;
+    float g = rgb.g;
+    float b = rgb.b;
+
+    float cmax = max(r, max(g, b));
+    float cmin = min(r, min(g, b));
+    float delta = cmax - cmin;
+
+    float h = 0.0;
+    if (delta != 0.0)
+    {
+        if (cmax == r)
+        {
+            float raw = (g - b) / delta;
+            h = (raw - 6.0 * floor(raw / 6.0)) / 6.0;
+        }
+        else if (cmax == g)
+        {
+            h = ((b - r) / delta + 2.0) / 6.0;
+        }
+        else
+        {
+            h = ((r - g) / delta + 4.0) / 6.0;
+        }
+    }
+
+    float s = (cmax == 0.0) ? 0.0 : delta / cmax;
+    return float3(h, s, cmax);
+}
+
+// oklab linear-sRGB forward matrices, verbatim from the WGSL consts.
+static const float3x3 NMN_FWD_A = float3x3(
+    float3(1.0, 1.0, 1.0),
+    float3(0.3963377774, -0.1055613458, -0.0894841775),
+    float3(0.2158037573, -0.0638541728, -1.2914855480)
+);
+static const float3x3 NMN_FWD_B = float3x3(
+    float3(4.0767245293, -1.2681437731, -0.0041119885),
+    float3(-3.3072168827, 2.6093323231, -0.7034763098),
+    float3(0.2307590544, -0.3411344290, 1.7068625689)
+);
+
+float3 nmn_linear_srgb_from_oklab(float3 c)
+{
+    float3 lms = mul(NMN_FWD_A, c);
+    float3 cubed = lms * lms * lms;
+    return mul(NMN_FWD_B, cubed);
+}
+
+float3 nmn_linearToSrgb(float3 lin)
+{
+    float3 clamped = clamp(lin, float3(0.0, 0.0, 0.0), float3(1.0, 1.0, 1.0));
+    float3 srgb;
+    [unroll] for (int i = 0; i < 3; i++)
+    {
+        if (clamped[i] <= 0.0031308)
+        {
+            srgb[i] = clamped[i] * 12.92;
+        }
+        else
+        {
+            srgb[i] = 1.055 * pow(clamped[i], 1.0 / 2.4) - 0.055;
+        }
+    }
+    return srgb;
+}
+
 float3 nmn_multires(float2 st_in, float2 freq, int oct, float s, float blend)
 {
     float2 st = st_in;
     float3 color = float3(0.0, 0.0, 0.0);
-    float multiplicand = 0.0;
+    float weightNormAcc = 0.0;
+    int octCount = 0;
+    float multiplier = 2.0;
 
     [loop] for (int i = 1; i <= oct; i++)
     {
-        float multiplier = pow(2.0, (float)i);
+        float w = 1.0 / multiplier;
         float2 baseFreq = freq * 0.5 * multiplier;
-        multiplicand += 1.0 / multiplier;
+        float octSeed = s + 10.0 * (float)i;
 
-        float3 layer = nmn_generate_octave(st, baseFreq, s + 10.0 * (float)i, blend, (float)i);
-
-        color = color + layer / multiplier;
+        if (NMN_TYPE == 10)
+        {
+            octCount = octCount + 1;
+            float3 layer = float3(
+                nmn_simplexRaw(st, baseFreq, octSeed),
+                nmn_simplexRaw(st, baseFreq, octSeed + 10.0),
+                nmn_simplexRaw(st, baseFreq, octSeed + 20.0)
+            );
+            color = color + layer * w;
+        }
+        else
+        {
+            weightNormAcc += w * w;
+            float3 layer = nmn_generate_octave(st, baseFreq, octSeed, blend, (float)i);
+            color = color + (layer - float3(0.5, 0.5, 0.5)) * w;
+        }
+        multiplier = multiplier * 2.0;
     }
 
-    color = color / multiplicand;
+    if (NMN_TYPE == 10)
+    {
+        float invNorm = NMN_SIMPLEX_INV_NORM[clamp(octCount, 1, 8) - 1];
+        float3 raw = color * invNorm;
+        color = float3(
+            nmn_periodicFunction(nm_map(raw.r, -1.0, 1.0, 0.0, 1.0) - blend),
+            nmn_periodicFunction(nm_map(raw.g, -1.0, 1.0, 0.0, 1.0) - blend),
+            nmn_periodicFunction(nm_map(raw.b, -1.0, 1.0, 0.0, 1.0) - blend)
+        );
+    }
+    else
+    {
+        float invRms = 1.0 / sqrt(max(weightNormAcc, 1e-12));
+        color = clamp(float3(0.5, 0.5, 0.5) + color * invRms, float3(0.0, 0.0, 0.0), float3(1.0, 1.0, 1.0));
+    }
 
-    // Simplified colorization: mono (0) or rgb (1) only.
-    if (colorMode == 0)
+    if (NMN_COLOR_MODE == 0)
     {
         // mono - use blue channel
         float b = color.b;
-        if (ridges > 0.5) { b = 1.0 - abs(b * 2.0 - 1.0); }
+        if (ridges > 0.5) { b = 4.0 * b * (1.0 - b); }
         return float3(b, b, b);
     }
-    else
+    else if (NMN_COLOR_MODE == 1)
     {
         // rgb
         if (ridges > 0.5)
         {
-            color.r = 1.0 - abs(color.r * 2.0 - 1.0);
-            color.g = 1.0 - abs(color.g * 2.0 - 1.0);
-            color.b = 1.0 - abs(color.b * 2.0 - 1.0);
+            color = 4.0 * color * (float3(1.0, 1.0, 1.0) - color);
         }
         return color;
+    }
+    else if (NMN_COLOR_MODE == 2)
+    {
+        // srgb with hue rotation
+        float3 hsv = nmn_rgb2hsv(color);
+        hsv.x = frac(hsv.x + 1.0 - frac(hueRotation / 360.0));
+        if (ridges > 0.5) { hsv.z = 4.0 * hsv.z * (1.0 - hsv.z); }
+        return nmn_hsv2rgb(hsv);
+    }
+    else if (NMN_COLOR_MODE == 3)
+    {
+        // oklab
+        float3 lab = color;
+        lab.y = lab.y * -0.509 + 0.276;
+        lab.z = lab.z * -0.509 + 0.198;
+        float3 srgb = nmn_linearToSrgb(nmn_linear_srgb_from_oklab(lab));
+        float3 hsv = nmn_rgb2hsv(srgb);
+        hsv.x = frac(hsv.x + 1.0 - frac(hueRotation / 360.0));
+        if (ridges > 0.5) { hsv.z = 4.0 * hsv.z * (1.0 - hsv.z); }
+        return nmn_hsv2rgb(hsv);
+    }
+    else
+    {
+        // hsv (COLOR_MODE == 4)
+        float3 hsv = color;
+        if (ridges > 0.5) { hsv.z = 4.0 * hsv.z * (1.0 - hsv.z); }
+        hsv.x = hsv.x * hueRange * 0.01 + 1.0 - frac(hueRotation / 360.0);
+        return nmn_hsv2rgb(hsv);
     }
 }
 
@@ -468,6 +670,10 @@ float3 nmn_multires(float2 st_in, float2 freq, int oct, float s, float blend)
 float4 nm_noise(float2 fragCoord, float2 tileOff, float2 fullRes)
 {
     float aspect = fullRes.x / fullRes.y;
+
+    // The pinned reference rounds the seed and octaves uniforms on read.
+    seed = round(seed);
+    octaves = (int)round((float)octaves);
 
     float4 color = float4(0.0, 0.0, 0.0, 1.0);
     float2 st = (fragCoord + tileOff) / fullRes.y;
@@ -526,15 +732,16 @@ float4 nm_noise(float2 fragCoord, float2 tileOff, float2 fullRes)
     }
 
     float t = 1.0;
+    float2 globalPos = fragCoord + tileOff;
     if (speed < 0.0)
     {
-        t = time + nmn_offset(st, lf, fragCoord, aspect);
+        t = frac(time) + nmn_offset(st, lf, globalPos, fullRes.y, aspect);
     }
     else
     {
-        t = time - nmn_offset(st, lf, fragCoord, aspect);
+        t = frac(time) - nmn_offset(st, lf, globalPos, fullRes.y, aspect);
     }
-    float blend = nm_periodicFunction(t) * abs(speed) * 0.01;
+    float blend = nmn_periodicFunction(t) * abs(speed) * 0.01;
 
     color = float4(nmn_multires(centered, freq, octaves, seed, blend), 1.0);
     return color;

@@ -4,46 +4,57 @@
 // =============================================================================
 // ShaderGraph/CustomFunctions/Fibers.hlsl
 //
-// Shader Graph Custom Function wrapper for filter/fibers (fibersBlend pass).
-//
-// NOTE: The fibers effect has a mandatory CPU async-init stage (worm tracer)
-// that populates OverlayTex. In Shader Graph usage, OverlayTex must be supplied
-// as a runtime-rendered Texture2D from NMPipeline.RunAsyncInit(). Wire it from
-// an exposed Texture2D property; it cannot be generated inside this node.
+// Shader Graph Custom Function wrapper for filter/fibers (the single fully
+// procedural GPU pass; the CPU asyncInit + overlayTex design is gone upstream).
 //
 // Inputs:
 //   InputTex   — base input surface (UnityTexture2D)
-//   OverlayTex — CPU-rendered fiber overlay (UnityTexture2D)
-//   SS         — sampler state (bilinear, clamp, linear/non-sRGB)
 //   UV         — 0..1 fragment UV (top-left origin, WGSL convention)
-//   Alpha      — overlay blend weight [0..1], default 0.5
+//   Density    — fiber spawn density [0..1], default 0.5
+//   Seed       — integer seed, default 1
+//   Alpha      — composite weight [0..1], default 0.5
 //
-// The fibersBlend pass uses textureLoad (integer coord, no sampler). In the SG
-// wrapper we accept UV and convert to integer coord via floor for parity.
+// The pass uses textureLoad (integer coord, no sampler). The wrapper recovers
+// the pixel coord from UV * textureDimensions and drives the effect globals.
 // =============================================================================
 
 #include "../../Shaders/Effects/filter/Fibers.hlsl"
 
 void NM_Fibers_float(
     UnityTexture2D    InputTex,
-    UnityTexture2D    OverlayTex,
-    UnitySamplerState SS,
     float2            UV,
+    float             Density,
+    float             Seed,
     float             Alpha,
     out float4        Out)
 {
-    // Mirror the fibersBlend WGSL: textureLoad at integer pixel coord.
-    // Recover pixel coord from UV * textureDimensions.
     uint tw, th;
     InputTex.tex.GetDimensions(tw, th);
-    int2 coord = (int2)(UV * float2(tw, th));
+    int2 texDims = int2((int)tw, (int)th);
+    int2 maxCoord = texDims - int2(1, 1);
+    float2 texSize = float2(texDims);
+    float2 pos = UV * texSize;
+    float2 tileOffsetLocal = float2(0.0, 0.0);
 
-    float4 base    = InputTex.tex.Load(int3(coord, 0));
-    float4 overlay = OverlayTex.tex.Load(int3(coord, 0));
+    float4 base = InputTex.tex.Load(int3(clamp((int2)pos, int2(0, 0), maxCoord), 0));
+    float pScale = 1.0 / max(min(texSize.x, texSize.y), 1.0);
+    float2 p = (pos + tileOffsetLocal) * pScale;
+    uint spawnThresh = (uint)(64.0 + clamp(Density, 0.0, 1.0) * 166.0);
+    uint s = nm_seed_u32((int)Seed) * 0x6c8e9cf5u;
 
-    // Drive nm_fibers_blend via the global uniform — override alpha for SG use.
-    alpha = Alpha; // TODO(verify): writing the global; isolate if SG instances conflict
-    Out = nm_fibers_blend(base, overlay);
+    float4 f0 = fib_evalFiber(p * 34.0, s ^ 0x243f6a88u, spawnThresh);
+    float2 pRot = float2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y);
+    float4 f1 = fib_evalFiber(pRot * 37.0, s ^ 0x85ebca6bu, spawnThresh);
+
+    float accAlpha = f1.a + f0.a * (1.0 - f1.a);
+    if (accAlpha <= 0.0)
+    {
+        Out = base;
+        return;
+    }
+    float alphaU = max(Alpha, 0.0);
+    float3 accRgb = f1.rgb + f0.rgb * (1.0 - f1.a);
+    Out = float4(base.rgb * (1.0 - accAlpha * alphaU) + accRgb * alphaU, base.a);
 }
 
 #endif // NM_FIBERS_SG_INCLUDED

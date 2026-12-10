@@ -2,10 +2,10 @@
 #define NM_EFFECT_CELLREFRACT_INCLUDED
 
 // =============================================================================
-// CellRefract.hlsl — classicNoisedeck/cellRefract (func: "cellRefract")
+// CellRefract.hlsl — filter/cellRefract (func: "cellRefract")
 //
 // Ported PIXEL-IDENTICALLY from the canonical WGSL source:
-//   shaders/effects/classicNoisedeck/cellRefract/wgsl/cellRefract.wgsl
+//   shaders/effects/filter/cellRefract/wgsl/cellRefract.wgsl
 // (GLSL consulted only to disambiguate PRNG arg-order / tiling.)
 //
 // Single-input filter. Cell-noise distance fields refract the input feed; an
@@ -63,11 +63,12 @@ int KERNEL;         // globals.kernel.define         default 0 (none)
 #define CR_TAU 6.28318530718
 
 // ---- This effect's own PRNG (plain truncation, NO sign-fold) -----------------
-// WGSL: fn prng(p: vec3f) -> vec3f { return vec3f(pcg(vec3u(p))) / f32(0xffffffffu); }
-// pcg is the identical PCG-3D (nm_pcg). vec3u(p) is float->uint TRUNCATION.
-float3 cr_prng(float3 p)
+// The pinned reference takes the hash inputs as raw u32 bit patterns:
+// fn prng(p: vec3u) -> vec3f { return vec3f(nm_pcg3d(p)) / f32(0xffffffffu); }
+// nm_pcg3d is the identical PCG-3D (nm_pcg).
+float3 cr_prng(uint3 p)
 {
-    return float3(nm_pcg((uint3)p)) / 4294967295.0;
+    return (float3)nm_pcg3d(p) / 4294967295.0;
 }
 
 float cr_map(float value, float inMin, float inMax, float outMin, float outMax)
@@ -235,9 +236,13 @@ float cr_smin(float a, float b, float k)
 float cr_cells(float2 st_in, float freq, float cellSize)
 {
     float2 st = st_in * freq;
-    // GLSL: st += prng(vec3(float(seed))).xy  — seed splatted to (seed,seed,seed).
-    st += cr_prng(float3((float)seed, (float)seed, (float)seed)).xy;
-    float2 i = floor(st);
+    uint seedBits = nm_seed_u32(seed);
+    // GLSL uses prng(uvec3(seedBits)), i.e. the seed splatted to (seed,seed,seed).
+    // (seed,0,0) feeds the PRNG a different vector (pcg mixes all 3 components), so
+    // the per-seed cell-grid origin offset lands elsewhere and the cells appear
+    // shifted vs glsl/cellRefract.glsl. Splat the seed to match the reference.
+    st += cr_prng(uint3(seedBits, seedBits, seedBits)).xy;
+    int2 i = (int2)floor(st);
     float2 f = frac(st);
     float d = 1.0;
     [unroll]
@@ -247,10 +252,11 @@ float cr_cells(float2 st_in, float freq, float cellSize)
         for (int x = -2; x <= 2; x++)
         {
             float2 n = float2((float)x, (float)y);
-            float2 wrap_coord = i + n;
-            float2 cellPoint = cr_prng(float3(wrap_coord, (float)seed)).xy;
-            float3 r1 = cr_prng(float3((float)seed, wrap_coord)) * 0.5 - 0.25;
-            float3 r2 = cr_prng(float3(wrap_coord, (float)seed)) * 2.0 - 1.0;
+            int2 cell = i + int2(x, y);
+            uint2 cellBits = uint2(asuint(cell.x), asuint(cell.y));
+            float2 cellPoint = cr_prng(uint3(cellBits, seedBits)).xy;
+            float3 r1 = cr_prng(uint3(seedBits, cellBits)) * 0.5 - 0.25;
+            float3 r2 = cr_prng(uint3(cellBits, seedBits)) * 2.0 - 1.0;
             float spd = floor(speed);
             cellPoint += float2(sin(time * CR_TAU * spd + r2.x) * r1.x, cos(time * CR_TAU * spd + r2.y) * r1.y);
             float2 diff = n + cellPoint - f;

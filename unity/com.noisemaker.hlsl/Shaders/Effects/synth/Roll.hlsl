@@ -95,10 +95,13 @@ float4 frag_roll(NMVaryings i) : SV_Target
     float keyExact = (float)keyLow + laneLocal * (float)keyRange;
     int key = (int)floor(keyExact);
 
-    // Sample note grid with fixed spread for visibility
+    // Sample every key covered by this lane pixel, matching WebGL2.
     float maxVel = 0.0;
+    float lanePixels = resolution.y / 16.0;
+    float keysPerPixel = (float)keyRange / lanePixels;
+    int spread = max(1, (int)ceil(keysPerPixel));
     [loop]
-    for (int dk = -2; dk <= 2; dk++)
+    for (int dk = -spread; dk <= spread; dk++)
     {
         int k = clamp(key + dk, 0, 127);
         float2 gridUv = float2(((float)k + 0.5) / 128.0, ((float)channel + 0.5) / 16.0);

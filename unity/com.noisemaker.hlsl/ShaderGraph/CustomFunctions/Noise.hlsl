@@ -35,7 +35,9 @@ void NM_Noise_float(
     float  In_octaves,     // Shader Graph has no int port; pass as float, trunc below.
     float  In_ridges,      // boolean as 0/1 float; core tests > 0.5
     float  In_wrap,        // boolean as 0/1 float; core tests > 0.5
-    float  In_colorMode,
+    float  In_hueRotation,
+    float  In_hueRange,
+    float  In_colorMode,   // -> COLOR_MODE (compile-time in the reference; runtime fallback here)
     float  In_noiseType,   // -> NOISE_TYPE (default 10)
     float  In_loopOffset,  // -> LOOP_OFFSET (default 300)
     float  In_time,
@@ -52,7 +54,9 @@ void NM_Noise_float(
     octaves   = (int)In_octaves;
     ridges    = (int)(In_ridges > 0.5 ? 1 : 0);
     wrap      = (int)(In_wrap   > 0.5 ? 1 : 0);
-    colorMode = (int)In_colorMode;
+    hueRotation = In_hueRotation;
+    hueRange    = In_hueRange;
+    COLOR_MODE  = (int)In_colorMode;
     NOISE_TYPE  = (int)In_noiseType;
     LOOP_OFFSET = (int)In_loopOffset;
 

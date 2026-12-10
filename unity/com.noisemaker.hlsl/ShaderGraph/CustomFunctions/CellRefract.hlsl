@@ -2,7 +2,7 @@
 #define NM_SG_CELLREFRACT_INCLUDED
 
 // =============================================================================
-// ShaderGraph Custom Function wrapper for classicNoisedeck/cellRefract.
+// ShaderGraph Custom Function wrapper for filter/cellRefract.
 //
 // Single-input filter, single render pass. Each global param from definition.js
 // maps to a named input; SHAPE/KERNEL are exposed as int inputs (compile-time
@@ -12,7 +12,7 @@
 //
 // Self-contained (does NOT include NMFullscreen.hlsl / NMCore.hlsl) so it is
 // safe in a Shader Graph Custom Function node. Helpers/PCG are mirrored VERBATIM
-// from Shaders/Effects/classicNoisedeck/CellRefract.hlsl, prefixed `nmsg_` to
+// from Shaders/Effects/filter/CellRefract.hlsl, prefixed `nmsg_` to
 // avoid symbol clashes.
 //
 // PRNG note: this effect uses PLAIN (uint3)p truncation, NO sign-fold (unlike

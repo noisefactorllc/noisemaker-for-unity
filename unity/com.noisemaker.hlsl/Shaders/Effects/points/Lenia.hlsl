@@ -112,26 +112,17 @@ float4 lenia_selectedDiffuse(float2 uv)
     return diffuseTex.Load(int3(pixel, 0));
 }
 
-// Color render/pointsEmit gives an agent spawned at pos (WGSL spawnColor).
-float4 lenia_spawnColor(float2 pos)
+// The agent's color without a diffuse map. baseColorTex keeps it (alpha > 0)
+// while a diffuse map is active and is cleared otherwise. pointsEmit marks a
+// freshly spawned agent with xyz.w > 1.5 so respawns take the new birth color
+// without comparing rgba against inputTex.
+float4 lenia_baseColor(int2 coord, float4 rgba, float alive)
 {
-    uint dw, dh;
-    inputTex.GetDimensions(dw, dh);
-    float4 sampled = inputTex.Load(int3((int2)(pos * float2((float)dw, (float)dh)), 0));
-    return sampled.a > 0.0 ? sampled : float4(1.0, 1.0, 1.0, 1.0);
+    if (alive > 1.5) return rgba;
+    float4 kept = baseColorTex.Load(int3(coord, 0));
+    return kept.a == 0.0 ? rgba : kept;
 }
 
-// The agent's color without a diffuse map. baseColorTex keeps it (alpha > 0)
-// while a diffuse map is active and is cleared otherwise, so this is rgba
-// unless the agent still carries a diffuse color and has not respawned.
-float4 lenia_baseColor(int2 coord, float4 rgba, float2 pos)
-{
-    float4 kept = baseColorTex.Load(int3(coord, 0));
-    if (kept.a == 0.0) return rgba;
-    float4 spawn = lenia_spawnColor(pos);
-    float4 spawnDelta = abs(round(rgba * 255.0) - round(clamp(spawn, 0.0, 1.0) * 255.0));
-    return all(spawnDelta <= float4(1.0, 1.0, 1.0, 1.0)) ? rgba : kept;
-}
 
 float4 lenia_keptBaseColor(float4 base)
 {
@@ -334,7 +325,7 @@ AgentFieldOutput frag_agentField(NMVaryings i)
     float4 xyz = xyzTex.Load(int3(coord, 0));
     float4 vel = velTex.Load(int3(coord, 0));
     float4 rgba = rgbaTex.Load(int3(coord, 0));
-    float4 base = lenia_baseColor(coord, rgba, xyz.xy);
+    float4 base = lenia_baseColor(coord, rgba, xyz.w);
 
     // Sample U field at particle position — MUST be in uniform control flow.
     // Do all texture samples before any early returns.
@@ -401,7 +392,7 @@ AgentFieldOutput frag_agentField(NMVaryings i)
     float age = vel.z + 0.016;
 
     // Output.
-    o.outXYZ = float4(newPos, xyz.z, 1.0);
+    o.outXYZ = float4(newPos, xyz.z, alive);
     o.outVel = float4(velocity, age, vel.w);
     o.outRGBA = diffuseActive > 0.5 ? lenia_selectedDiffuse(o.outXYZ.xy) : base;
     o.baseColor = lenia_keptBaseColor(base);

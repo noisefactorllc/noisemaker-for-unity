@@ -2,7 +2,7 @@
 #define NM_SG_REFRACT_INCLUDED
 
 // =============================================================================
-// ShaderGraph Custom Function wrapper for classicNoisedeck/refract.
+// ShaderGraph Custom Function wrapper for filter/refract.
 //
 // Drops the effect into Shader Graph as a single-input filter node.
 // Each global param from definition.js maps to a named input:

@@ -63,18 +63,22 @@ want_suite() { # want_suite <name>: 0 when this invocation runs <name>
       node:parity/tests/*.test.mjs | node:parity/batch-golden.mjs \
         | node:tools/convert-definitions.mjs \
         | node:parity/viewer-port.mjs \
-        | node:unity/com.noisemaker.hlsl/Shaders/Effects/classicNoisedeck/*.hlsl \
+        | node:unity/com.noisemaker.hlsl/Shaders/** \
+        | node:unity/com.noisemaker.hlsl/ShaderGraph/** \
         | node:scripts/test) hit=1 ;;
       python:parity/tests/*.py | python:parity/*.py | python:parity/*.sh \
         | python:parity/*.mjs | python:unity/* | python:scripts/parity-summary) hit=1 ;;
       contract:unity/* | contract:tools/compiler-contract-tests/*) hit=1 ;;
-      # scripts/test carries REFERENCE_SHA, the oracle input of the graph and
-      # sweep suites, so its own edits select those suites too.
-      graph:unity/* | graph:tools/graphdump/* | graph:tools/export-graph.mjs \
-        | graph:parity/programs/* | graph:--selftest/* | graph:parity/graph-diff.py \
-        | graph:scripts/test) hit=1 ;;
-      sweep:unity/* | sweep:parity/* | sweep:tools/graphdump/* | sweep:tools/export-graph.mjs \
-        | sweep:scripts/test) hit=1 ;;
+      # graphdump and the sweep compile DSL programs against the effect
+      # catalogs and the compiler; they never read Shaders/ or ShaderGraph/,
+      # so only those unity paths select these suites.
+      graph:unity/com.noisemaker.hlsl/Effects/* | graph:unity/com.noisemaker.hlsl/Compiler/* \
+        | graph:tools/graphdump/* | graph:tools/export-graph.mjs \
+        | graph:parity/programs/* | graph:--selftest/* | graph:parity/graph-diff.py) hit=1 ;;
+      sweep:unity/com.noisemaker.hlsl/Effects/* | sweep:unity/com.noisemaker.hlsl/Compiler/* \
+        | sweep:parity/param-sweep.mjs | sweep:parity/param-sweep-verify.sh \
+        | sweep:parity/programs/param-sweep/* \
+        | sweep:tools/graphdump/* | sweep:tools/export-graph.mjs) hit=1 ;;
     esac
     if [ "$hit" -eq 1 ]; then break; fi
   done < <(printf '%s\n' "$CHANGED_FILES")
@@ -94,7 +98,7 @@ if [ -n "$CHANGED_FILES" ] \
   exit 0
 fi
 
-# Reference authority: noisemaker 478f94ea, pinned by REFERENCE_SHA below. The
+# Reference authority: noisemaker 74aae7c5, pinned by REFERENCE_SHA below. The
 # rendered-pixel gate parity/upstream-cases-verify.sh pins its own capture
 # authority separately.
 REFERENCE_REPO="https://github.com/noisefactorllc/noisemaker.git"
@@ -107,6 +111,7 @@ PILLOW_VERSION="12.3.0"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP_BASE="${TMPDIR:-/tmp}"
 TMP_BASE="${TMP_BASE%/}"
+export DOTNET_CLI_HOME="${DOTNET_CLI_HOME:-$TMP_BASE/dotnet-cli-home}" XDG_DATA_HOME="${XDG_DATA_HOME:-$TMP_BASE/xdg-data-home}"; mkdir -p "$DOTNET_CLI_HOME" "$XDG_DATA_HOME"
 CACHE="${NM_TEST_CACHE:-$TMP_BASE/noisemaker-for-unity-test-cache}"
 PYTHON="${PYTHON:-python3}"
 

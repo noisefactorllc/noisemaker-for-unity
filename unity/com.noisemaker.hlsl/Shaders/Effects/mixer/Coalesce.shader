@@ -1,6 +1,6 @@
-Shader "Noisemaker/classicNoisedeck/coalesce"
+Shader "Noisemaker/mixer/coalesce"
 {
-    // classicNoisedeck/coalesce — blend two inputs with selectable blend mode,
+    // mixer/coalesce — blend two inputs with selectable blend mode,
     // optional refractive cloaking, and cross-fade. Single render pass.
     // Runtime binds params via MaterialPropertyBlock by their reference uniform
     // names and binds input surfaces to inputTex / tex.
