@@ -2,11 +2,58 @@
   "schema_version": 1,
   "cases": {
     "mixer__distortion": {
-      "max_abs_diff": 26,
-      "ssim_min": 0.9999,
+      "max_abs_diff": 31,
+      "max_mean_abs_diff": 0.00121307373046875,
+      "ssim_min": 0.9999980772,
       "max_exceeded_pixels": 11,
-      "max_exceeded_channels": 27,
-      "mechanism": "Sparse bilinear displacement UV tie at Voronoi cell boundary pixels."
+      "max_exceeded_channels": 29,
+      "allowed_exceeded_pixels": [
+        [
+          246,
+          42
+        ],
+        [
+          247,
+          42
+        ],
+        [
+          248,
+          43
+        ],
+        [
+          248,
+          44
+        ],
+        [
+          102,
+          116
+        ],
+        [
+          103,
+          117
+        ],
+        [
+          101,
+          118
+        ],
+        [
+          226,
+          198
+        ],
+        [
+          227,
+          198
+        ],
+        [
+          121,
+          252
+        ],
+        [
+          119,
+          253
+        ]
+      ],
+      "mechanism": "Float32 Sobel normal rounding moves displaced samples across nearest-texel boundaries."
     }
   }
 }

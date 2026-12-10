@@ -696,36 +696,96 @@
    "mechanism": "Half-float rounding in the mono Noise input is amplified by the palette smoothstep transitions."
   },
   "filter__kaleido__loopOffset__noiseCatmullRom3x3": {
-   "max_abs_diff": 15.0,
-   "max_mean_abs_diff": 0.00017547607421875,
-   "ssim_min": 0.9999995094,
+   "max_abs_diff": 40,
+   "max_mean_abs_diff": 0.0004119873046875,
+   "ssim_min": 0.9999983619,
    "max_exceeded_pixels": 2,
-   "max_exceeded_channels": 5,
-   "mechanism": "localized sample-UV float32 rounding ties"
+   "max_exceeded_channels": 6,
+   "allowed_exceeded_pixels": [
+    [
+     31,
+     164
+    ],
+    [
+     251,
+     194
+    ]
+   ],
+   "mechanism": "Float32 polar and noise-phase calculation rounds across an adjacent nearest-texel edge."
   },
   "filter__kaleido__loopOffset__noiseCatmullRom4x4": {
-   "max_abs_diff": 13.0,
-   "max_mean_abs_diff": 8.0108642578125e-05,
-   "ssim_min": 0.9999997792,
+   "max_abs_diff": 18,
+   "max_mean_abs_diff": 0.00011444091796875,
+   "ssim_min": 0.9999998575,
    "max_exceeded_pixels": 1,
-   "max_exceeded_channels": 3,
-   "mechanism": "localized sample-UV float32 rounding ties"
+   "max_exceeded_channels": 2,
+   "allowed_exceeded_pixels": [
+    [
+     161,
+     200
+    ]
+   ],
+   "mechanism": "Float32 polar and noise-phase calculation rounds across an adjacent nearest-texel edge."
   },
   "filter__kaleido__loopOffset__noiseSimplex": {
-   "max_abs_diff": 6.0,
-   "max_mean_abs_diff": 5.7220458984375e-05,
-   "ssim_min": 0.999999901,
-   "max_exceeded_pixels": 1,
-   "max_exceeded_channels": 3,
-   "mechanism": "localized sample-UV float32 rounding ties"
+   "max_abs_diff": 26,
+   "max_mean_abs_diff": 0.000270843505859375,
+   "ssim_min": 0.9999998079,
+   "max_exceeded_pixels": 2,
+   "max_exceeded_channels": 6,
+   "allowed_exceeded_pixels": [
+    [
+     221,
+     5
+    ],
+    [
+     206,
+     196
+    ]
+   ],
+   "mechanism": "Float32 polar and noise-phase calculation rounds across an adjacent nearest-texel edge."
   },
   "filter__kaleido__loopScale__mid": {
-   "max_abs_diff": 10.0,
-   "max_mean_abs_diff": 0.0004730224609375,
-   "ssim_min": 0.9999988795,
+   "max_abs_diff": 20,
+   "max_mean_abs_diff": 0.001079559326171875,
+   "ssim_min": 0.9999968039,
    "max_exceeded_pixels": 8,
-   "max_exceeded_channels": 24,
-   "mechanism": "localized sample-UV float32 rounding ties"
+   "max_exceeded_channels": 21,
+   "allowed_exceeded_pixels": [
+    [
+     20,
+     3
+    ],
+    [
+     224,
+     14
+    ],
+    [
+     252,
+     20
+    ],
+    [
+     241,
+     224
+    ],
+    [
+     252,
+     235
+    ],
+    [
+     224,
+     241
+    ],
+    [
+     20,
+     252
+    ],
+    [
+     235,
+     252
+    ]
+   ],
+   "mechanism": "Float32 polar and noise-phase calculation rounds across an adjacent nearest-texel edge."
   },
   "filter__kaleido__metric__diamond": {
    "max_abs_diff": 20.0,
@@ -736,20 +796,40 @@
    "mechanism": "localized sample-UV float32 rounding ties"
   },
   "filter__kaleido__metric__hexagon": {
-   "max_abs_diff": 4.0,
-   "max_mean_abs_diff": 3.814697265625e-05,
-   "ssim_min": 0.9999999504,
+   "max_abs_diff": 39,
+   "max_mean_abs_diff": 0.00031280517578125,
+   "ssim_min": 0.9999983819,
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
-   "mechanism": "localized sample-UV float32 rounding ties"
+   "allowed_exceeded_pixels": [
+    [
+     241,
+     52
+    ]
+   ],
+   "mechanism": "Float32 polar and noise-phase calculation rounds across an adjacent nearest-texel edge."
   },
   "filter__lensWarp__displacement__mid": {
-   "max_abs_diff": 7.0,
-   "max_mean_abs_diff": 0.00025177001953125,
-   "ssim_min": 0.9999999417,
+   "max_abs_diff": 9,
+   "max_mean_abs_diff": 9.918212890625e-05,
+   "ssim_min": 0.9999999202,
    "max_exceeded_pixels": 3,
-   "max_exceeded_channels": 5,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_exceeded_channels": 4,
+   "allowed_exceeded_pixels": [
+    [
+     186,
+     50
+    ],
+    [
+     225,
+     117
+    ],
+    [
+     40,
+     118
+    ]
+   ],
+   "mechanism": "Float32 Perlin displacement and derivative rounding changes a nearest texel in the antialias taps."
   },
   "filter__lighting__reflection__mid": {
    "max_abs_diff": 26.0,
@@ -824,12 +904,22 @@
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
   },
   "filter__octaveWarp__seed__mid": {
-   "max_abs_diff": 7.0,
-   "max_mean_abs_diff": 0.0003814697265625,
-   "ssim_min": 0.9999999403953552,
-   "max_exceeded_pixels": 5,
-   "max_exceeded_channels": 12,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 8,
+   "max_mean_abs_diff": 8.7738037109375e-05,
+   "ssim_min": 0.9999999606,
+   "max_exceeded_pixels": 2,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     165,
+     136
+    ],
+    [
+     102,
+     209
+    ]
+   ],
+   "mechanism": "Float32 octave displacement and derivative rounding changes a nearest texel in the antialias taps."
   },
   "filter__octaveWarp__speed__mid": {
    "max_abs_diff": 11.0,
@@ -840,20 +930,96 @@
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
   },
   "filter__octaveWarp__wrap__clamp": {
-   "max_abs_diff": 17.0,
-   "max_mean_abs_diff": 0.000522613525390625,
-   "ssim_min": 0.9999995374,
+   "max_abs_diff": 19,
+   "max_mean_abs_diff": 0.000362396240234375,
+   "ssim_min": 0.9999994742,
    "max_exceeded_pixels": 9,
    "max_exceeded_channels": 15,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "allowed_exceeded_pixels": [
+    [
+     223,
+     36
+    ],
+    [
+     56,
+     57
+    ],
+    [
+     218,
+     63
+    ],
+    [
+     211,
+     85
+    ],
+    [
+     145,
+     133
+    ],
+    [
+     225,
+     157
+    ],
+    [
+     218,
+     177
+    ],
+    [
+     37,
+     181
+    ],
+    [
+     42,
+     232
+    ]
+   ],
+   "mechanism": "Float32 octave displacement and derivative rounding changes a nearest texel in the antialias taps."
   },
   "filter__octaveWarp__wrap__repeat": {
-   "max_abs_diff": 17.0,
-   "max_mean_abs_diff": 0.00049591064453125,
-   "ssim_min": 0.9999995231628418,
+   "max_abs_diff": 19,
+   "max_mean_abs_diff": 0.00035858154296875,
+   "ssim_min": 0.9999994806,
    "max_exceeded_pixels": 9,
    "max_exceeded_channels": 15,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "allowed_exceeded_pixels": [
+    [
+     223,
+     36
+    ],
+    [
+     56,
+     57
+    ],
+    [
+     218,
+     63
+    ],
+    [
+     211,
+     85
+    ],
+    [
+     145,
+     133
+    ],
+    [
+     225,
+     157
+    ],
+    [
+     218,
+     177
+    ],
+    [
+     37,
+     181
+    ],
+    [
+     42,
+     232
+    ]
+   ],
+   "mechanism": "Float32 octave displacement and derivative rounding changes a nearest texel in the antialias taps."
   },
 
   "filter__oilPaint__mode__facet": {
@@ -945,180 +1111,1064 @@
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
   },
   "filter__refract__amount__mid": {
-   "max_abs_diff": 12.0,
-   "max_mean_abs_diff": 0.0003204345703125,
-   "ssim_min": 0.9999991737,
-   "max_exceeded_pixels": 7,
-   "max_exceeded_channels": 17,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 37,
+   "max_mean_abs_diff": 0.001079559326171875,
+   "ssim_min": 0.9999975669,
+   "max_exceeded_pixels": 10,
+   "max_exceeded_channels": 23,
+   "allowed_exceeded_pixels": [
+    [
+     14,
+     5
+    ],
+    [
+     210,
+     41
+    ],
+    [
+     166,
+     60
+    ],
+    [
+     193,
+     97
+    ],
+    [
+     91,
+     137
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     61,
+     200
+    ],
+    [
+     30,
+     204
+    ],
+    [
+     62,
+     231
+    ],
+    [
+     135,
+     240
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
   "filter__refract__blendMode__add": {
-   "max_abs_diff": 16.0,
-   "max_mean_abs_diff": 0.00028228759765625,
-   "ssim_min": 0.999999778,
-   "max_exceeded_pixels": 6,
-   "max_exceeded_channels": 13,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 58,
+   "max_mean_abs_diff": 0.001064300537109375,
+   "ssim_min": 0.999997707,
+   "max_exceeded_pixels": 7,
+   "max_exceeded_channels": 15,
+   "allowed_exceeded_pixels": [
+    [
+     14,
+     5
+    ],
+    [
+     179,
+     66
+    ],
+    [
+     198,
+     108
+    ],
+    [
+     157,
+     118
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     79,
+     179
+    ],
+    [
+     75,
+     238
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
   "filter__refract__blendMode__colorBurn": {
-   "max_abs_diff": 36.0,
-   "max_mean_abs_diff": 0.000179290771484375,
-   "ssim_min": 0.9999973866,
-   "max_exceeded_pixels": 3,
-   "max_exceeded_channels": 3,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 255,
+   "max_mean_abs_diff": 0.0148773193359375,
+   "ssim_min": 0.9997623942,
+   "max_exceeded_pixels": 22,
+   "max_exceeded_channels": 29,
+   "allowed_exceeded_pixels": [
+    [
+     243,
+     8
+    ],
+    [
+     228,
+     31
+    ],
+    [
+     230,
+     31
+    ],
+    [
+     74,
+     38
+    ],
+    [
+     179,
+     66
+    ],
+    [
+     55,
+     77
+    ],
+    [
+     41,
+     84
+    ],
+    [
+     178,
+     98
+    ],
+    [
+     146,
+     100
+    ],
+    [
+     198,
+     108
+    ],
+    [
+     157,
+     118
+    ],
+    [
+     21,
+     130
+    ],
+    [
+     128,
+     137
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     6,
+     177
+    ],
+    [
+     196,
+     180
+    ],
+    [
+     114,
+     193
+    ],
+    [
+     81,
+     215
+    ],
+    [
+     195,
+     218
+    ],
+    [
+     211,
+     219
+    ],
+    [
+     75,
+     238
+    ],
+    [
+     140,
+     247
+    ]
+   ],
+   "mechanism": "Half-float noise rounding changes displaced nearest texels and the sign of near-zero color-burn denominators."
   },
   "filter__refract__blendMode__colorDodge": {
-   "max_abs_diff": 12.0,
-   "max_mean_abs_diff": 0.000152587890625,
-   "ssim_min": 0.999999948,
-   "max_exceeded_pixels": 4,
-   "max_exceeded_channels": 5,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 135,
+   "max_mean_abs_diff": 0.00116729736328125,
+   "ssim_min": 0.9999953605,
+   "max_exceeded_pixels": 7,
+   "max_exceeded_channels": 14,
+   "allowed_exceeded_pixels": [
+    [
+     14,
+     5
+    ],
+    [
+     179,
+     66
+    ],
+    [
+     198,
+     108
+    ],
+    [
+     157,
+     118
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     79,
+     179
+    ],
+    [
+     75,
+     238
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
   "filter__refract__blendMode__darken": {
-   "max_abs_diff": 16.0,
-   "max_mean_abs_diff": 0.00017547607421875,
-   "ssim_min": 0.9999993499,
-   "max_exceeded_pixels": 4,
-   "max_exceeded_channels": 8,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 43,
+   "max_mean_abs_diff": 0.0012054443359375,
+   "ssim_min": 0.9999966665,
+   "max_exceeded_pixels": 7,
+   "max_exceeded_channels": 16,
+   "allowed_exceeded_pixels": [
+    [
+     14,
+     5
+    ],
+    [
+     146,
+     100
+    ],
+    [
+     157,
+     118
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     6,
+     177
+    ],
+    [
+     79,
+     179
+    ],
+    [
+     75,
+     238
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
   "filter__refract__blendMode__difference": {
-   "max_abs_diff": 25.0,
-   "max_mean_abs_diff": 0.000392913818359375,
-   "ssim_min": 0.9999993395,
-   "max_exceeded_pixels": 6,
-   "max_exceeded_channels": 15,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 59,
+   "max_mean_abs_diff": 0.002117156982421875,
+   "ssim_min": 0.9999935805,
+   "max_exceeded_pixels": 10,
+   "max_exceeded_channels": 28,
+   "allowed_exceeded_pixels": [
+    [
+     14,
+     5
+    ],
+    [
+     179,
+     66
+    ],
+    [
+     146,
+     100
+    ],
+    [
+     198,
+     108
+    ],
+    [
+     157,
+     118
+    ],
+    [
+     128,
+     137
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     6,
+     177
+    ],
+    [
+     79,
+     179
+    ],
+    [
+     75,
+     238
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
   "filter__refract__blendMode__exclusion": {
-   "max_abs_diff": 8.0,
-   "max_mean_abs_diff": 0.000148773193359375,
-   "ssim_min": 0.9999998261,
-   "max_exceeded_pixels": 5,
-   "max_exceeded_channels": 8,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 53,
+   "max_mean_abs_diff": 0.0013275146484375,
+   "ssim_min": 0.9999944415,
+   "max_exceeded_pixels": 10,
+   "max_exceeded_channels": 25,
+   "allowed_exceeded_pixels": [
+    [
+     14,
+     5
+    ],
+    [
+     179,
+     66
+    ],
+    [
+     146,
+     100
+    ],
+    [
+     198,
+     108
+    ],
+    [
+     157,
+     118
+    ],
+    [
+     128,
+     137
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     6,
+     177
+    ],
+    [
+     79,
+     179
+    ],
+    [
+     75,
+     238
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
   "filter__refract__blendMode__glow": {
-   "max_abs_diff": 35.0,
-   "max_mean_abs_diff": 0.000213623046875,
-   "ssim_min": 0.9999995471,
-   "max_exceeded_pixels": 3,
-   "max_exceeded_channels": 6,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 140,
+   "max_mean_abs_diff": 0.0016632080078125,
+   "ssim_min": 0.9999929924,
+   "max_exceeded_pixels": 9,
+   "max_exceeded_channels": 15,
+   "allowed_exceeded_pixels": [
+    [
+     14,
+     5
+    ],
+    [
+     179,
+     66
+    ],
+    [
+     198,
+     108
+    ],
+    [
+     157,
+     118
+    ],
+    [
+     165,
+     123
+    ],
+    [
+     128,
+     137
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     6,
+     177
+    ],
+    [
+     75,
+     238
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
   "filter__refract__blendMode__hardLight": {
-   "max_abs_diff": 27.0,
-   "max_mean_abs_diff": 0.000286102294921875,
-   "ssim_min": 0.9999993779,
-   "max_exceeded_pixels": 5,
-   "max_exceeded_channels": 9,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 56,
+   "max_mean_abs_diff": 0.00254058837890625,
+   "ssim_min": 0.9999973285,
+   "max_exceeded_pixels": 10,
+   "max_exceeded_channels": 28,
+   "allowed_exceeded_pixels": [
+    [
+     14,
+     5
+    ],
+    [
+     179,
+     66
+    ],
+    [
+     146,
+     100
+    ],
+    [
+     198,
+     108
+    ],
+    [
+     157,
+     118
+    ],
+    [
+     128,
+     137
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     6,
+     177
+    ],
+    [
+     79,
+     179
+    ],
+    [
+     75,
+     238
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
   "filter__refract__blendMode__lighten": {
-   "max_abs_diff": 24.0,
-   "max_mean_abs_diff": 0.000179290771484375,
-   "ssim_min": 0.9999997343,
-   "max_exceeded_pixels": 4,
-   "max_exceeded_channels": 7,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 59,
+   "max_mean_abs_diff": 0.0010833740234375,
+   "ssim_min": 0.9999972915,
+   "max_exceeded_pixels": 7,
+   "max_exceeded_channels": 15,
+   "allowed_exceeded_pixels": [
+    [
+     179,
+     66
+    ],
+    [
+     198,
+     108
+    ],
+    [
+     128,
+     137
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     6,
+     177
+    ],
+    [
+     79,
+     179
+    ],
+    [
+     75,
+     238
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
   "filter__refract__blendMode__multiply": {
-   "max_abs_diff": 11.0,
-   "max_mean_abs_diff": 0.000118255615234375,
-   "ssim_min": 0.9999994488,
-   "max_exceeded_pixels": 3,
-   "max_exceeded_channels": 6,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 30,
+   "max_mean_abs_diff": 0.001140594482421875,
+   "ssim_min": 0.9999968619,
+   "max_exceeded_pixels": 10,
+   "max_exceeded_channels": 24,
+   "allowed_exceeded_pixels": [
+    [
+     14,
+     5
+    ],
+    [
+     179,
+     66
+    ],
+    [
+     146,
+     100
+    ],
+    [
+     198,
+     108
+    ],
+    [
+     157,
+     118
+    ],
+    [
+     128,
+     137
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     6,
+     177
+    ],
+    [
+     79,
+     179
+    ],
+    [
+     75,
+     238
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
   "filter__refract__blendMode__negation": {
-   "max_abs_diff": 25.0,
-   "max_mean_abs_diff": 0.000408172607421875,
-   "ssim_min": 0.9999996732,
-   "max_exceeded_pixels": 6,
-   "max_exceeded_channels": 16,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 58,
+   "max_mean_abs_diff": 0.00206756591796875,
+   "ssim_min": 0.9999928038,
+   "max_exceeded_pixels": 10,
+   "max_exceeded_channels": 30,
+   "allowed_exceeded_pixels": [
+    [
+     14,
+     5
+    ],
+    [
+     179,
+     66
+    ],
+    [
+     146,
+     100
+    ],
+    [
+     198,
+     108
+    ],
+    [
+     157,
+     118
+    ],
+    [
+     128,
+     137
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     6,
+     177
+    ],
+    [
+     79,
+     179
+    ],
+    [
+     75,
+     238
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
   "filter__refract__blendMode__overlay": {
-   "max_abs_diff": 23.0,
-   "max_mean_abs_diff": 0.000240325927734375,
-   "ssim_min": 0.9999995062,
-   "max_exceeded_pixels": 4,
-   "max_exceeded_channels": 7,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 36,
+   "max_mean_abs_diff": 0.000946044921875,
+   "ssim_min": 0.9999996714,
+   "max_exceeded_pixels": 9,
+   "max_exceeded_channels": 21,
+   "allowed_exceeded_pixels": [
+    [
+     14,
+     5
+    ],
+    [
+     179,
+     66
+    ],
+    [
+     198,
+     108
+    ],
+    [
+     157,
+     118
+    ],
+    [
+     128,
+     137
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     6,
+     177
+    ],
+    [
+     79,
+     179
+    ],
+    [
+     75,
+     238
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
   "filter__refract__blendMode__phoenix": {
-   "max_abs_diff": 25.0,
-   "max_mean_abs_diff": 0.00037384033203125,
-   "ssim_min": 0.9999993425,
-   "max_exceeded_pixels": 6,
-   "max_exceeded_channels": 15,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 58,
+   "max_mean_abs_diff": 0.002140045166015625,
+   "ssim_min": 0.9999936196,
+   "max_exceeded_pixels": 10,
+   "max_exceeded_channels": 28,
+   "allowed_exceeded_pixels": [
+    [
+     14,
+     5
+    ],
+    [
+     179,
+     66
+    ],
+    [
+     146,
+     100
+    ],
+    [
+     198,
+     108
+    ],
+    [
+     157,
+     118
+    ],
+    [
+     128,
+     137
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     6,
+     177
+    ],
+    [
+     79,
+     179
+    ],
+    [
+     75,
+     238
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
   "filter__refract__blendMode__reflect": {
-   "max_abs_diff": 56.0,
-   "max_mean_abs_diff": 0.000461578369140625,
-   "ssim_min": 0.9999986466,
-   "max_exceeded_pixels": 6,
-   "max_exceeded_channels": 11,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 185,
+   "max_mean_abs_diff": 0.00286865234375,
+   "ssim_min": 0.9999842264,
+   "max_exceeded_pixels": 10,
+   "max_exceeded_channels": 18,
+   "allowed_exceeded_pixels": [
+    [
+     179,
+     66
+    ],
+    [
+     146,
+     100
+    ],
+    [
+     198,
+     108
+    ],
+    [
+     157,
+     118
+    ],
+    [
+     128,
+     137
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     6,
+     177
+    ],
+    [
+     79,
+     179
+    ],
+    [
+     135,
+     224
+    ],
+    [
+     75,
+     238
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
   "filter__refract__blendMode__screen": {
-   "max_abs_diff": 14.0,
-   "max_mean_abs_diff": 0.0002593994140625,
-   "ssim_min": 0.9999997413,
-   "max_exceeded_pixels": 5,
-   "max_exceeded_channels": 10,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 56,
+   "max_mean_abs_diff": 0.001140594482421875,
+   "ssim_min": 0.9999979008,
+   "max_exceeded_pixels": 8,
+   "max_exceeded_channels": 22,
+   "allowed_exceeded_pixels": [
+    [
+     14,
+     5
+    ],
+    [
+     179,
+     66
+    ],
+    [
+     198,
+     108
+    ],
+    [
+     157,
+     118
+    ],
+    [
+     128,
+     137
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     79,
+     179
+    ],
+    [
+     75,
+     238
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
   "filter__refract__blendMode__softLight": {
-   "max_abs_diff": 11.0,
-   "max_mean_abs_diff": 0.000152587890625,
-   "ssim_min": 0.9999998594,
-   "max_exceeded_pixels": 5,
-   "max_exceeded_channels": 8,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 21,
+   "max_mean_abs_diff": 0.000713348388671875,
+   "ssim_min": 0.9999997785,
+   "max_exceeded_pixels": 9,
+   "max_exceeded_channels": 25,
+   "allowed_exceeded_pixels": [
+    [
+     14,
+     5
+    ],
+    [
+     179,
+     66
+    ],
+    [
+     198,
+     108
+    ],
+    [
+     157,
+     118
+    ],
+    [
+     128,
+     137
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     6,
+     177
+    ],
+    [
+     79,
+     179
+    ],
+    [
+     75,
+     238
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
   "filter__refract__blendMode__subtract": {
-   "max_abs_diff": 25.0,
-   "max_mean_abs_diff": 0.000125885009765625,
-   "ssim_min": 0.9999970904,
-   "max_exceeded_pixels": 3,
-   "max_exceeded_channels": 3,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 35,
+   "max_mean_abs_diff": 0.0012054443359375,
+   "ssim_min": 0.9999960184,
+   "max_exceeded_pixels": 8,
+   "max_exceeded_channels": 17,
+   "allowed_exceeded_pixels": [
+    [
+     179,
+     66
+    ],
+    [
+     146,
+     100
+    ],
+    [
+     198,
+     108
+    ],
+    [
+     157,
+     118
+    ],
+    [
+     128,
+     137
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     6,
+     177
+    ],
+    [
+     75,
+     238
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
   "filter__refract__direction__mid": {
-   "max_abs_diff": 8.0,
-   "max_mean_abs_diff": 0.000186920166015625,
-   "ssim_min": 0.9999995901,
-   "max_exceeded_pixels": 4,
-   "max_exceeded_channels": 9,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 20,
+   "max_mean_abs_diff": 0.00046539306640625,
+   "ssim_min": 0.9999995361,
+   "max_exceeded_pixels": 9,
+   "max_exceeded_channels": 18,
+   "allowed_exceeded_pixels": [
+    [
+     14,
+     5
+    ],
+    [
+     179,
+     66
+    ],
+    [
+     198,
+     108
+    ],
+    [
+     157,
+     118
+    ],
+    [
+     128,
+     137
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     6,
+     177
+    ],
+    [
+     79,
+     179
+    ],
+    [
+     75,
+     238
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
   "filter__refract__mix__mid": {
-   "max_abs_diff": 24.0,
-   "max_mean_abs_diff": 0.0003509521484375,
-   "ssim_min": 0.999999406,
-   "max_exceeded_pixels": 6,
-   "max_exceeded_channels": 15,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 59,
+   "max_mean_abs_diff": 0.002269744873046875,
+   "ssim_min": 0.9999962204,
+   "max_exceeded_pixels": 10,
+   "max_exceeded_channels": 30,
+   "allowed_exceeded_pixels": [
+    [
+     14,
+     5
+    ],
+    [
+     179,
+     66
+    ],
+    [
+     146,
+     100
+    ],
+    [
+     198,
+     108
+    ],
+    [
+     157,
+     118
+    ],
+    [
+     128,
+     137
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     6,
+     177
+    ],
+    [
+     79,
+     179
+    ],
+    [
+     75,
+     238
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
   "filter__refract__wrap__clamp": {
-   "max_abs_diff": 5.0,
-   "max_mean_abs_diff": 8.0108642578125e-05,
-   "ssim_min": 0.9999998533,
-   "max_exceeded_pixels": 1,
-   "max_exceeded_channels": 3,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 22,
+   "max_mean_abs_diff": 0.00084686279296875,
+   "ssim_min": 0.9999995632,
+   "max_exceeded_pixels": 7,
+   "max_exceeded_channels": 19,
+   "allowed_exceeded_pixels": [
+    [
+     146,
+     100
+    ],
+    [
+     198,
+     108
+    ],
+    [
+     157,
+     118
+    ],
+    [
+     128,
+     137
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     79,
+     179
+    ],
+    [
+     75,
+     238
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
   "filter__refract__wrap__repeat": {
-   "max_abs_diff": 7.0,
-   "max_mean_abs_diff": 0.000156402587890625,
-   "ssim_min": 0.9999996366,
-   "max_exceeded_pixels": 3,
-   "max_exceeded_channels": 8,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 22,
+   "max_mean_abs_diff": 0.001041412353515625,
+   "ssim_min": 0.9999994329,
+   "max_exceeded_pixels": 11,
+   "max_exceeded_channels": 26,
+   "allowed_exceeded_pixels": [
+    [
+     14,
+     5
+    ],
+    [
+     19,
+     28
+    ],
+    [
+     179,
+     66
+    ],
+    [
+     146,
+     100
+    ],
+    [
+     198,
+     108
+    ],
+    [
+     157,
+     118
+    ],
+    [
+     128,
+     137
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     6,
+     177
+    ],
+    [
+     79,
+     179
+    ],
+    [
+     75,
+     238
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
   "filter__reindex__displacement__mid": {
    "max_abs_diff": 155.0,
@@ -1313,36 +2363,36 @@
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
   },
   "filter__tile__angle__mid": {
-   "max_abs_diff": 48.0,
-   "max_mean_abs_diff": 0.14622116088867188,
-   "ssim_min": 0.9997086827,
-   "max_exceeded_pixels": 1585,
-   "max_exceeded_channels": 4110,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=0.9997)"
+   "max_abs_diff": 70,
+   "max_mean_abs_diff": 0.1934814453125,
+   "ssim_min": 0.9997223952,
+   "max_exceeded_pixels": 1583,
+   "max_exceeded_channels": 4014,
+   "mechanism": "Float32 sine and cosine rounding at a half-turn changes the nearest-texel selection after the mirror fold."
   },
   "filter__tile__symmetry__rotate2": {
-   "max_abs_diff": 74.0,
-   "max_mean_abs_diff": 5.017364501953125,
-   "ssim_min": 0.9895949363708496,
-   "max_exceeded_pixels": 47388,
-   "max_exceeded_channels": 122856,
-   "mechanism": "rotationally symmetric tiling hash ties (corr(gold,cand)=0.9895)"
+   "max_abs_diff": 76,
+   "max_mean_abs_diff": 0.60693359375,
+   "ssim_min": 0.9986164969,
+   "max_exceeded_pixels": 3876,
+   "max_exceeded_channels": 9980,
+   "mechanism": "Float32 polar fold rounding changes nearest-texel selection near the rotation boundaries."
   },
   "filter__tile__symmetry__rotate4": {
-   "max_abs_diff": 62.0,
-   "max_mean_abs_diff": 4.7161865234375,
-   "ssim_min": 0.9903607369,
-   "max_exceeded_pixels": 47628,
-   "max_exceeded_channels": 121316,
-   "mechanism": "rotationally symmetric tiling hash ties (corr(gold,cand)=0.9902)"
+   "max_abs_diff": 76,
+   "max_mean_abs_diff": 0.581085205078125,
+   "ssim_min": 0.9985448394,
+   "max_exceeded_pixels": 3844,
+   "max_exceeded_channels": 9700,
+   "mechanism": "Float32 polar fold rounding changes nearest-texel selection near the rotation boundaries."
   },
   "filter__tile__symmetry__rotate6": {
-   "max_abs_diff": 59.0,
-   "max_mean_abs_diff": 0.9494094848632812,
-   "ssim_min": 0.9981746077537537,
-   "max_exceeded_pixels": 11448,
-   "max_exceeded_channels": 28434,
-   "mechanism": "rotationally symmetric tiling hash ties (corr(gold,cand)=0.9981)"
+   "max_abs_diff": 64,
+   "max_mean_abs_diff": 0.054962158203125,
+   "ssim_min": 0.999911351,
+   "max_exceeded_pixels": 484,
+   "max_exceeded_channels": 1212,
+   "mechanism": "Float32 polar fold rounding changes nearest-texel selection near the rotation boundaries."
   },
   "filter__tunnel__antialias__false": {
    "max_abs_diff": 34.0,

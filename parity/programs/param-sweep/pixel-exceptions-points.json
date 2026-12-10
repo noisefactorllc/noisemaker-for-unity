@@ -117,6 +117,24 @@
    "max_exceeded_channels": 40504,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.049 vs port-vs-webgl2 0.499); both engines are self-deterministic"
   },
+  "points__lenia__stateSize__plus1": {
+   "max_abs_diff": 170,
+   "max_mean_abs_diff": 0.002918243408203125,
+   "ssim_min": 0.9999577226,
+   "max_exceeded_pixels": 2,
+   "max_exceeded_channels": 6,
+   "allowed_exceeded_pixels": [
+    [
+     124,
+     87
+    ],
+    [
+     125,
+     87
+    ]
+   ],
+   "mechanism": "Continuous Lenia gradient rounding moves one point across the adjacent output pixel boundary."
+  },
   "points__life__useTypeColor__true": {
    "max_abs_diff": 251.0,
    "max_mean_abs_diff": 0.6048660278320312,

@@ -851,6 +851,15 @@ class Repository3dPolicyContractTests(unittest.TestCase):
         self.assertEqual([], report["unused_exceptions"])
 
 
+def _exception_fixture_changes(cases, name):
+    bounds = cases.get(name)
+    if bounds is None:
+        return None
+    coordinates = bounds.get("allowed_exceeded_pixels", [[0, 0]])
+    # Exercise the byte bounds without changing the synthetic fixture's luminance.
+    return [(x, y, (127, 127, 127, 253)) for x, y in coordinates]
+
+
 class RepositoryClassicPolicyContractTests(unittest.TestCase):
     def test_repository_exposes_an_executable_classic_gate(self):
         gate = ROOT / "parity" / "classic-verify.sh"
@@ -888,11 +897,24 @@ class RepositoryClassicPolicyContractTests(unittest.TestCase):
                     "max_exceeded_channels": 93,
                     "mechanism": "Complex-plane escape boundary iteration threshold tie (transcendental float32 precision).",
                 },
+                "filter__refract": {
+                    "max_abs_diff": 29,
+                    "max_mean_abs_diff": 0.0011444091796875,
+                    "ssim_min": 0.9999980761,
+                    "max_exceeded_pixels": 10,
+                    "max_exceeded_channels": 26,
+                    "allowed_exceeded_pixels": [
+                        [14, 5], [179, 66], [146, 100], [198, 108], [157, 118], [128, 137],
+                        [240, 142], [6, 177], [79, 179], [75, 238],
+                    ],
+                    "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary.",
+                },
             },
             policy["cases"],
         )
 
     def test_repository_classic_policy_is_exercised_by_the_real_grader(self):
+        cases = json.loads(CLASSIC_EXCEPTIONS.read_text())["cases"]
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             gold = root / "gold"
@@ -900,9 +922,7 @@ class RepositoryClassicPolicyContractTests(unittest.TestCase):
             gold.mkdir()
             cand.mkdir()
             for name in CLASSIC_FIXTURES:
-                changed = None
-                if name == "classicNoisedeck__fractal":
-                    changed = [(0, 0, (130, 127, 127, 255))]
+                changed = _exception_fixture_changes(cases, name)
                 write_png(gold / f"{name}.golden.png", (127, 127, 127, 255), size=(256, 256))
                 write_png(cand / f"{name}.png", (127, 127, 127, 255), size=(256, 256), changed=changed)
 
@@ -919,7 +939,10 @@ class RepositoryClassicPolicyContractTests(unittest.TestCase):
         self.assertEqual(0, completed.returncode, completed.stderr)
         self.assertIsNotNone(report)
         assert report is not None
-        self.assertEqual({"PASS": 15, "ALLOWED_NEAR": 1}, report["counts"])
+        self.assertEqual(
+            {"PASS": len(CLASSIC_FIXTURES) - len(cases), "ALLOWED_NEAR": len(cases)},
+            report["counts"],
+        )
         self.assertEqual([], report["unused_exceptions"])
 
 
@@ -1014,17 +1037,23 @@ class RepositoryMixerPolicyContractTests(unittest.TestCase):
         self.assertEqual(
             {
                 "mixer__distortion": {
-                    "max_abs_diff": 26,
-                    "ssim_min": 0.9999,
+                    "max_abs_diff": 31,
+                    "max_mean_abs_diff": 0.00121307373046875,
+                    "ssim_min": 0.9999980772,
                     "max_exceeded_pixels": 11,
-                    "max_exceeded_channels": 27,
-                    "mechanism": "Sparse bilinear displacement UV tie at Voronoi cell boundary pixels.",
+                    "max_exceeded_channels": 29,
+                    "allowed_exceeded_pixels": [
+                        [246, 42], [247, 42], [248, 43], [248, 44], [102, 116], [103, 117],
+                        [101, 118], [226, 198], [227, 198], [121, 252], [119, 253],
+                    ],
+                    "mechanism": "Float32 Sobel normal rounding moves displaced samples across nearest-texel boundaries.",
                 },
             },
             policy["cases"],
         )
 
     def test_repository_mixer_policy_is_exercised_by_the_real_grader(self):
+        cases = json.loads(MIXER_EXCEPTIONS.read_text())["cases"]
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             gold = root / "gold"
@@ -1032,9 +1061,7 @@ class RepositoryMixerPolicyContractTests(unittest.TestCase):
             gold.mkdir()
             cand.mkdir()
             for name in MIXER_FIXTURES:
-                changed = None
-                if name == "mixer__distortion":
-                    changed = [(0, 0, (130, 127, 127, 255))]
+                changed = _exception_fixture_changes(cases, name)
                 write_png(gold / f"{name}.golden.png", (127, 127, 127, 255), size=(256, 256))
                 write_png(cand / f"{name}.png", (127, 127, 127, 255), size=(256, 256), changed=changed)
 
@@ -1051,7 +1078,10 @@ class RepositoryMixerPolicyContractTests(unittest.TestCase):
         self.assertEqual(0, completed.returncode, completed.stderr)
         self.assertIsNotNone(report)
         assert report is not None
-        self.assertEqual({"PASS": 11, "ALLOWED_NEAR": 1}, report["counts"])
+        self.assertEqual(
+            {"PASS": len(MIXER_FIXTURES) - len(cases), "ALLOWED_NEAR": len(cases)},
+            report["counts"],
+        )
         self.assertEqual([], report["unused_exceptions"])
 
 
@@ -1204,28 +1234,42 @@ class RepositoryFilterPolicyContractTests(unittest.TestCase):
                     "mechanism": "Half-float rounding in the mono Noise input crosses the palette luminance threshold.",
                 },
                 "filter__lensWarp": {
-                    "max_abs_diff": 3,
-                    "ssim_min": 0.9999,
+                    "max_abs_diff": 4,
+                    "max_mean_abs_diff": 5.340576171875e-05,
+                    "ssim_min": 0.9999999976,
                     "max_exceeded_pixels": 1,
                     "max_exceeded_channels": 3,
-                    "allowed_exceeded_pixels": [[178, 225]],
-                    "mechanism": "Lens displacement UV bilinear tie at exactly one high-distortion pixel [178, 225].",
+                    "allowed_exceeded_pixels": [
+                        [178, 225],
+                    ],
+                    "mechanism": "Float32 Perlin displacement and derivative rounding changes a nearest texel in the antialias taps.",
                 },
                 "filter__octaveWarp": {
-                    "max_abs_diff": 17,
-                    "max_mean_abs_diff": 0.001,
-                    "ssim_min": 0.9999,
-                    "max_exceeded_pixels": 16,
-                    "max_exceeded_channels": 27,
-                    "mechanism": "Octaved domain-warp bilinear resample UV ties at warped-gradient crossing pixels (16 sparse flips).",
+                    "max_abs_diff": 19,
+                    "max_mean_abs_diff": 0.0004119873046875,
+                    "ssim_min": 0.9999994182,
+                    "max_exceeded_pixels": 10,
+                    "max_exceeded_channels": 17,
+                    "allowed_exceeded_pixels": [
+                        [223, 36], [56, 57], [218, 63], [211, 85], [145, 133], [225, 157],
+                        [218, 177], [37, 181], [42, 232], [67, 245],
+                    ],
+                    "mechanism": "Float32 octave displacement and derivative rounding changes a nearest texel in the antialias taps.",
                 },
                 "filter__rotate": {
-                    "max_abs_diff": 34,
-                    "max_mean_abs_diff": 0.02,
-                    "ssim_min": 0.9999,
-                    "max_exceeded_pixels": 112,
-                    "max_exceeded_channels": 290,
-                    "mechanism": "Rotation resample bilinear UV ties concentrated at frame corners where the rotated domain leaves bounds (112 flips).",
+                    "max_abs_diff": 36,
+                    "max_mean_abs_diff": 0.004756927490234375,
+                    "ssim_min": 0.9999957496,
+                    "max_exceeded_pixels": 27,
+                    "max_exceeded_channels": 77,
+                    "allowed_exceeded_pixels": [
+                        [216, 39], [213, 42], [211, 44], [208, 47], [206, 49], [205, 50],
+                        [203, 52], [201, 54], [200, 55], [198, 57], [197, 58], [196, 59],
+                        [195, 60], [193, 62], [192, 63], [191, 64], [190, 65], [188, 67],
+                        [187, 68], [186, 69], [185, 70], [183, 72], [182, 73], [180, 75],
+                        [178, 77], [177, 78], [175, 80],
+                    ],
+                    "mechanism": "Fused multiply-add rounding places a nearest sample on opposite sides of the diagonal texel edge.",
                 },
                 "filter__scanlineError": {
                     "max_abs_diff": 205,
@@ -1264,6 +1308,7 @@ class RepositoryFilterPolicyContractTests(unittest.TestCase):
         )
 
     def test_repository_filter_policy_is_exercised_by_the_real_grader(self):
+        cases = json.loads(FILTER_EXCEPTIONS.read_text())["cases"]
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             gold = root / "gold"
@@ -1271,21 +1316,7 @@ class RepositoryFilterPolicyContractTests(unittest.TestCase):
             gold.mkdir()
             cand.mkdir()
             for name in FILTER_FIXTURES:
-                # Strict fixtures stay byte-exact. Each exception case carries
-                # a single mad=2 pixel so every exception is exercised once (above
-                # the tol-1 PASS bound, inside each measured policy). Cases with
-                # allowed_exceeded_pixels pin the diff to their exact coordinate.
-                pinned = {
-                    "filter__historicPalette": (117, 26),
-                    "filter__lensWarp": (178, 225),
-                }
-                if name in pinned:
-                    x, y = pinned[name]
-                    changed = [(x, y, (129, 127, 127, 255))]
-                elif name in FILTER_EXCEPTION_CASES:
-                    changed = [(0, 0, (129, 127, 127, 255))]
-                else:
-                    changed = None
+                changed = _exception_fixture_changes(cases, name)
                 write_png(gold / f"{name}.golden.png", (127, 127, 127, 255), size=(256, 256))
                 write_png(cand / f"{name}.png", (127, 127, 127, 255), size=(256, 256), changed=changed)
 
@@ -1304,8 +1335,10 @@ class RepositoryFilterPolicyContractTests(unittest.TestCase):
         self.assertEqual(0, completed.returncode, completed.stderr)
         self.assertIsNotNone(report)
         assert report is not None
-        self.assertEqual({"PASS": len(FILTER_FIXTURES - FILTER_EXCEPTION_CASES),
-             "ALLOWED_NEAR": len(FILTER_EXCEPTION_CASES)}, report["counts"])
+        self.assertEqual(
+            {"PASS": len(FILTER_FIXTURES) - len(cases), "ALLOWED_NEAR": len(cases)},
+            report["counts"],
+        )
         self.assertEqual([], report["unused_exceptions"])
 
 

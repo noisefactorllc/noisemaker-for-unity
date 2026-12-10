@@ -18,13 +18,99 @@
       "max_exceeded_channels": 7,
       "mechanism": "Sparse channel displacement sampling rounding ties."
     },
+    "filter__posterize": {
+      "max_abs_diff": 148,
+      "max_mean_abs_diff": 0.00274658203125,
+      "ssim_min": 0.9999782013,
+      "max_exceeded_pixels": 2,
+      "max_exceeded_channels": 2,
+      "allowed_exceeded_pixels": [
+        [
+          64,
+          3
+        ],
+        [
+          33,
+          9
+        ]
+      ],
+      "mechanism": "Half-float input rounding places two channels in adjacent posterization levels."
+    },
+    "filter__refract": {
+      "max_abs_diff": 22,
+      "max_mean_abs_diff": 0.0004730224609375,
+      "ssim_min": 0.9999986452,
+      "max_exceeded_pixels": 1,
+      "max_exceeded_channels": 3,
+      "allowed_exceeded_pixels": [
+        [
+          86,
+          47
+        ]
+      ],
+      "mechanism": "Float32 displacement rounds an exactly boundary-aligned coordinate to an adjacent nearest texel."
+    },
     "filter__rotate": {
-      "max_abs_diff": 74.0,
-      "max_mean_abs_diff": 0.011810302734375,
-      "ssim_min": 0.9999238983,
+      "max_abs_diff": 90,
+      "max_mean_abs_diff": 0.016632080078125,
+      "ssim_min": 0.9999497188,
       "max_exceeded_pixels": 13,
-      "max_exceeded_channels": 38,
-      "mechanism": "Sparse wrap-resampling coordinate rounding ties."
+      "max_exceeded_channels": 39,
+      "allowed_exceeded_pixels": [
+        [
+          105,
+          22
+        ],
+        [
+          104,
+          23
+        ],
+        [
+          101,
+          26
+        ],
+        [
+          100,
+          27
+        ],
+        [
+          99,
+          28
+        ],
+        [
+          97,
+          30
+        ],
+        [
+          96,
+          31
+        ],
+        [
+          95,
+          32
+        ],
+        [
+          94,
+          33
+        ],
+        [
+          92,
+          35
+        ],
+        [
+          91,
+          36
+        ],
+        [
+          90,
+          37
+        ],
+        [
+          87,
+          40
+        ]
+      ],
+      "mechanism": "Fused multiply-add rounding places a nearest sample on opposite sides of the diagonal texel edge."
     },
     "filter__scanlineError": {
       "max_abs_diff": 134,

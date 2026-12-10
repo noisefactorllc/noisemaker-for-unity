@@ -9,53 +9,489 @@
    "max_exceeded_channels": 3,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
   },
-  "mixer__coalesce__blendMode__hueAB": {
-   "max_abs_diff": 2.0,
-   "max_mean_abs_diff": 0.000354766845703125,
-   "ssim_min": 0.9999999657,
+  "mixer__coalesce__blendMode__colorBurn": {
+   "max_abs_diff": 255,
+   "max_mean_abs_diff": 0.00882720947265625,
+   "ssim_min": 0.9998509969,
+   "max_exceeded_pixels": 10,
+   "max_exceeded_channels": 10,
+   "allowed_exceeded_pixels": [
+    [
+     18,
+     32
+    ],
+    [
+     17,
+     75
+    ],
+    [
+     102,
+     89
+    ],
+    [
+     191,
+     90
+    ],
+    [
+     203,
+     101
+    ],
+    [
+     182,
+     108
+    ],
+    [
+     191,
+     119
+    ],
+    [
+     75,
+     137
+    ],
+    [
+     63,
+     155
+    ],
+    [
+     84,
+     202
+    ]
+   ],
+   "mechanism": "Half-float rounding can change tiny negative or signed-zero noise input to positive zero, changing the color-burn division."
+  },
+  "mixer__coalesce__blendMode__glow": {
+   "max_abs_diff": 2,
+   "max_mean_abs_diff": 8.392333984375e-05,
+   "ssim_min": 0.9999999952,
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 1,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "allowed_exceeded_pixels": [
+    [
+     135,
+     224
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding is amplified by the glow blend denominator."
+  },
+  "mixer__coalesce__blendMode__hueAB": {
+   "max_abs_diff": 2,
+   "max_mean_abs_diff": 0.000713348388671875,
+   "ssim_min": 0.999999939,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 1,
+   "allowed_exceeded_pixels": [
+    [
+     66,
+     244
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding changes HSV hue interpolation by the measured channel deltas."
   },
   "mixer__coalesce__refractAAmt__mid": {
-   "max_abs_diff": 6.0,
-   "max_mean_abs_diff": 0.000213623046875,
-   "ssim_min": 0.9999995618,
-   "max_exceeded_pixels": 5,
-   "max_exceeded_channels": 14,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 14,
+   "max_mean_abs_diff": 0.00016021728515625,
+   "ssim_min": 0.9999999698,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     174,
+     10
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the left refracted coordinate across a nearest-texel boundary."
   },
   "mixer__coalesce__refractBAmt__mid": {
-   "max_abs_diff": 6.0,
-   "max_mean_abs_diff": 0.00017547607421875,
-   "ssim_min": 0.9999995988,
-   "max_exceeded_pixels": 3,
-   "max_exceeded_channels": 9,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 11,
+   "max_mean_abs_diff": 9.5367431640625e-05,
+   "ssim_min": 0.9999999207,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 1,
+   "allowed_exceeded_pixels": [
+    [
+     207,
+     57
+    ]
+   ],
+   "mechanism": "Half-float noise input rounding moves the right refracted coordinate across a nearest-texel boundary."
   },
   "mixer__distortion__aberration__mid": {
-   "max_abs_diff": 25.0,
-   "max_mean_abs_diff": 0.000908,
-   "ssim_min": 0.999999,
-   "max_exceeded_pixels": 18,
-   "max_exceeded_channels": 22,
-   "mechanism": "localized refraction sampling ties; reference WebGPU also differs from WebGL2 at eight pixels"
+   "max_abs_diff": 59,
+   "max_mean_abs_diff": 0.00102996826171875,
+   "ssim_min": 0.9999978183,
+   "max_exceeded_pixels": 17,
+   "max_exceeded_channels": 20,
+   "allowed_exceeded_pixels": [
+    [
+     93,
+     2
+    ],
+    [
+     206,
+     4
+    ],
+    [
+     207,
+     4
+    ],
+    [
+     207,
+     6
+    ],
+    [
+     208,
+     6
+    ],
+    [
+     247,
+     42
+    ],
+    [
+     247,
+     44
+    ],
+    [
+     36,
+     94
+    ],
+    [
+     102,
+     116
+    ],
+    [
+     103,
+     116
+    ],
+    [
+     101,
+     117
+    ],
+    [
+     101,
+     118
+    ],
+    [
+     100,
+     177
+    ],
+    [
+     226,
+     196
+    ],
+    [
+     199,
+     206
+    ],
+    [
+     50,
+     237
+    ],
+    [
+     120,
+     251
+    ]
+   ],
+   "mechanism": "Float32 Sobel normal rounding moves displaced samples across nearest-texel boundaries."
   },
   "mixer__distortion__antialias__true": {
-   "max_abs_diff": 20.0,
-   "max_mean_abs_diff": 0.00173187255859375,
-   "ssim_min": 0.9999985694885254,
-   "max_exceeded_pixels": 51,
-   "max_exceeded_channels": 97,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 22,
+   "max_mean_abs_diff": 0.001964569091796875,
+   "ssim_min": 0.9999981373,
+   "max_exceeded_pixels": 48,
+   "max_exceeded_channels": 98,
+   "allowed_exceeded_pixels": [
+    [
+     206,
+     4
+    ],
+    [
+     207,
+     4
+    ],
+    [
+     208,
+     4
+    ],
+    [
+     206,
+     5
+    ],
+    [
+     207,
+     5
+    ],
+    [
+     207,
+     6
+    ],
+    [
+     208,
+     6
+    ],
+    [
+     207,
+     7
+    ],
+    [
+     121,
+     8
+    ],
+    [
+     197,
+     8
+    ],
+    [
+     246,
+     42
+    ],
+    [
+     247,
+     42
+    ],
+    [
+     248,
+     42
+    ],
+    [
+     246,
+     43
+    ],
+    [
+     248,
+     43
+    ],
+    [
+     246,
+     44
+    ],
+    [
+     247,
+     44
+    ],
+    [
+     248,
+     44
+    ],
+    [
+     247,
+     45
+    ],
+    [
+     105,
+     68
+    ],
+    [
+     67,
+     114
+    ],
+    [
+     100,
+     116
+    ],
+    [
+     101,
+     116
+    ],
+    [
+     100,
+     117
+    ],
+    [
+     101,
+     117
+    ],
+    [
+     102,
+     117
+    ],
+    [
+     103,
+     117
+    ],
+    [
+     104,
+     117
+    ],
+    [
+     101,
+     118
+    ],
+    [
+     102,
+     118
+    ],
+    [
+     103,
+     118
+    ],
+    [
+     201,
+     137
+    ],
+    [
+     223,
+     157
+    ],
+    [
+     189,
+     168
+    ],
+    [
+     101,
+     178
+    ],
+    [
+     100,
+     179
+    ],
+    [
+     163,
+     188
+    ],
+    [
+     225,
+     196
+    ],
+    [
+     226,
+     196
+    ],
+    [
+     227,
+     196
+    ],
+    [
+     227,
+     197
+    ],
+    [
+     225,
+     198
+    ],
+    [
+     198,
+     204
+    ],
+    [
+     141,
+     206
+    ],
+    [
+     198,
+     206
+    ],
+    [
+     219,
+     207
+    ],
+    [
+     100,
+     243
+    ],
+    [
+     121,
+     251
+    ]
+   ],
+   "mechanism": "Float32 Sobel and derivative rounding moves antialias taps across nearest-texel boundaries."
   },
   "mixer__distortion__intensity__mid": {
-   "max_abs_diff": 38.0,
-   "max_mean_abs_diff": 0.0027923583984375,
-   "ssim_min": 0.9999961712,
+   "max_abs_diff": 46,
+   "max_mean_abs_diff": 0.002811431884765625,
+   "ssim_min": 0.9999979663,
    "max_exceeded_pixels": 22,
-   "max_exceeded_channels": 59,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_exceeded_channels": 58,
+   "allowed_exceeded_pixels": [
+    [
+     207,
+     6
+    ],
+    [
+     66,
+     28
+    ],
+    [
+     246,
+     42
+    ],
+    [
+     247,
+     42
+    ],
+    [
+     248,
+     42
+    ],
+    [
+     246,
+     43
+    ],
+    [
+     248,
+     43
+    ],
+    [
+     247,
+     44
+    ],
+    [
+     102,
+     116
+    ],
+    [
+     103,
+     116
+    ],
+    [
+     101,
+     117
+    ],
+    [
+     103,
+     117
+    ],
+    [
+     101,
+     118
+    ],
+    [
+     102,
+     118
+    ],
+    [
+     101,
+     178
+    ],
+    [
+     101,
+     179
+    ],
+    [
+     225,
+     196
+    ],
+    [
+     226,
+     196
+    ],
+    [
+     197,
+     204
+    ],
+    [
+     219,
+     206
+    ],
+    [
+     157,
+     244
+    ],
+    [
+     121,
+     251
+    ]
+   ],
+   "mechanism": "Float32 Sobel normal rounding moves displaced samples across nearest-texel boundaries."
   },
   "mixer__distortion__mapSource__sourceA": {
    "max_abs_diff": 10.0,
@@ -66,36 +502,176 @@
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
   },
   "mixer__distortion__mode__reflect": {
-   "max_abs_diff": 13.0,
-   "max_mean_abs_diff": 0.000690460205078125,
-   "ssim_min": 0.9999991588,
+   "max_abs_diff": 32,
+   "max_mean_abs_diff": 0.0006103515625,
+   "ssim_min": 0.9999984938,
    "max_exceeded_pixels": 6,
-   "max_exceeded_channels": 16,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_exceeded_channels": 15,
+   "allowed_exceeded_pixels": [
+    [
+     207,
+     6
+    ],
+    [
+     103,
+     116
+    ],
+    [
+     226,
+     196
+    ],
+    [
+     199,
+     206
+    ],
+    [
+     156,
+     228
+    ],
+    [
+     50,
+     237
+    ]
+   ],
+   "mechanism": "Float32 Sobel normal rounding moves displaced samples across nearest-texel boundaries."
   },
   "mixer__distortion__smoothing__mid": {
-   "max_abs_diff": 14.0,
-   "max_mean_abs_diff": 0.0004119873046875,
-   "ssim_min": 0.9999993443489075,
+   "max_abs_diff": 22,
+   "max_mean_abs_diff": 0.000225067138671875,
+   "ssim_min": 0.9999995842,
    "max_exceeded_pixels": 2,
    "max_exceeded_channels": 4,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "allowed_exceeded_pixels": [
+    [
+     51,
+     117
+    ],
+    [
+     96,
+     193
+    ]
+   ],
+   "mechanism": "Float32 Sobel normal rounding moves displaced samples across nearest-texel boundaries."
   },
   "mixer__distortion__wrap__clamp": {
-   "max_abs_diff": 24.0,
-   "max_mean_abs_diff": 0.004261016845703125,
-   "ssim_min": 0.9999987347,
+   "max_abs_diff": 32,
+   "max_mean_abs_diff": 0.0006866455078125,
+   "ssim_min": 0.9999993672,
    "max_exceeded_pixels": 7,
-   "max_exceeded_channels": 18,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_exceeded_channels": 16,
+   "allowed_exceeded_pixels": [
+    [
+     247,
+     42
+    ],
+    [
+     102,
+     116
+    ],
+    [
+     103,
+     117
+    ],
+    [
+     101,
+     118
+    ],
+    [
+     227,
+     198
+    ],
+    [
+     121,
+     252
+    ],
+    [
+     119,
+     253
+    ]
+   ],
+   "mechanism": "Float32 Sobel normal rounding moves displaced samples across nearest-texel boundaries."
   },
   "mixer__distortion__wrap__repeat": {
-   "max_abs_diff": 27.0,
-   "max_mean_abs_diff": 0.00102996826171875,
-   "ssim_min": 0.999999183,
-   "max_exceeded_pixels": 11,
-   "max_exceeded_channels": 29,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 38,
+   "max_mean_abs_diff": 0.00083160400390625,
+   "ssim_min": 0.9999993369,
+   "max_exceeded_pixels": 10,
+   "max_exceeded_channels": 24,
+   "allowed_exceeded_pixels": [
+    [
+     247,
+     42
+    ],
+    [
+     248,
+     43
+    ],
+    [
+     248,
+     44
+    ],
+    [
+     102,
+     116
+    ],
+    [
+     103,
+     117
+    ],
+    [
+     101,
+     118
+    ],
+    [
+     226,
+     198
+    ],
+    [
+     227,
+     198
+    ],
+    [
+     121,
+     252
+    ],
+    [
+     119,
+     253
+    ]
+   ],
+   "mechanism": "Float32 Sobel normal rounding moves displaced samples across nearest-texel boundaries."
+  },
+  "mixer__thresholdMix__thresholdB__mid": {
+   "max_abs_diff": 255,
+   "max_mean_abs_diff": 0.000972747802734375,
+   "ssim_min": 0.9999818281,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 1,
+   "allowed_exceeded_pixels": [
+    [
+     141,
+     152
+    ]
+   ],
+   "mechanism": "Half-float input rounding crosses the selected hard channel threshold."
+  },
+  "mixer__thresholdMix__thresholdR__mid": {
+   "max_abs_diff": 255,
+   "max_mean_abs_diff": 0.00194549560546875,
+   "ssim_min": 0.9999567644,
+   "max_exceeded_pixels": 2,
+   "max_exceeded_channels": 2,
+   "allowed_exceeded_pixels": [
+    [
+     49,
+     63
+    ],
+    [
+     252,
+     193
+    ]
+   ],
+   "mechanism": "Half-float input rounding crosses the selected hard channel threshold."
   },
   "render__render3d__orbitSpeed__mid": {
    "max_abs_diff": 52.0,

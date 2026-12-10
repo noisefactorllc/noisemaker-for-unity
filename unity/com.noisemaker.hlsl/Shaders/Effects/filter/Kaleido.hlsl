@@ -539,7 +539,7 @@ float4 NMFrag_kaleido(NMVaryings i) : SV_Target
     float lf = kl_map(loopScale, 1.0, 100.0, 6.0, 1.0);
     if (wrap != 0) { lf = floor(lf); }
 
-    float t = time + kl_offset(uv, lf) * speed * 0.01;
+    float t = frac(time) + kl_offset(uv, lf) * speed * 0.01;
     float blendy = kl_periodicFunction(t) * kl_map(abs(speed), 0.0, 100.0, 0.0, 2.0);
 
     uv = kl_kaleidoscope(uv, kaleido, blendy);

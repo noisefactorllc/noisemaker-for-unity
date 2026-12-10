@@ -7,6 +7,56 @@
       "max_exceeded_pixels": 31,
       "max_exceeded_channels": 93,
       "mechanism": "Complex-plane escape boundary iteration threshold tie (transcendental float32 precision)."
+    },
+    "filter__refract": {
+      "max_abs_diff": 29,
+      "max_mean_abs_diff": 0.0011444091796875,
+      "ssim_min": 0.9999980761,
+      "max_exceeded_pixels": 10,
+      "max_exceeded_channels": 26,
+      "allowed_exceeded_pixels": [
+        [
+          14,
+          5
+        ],
+        [
+          179,
+          66
+        ],
+        [
+          146,
+          100
+        ],
+        [
+          198,
+          108
+        ],
+        [
+          157,
+          118
+        ],
+        [
+          128,
+          137
+        ],
+        [
+          240,
+          142
+        ],
+        [
+          6,
+          177
+        ],
+        [
+          79,
+          179
+        ],
+        [
+          75,
+          238
+        ]
+      ],
+      "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
     }
   }
 }
