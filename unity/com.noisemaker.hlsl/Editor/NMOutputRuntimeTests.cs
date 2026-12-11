@@ -170,6 +170,7 @@ namespace Noisemaker.Hlsl.Editor
             {
                 _suiteClock = System.Diagnostics.Stopwatch.StartNew();
                 _testsPassed = 0;
+                RunTest(nameof(TestResourcePlanResolvedTextures), TestResourcePlanResolvedTextures);
                 RunTest(nameof(TestSinkManager), TestSinkManager);
                 RunTest(nameof(TestFrameExportQueue), TestFrameExportQueue);
                 RunTest(nameof(TestDeviceLimitPolicy), TestDeviceLimitPolicy);
@@ -210,6 +211,134 @@ namespace Noisemaker.Hlsl.Editor
             _testsPassed++;
             Debug.Log("[NMOutputRuntimeTests] PASS " + name +
                 " (" + _suiteClock.ElapsedMilliseconds + " ms total)");
+        }
+
+        private static void TestResourcePlanResolvedTextures()
+        {
+            PreloadPackageShaders();
+            var graph = CreateResourcePlanGraph();
+            var pipeline = new NMPipeline(graph);
+            try
+            {
+                pipeline.Init(2, 2);
+                var pooled = pipeline.ResolveRead("solid_out");
+                Check(ReferenceEquals(pooled, pipeline.ResolveRead("pooled_other")),
+                    "resource-plan fixture did not pool its compatible textures");
+                var refused = pipeline.ResolveRead("refused");
+                Check(!ReferenceEquals(pooled, refused),
+                    "first-read fixture did not receive a dedicated texture");
+
+                var plan = ReadResourcePlanWithoutAllocation(pipeline);
+                Check(plan.Textures.Count == 2 && plan.SharedTextures.Count == 1,
+                    "resource plan grouped a refused texture with its pooled slot");
+                Check(plan.SharedTextures[0].Count == 2 &&
+                    plan.SharedTextures[0].Contains("solid_out") &&
+                    plan.SharedTextures[0].Contains("pooled_other"),
+                    "resource plan reported the wrong pooled members");
+                CheckResourcePlanRecord(plan, "refused", refused);
+
+                graph.Textures.Add("not_created", new TextureSpec
+                {
+                    Width = Dim.FromScreen(), Height = Dim.FromScreen(), Format = "rgba16f"
+                });
+                graph.Allocations.Add("not_created", "phys_0");
+                plan = ReadResourcePlanWithoutAllocation(pipeline);
+                foreach (var record in plan.Textures)
+                    Check(!record.VirtualTextures.Contains("not_created"),
+                        "resource plan included an unmaterialized dedicated texture");
+            }
+            finally { pipeline.Dispose(); }
+
+            foreach (string mismatch in new[] { "width", "height", "format", "is3D" })
+            {
+                graph = CreateResourcePlanGraph();
+                pipeline = new NMPipeline(graph);
+                try
+                {
+                    pipeline.Init(2, 2);
+                    TextureSpec spec = graph.Textures["solid_out"];
+                    switch (mismatch)
+                    {
+                        case "width": spec.Width = Dim.FromNumber(1); break;
+                        case "height": spec.Height = Dim.FromNumber(1); break;
+                        case "format": spec.Format = "rgba32f"; break;
+                        case "is3D": spec.Is3D = true; break;
+                    }
+
+                    var plan = ReadResourcePlanWithoutAllocation(pipeline);
+                    foreach (var record in plan.Textures)
+                        Check(!record.VirtualTextures.Contains("solid_out"),
+                            "resource plan included an unmaterialized " + mismatch + " fallback");
+                    Check(pipeline.GetStoredTexture("solid_out") == null,
+                        "resource query created a " + mismatch + " fallback");
+
+                    var dedicated = pipeline.ResolveRead("solid_out");
+                    var pooled = pipeline.ResolveRead("pooled_other");
+                    Check(!ReferenceEquals(dedicated, pooled),
+                        mismatch + " fixture did not receive a dedicated texture");
+                    plan = ReadResourcePlanWithoutAllocation(pipeline);
+                    Check(plan.Textures.Count == 2 && plan.SharedTextures.Count == 0,
+                        "resource plan grouped a " + mismatch + " fallback with its pooled slot");
+                    CheckResourcePlanRecord(plan, "solid_out", dedicated);
+                    CheckResourcePlanRecord(plan, "pooled_other", pooled);
+                }
+                finally { pipeline.Dispose(); }
+            }
+        }
+
+        private static RenderGraph CreateResourcePlanGraph()
+        {
+            var graph = CreateSolidGraph();
+            foreach (string id in new[] { "pooled_other", "refused" })
+            {
+                graph.Textures.Add(id, new TextureSpec
+                {
+                    Width = Dim.FromScreen(), Height = Dim.FromScreen(), Format = "rgba16f"
+                });
+                graph.Allocations.Add(id, "phys_0");
+            }
+            var readFirst = new Pass
+            {
+                Id = "read-first", PassType = PassType.Blit, Func = "blit", ProgName = "blit"
+            };
+            readFirst.Inputs.Add("src", "refused");
+            readFirst.Outputs.Add("color", "pooled_other");
+            graph.Passes.Add(readFirst);
+            return graph;
+        }
+
+        private static ResourcePlan ReadResourcePlanWithoutAllocation(NMPipeline pipeline)
+        {
+            var field = typeof(NMPipeline).GetField("_store",
+                BindingFlags.NonPublic | BindingFlags.Instance);
+            Check(field != null, "pipeline texture store was not found");
+            var store = (TextureStore)field.GetValue(pipeline);
+            var before = new Dictionary<string, RenderTexture>();
+            foreach (string id in store.Keys) before.Add(id, store.Get(id));
+            var plan = pipeline.GetResourcePlan();
+            var after = new HashSet<string>(store.Keys);
+            Check(after.SetEquals(before.Keys), "resource query changed allocated texture keys");
+            foreach (var entry in before)
+                Check(ReferenceEquals(entry.Value, store.Get(entry.Key)) && entry.Value.IsCreated(),
+                    "resource query replaced or released a texture");
+            return plan;
+        }
+
+        private static void CheckResourcePlanRecord(ResourcePlan plan, string id,
+            RenderTexture actual)
+        {
+            ResourcePlanRecord match = null;
+            foreach (var record in plan.Textures)
+                if (record.VirtualTextures.Contains(id))
+                {
+                    Check(match == null, "resource plan duplicated " + id);
+                    match = record;
+                }
+            Check(match != null && match.VirtualTextures.Count == 1,
+                "resource plan did not keep " + id + " on its own record");
+            string format = actual.format == RenderTextureFormat.ARGBFloat ? "rgba32f" : "rgba16f";
+            Check(match.Width == actual.width && match.Height == actual.height &&
+                match.Format == format, "resource plan reported the wrong specification for " + id);
         }
 
         private static void TestNoiseTypeMaterialVariants()
