@@ -122,6 +122,10 @@ def catalog(root):
             policy=f"upstream-cases/exceptions-{mode}.json", protocol=protocol)
     add("upstream-flow60", "upstream-cases/flow60-manifest.tsv", ssim=0,
         policy="upstream-cases/flow60-exceptions.json", protocol=Protocol(size=128, frames=60))
+    tile_policies = {
+        "tile-scaled/effects_derivDivide": programs / "tile-sync/exceptions-scaled.json",
+        "tile-origin/effects_posterize": programs / "tile-sync/exceptions-origin.json",
+    }
     for mode in ("scaled", "origin", "shifted", "equal-shifted", "zoom-budget", "glyph-cap"):
         full = 128 if mode in ("scaled", "equal-shifted") else 512
         shift = mode in ("shifted", "equal-shifted")
@@ -134,6 +138,9 @@ def catalog(root):
         before = len(cases)
         add(f"tile-{mode}", "tile-sync/zoom-budget.tsv" if mode == "zoom-budget" else "tile-sync/manifest.tsv",
             protocol=protocol)
+        for index in range(before, len(cases)):
+            if cases[index].id in tile_policies:
+                cases[index] = replace(cases[index], exceptions=str(tile_policies[cases[index].id]))
         if mode == "glyph-cap":
             cases[before:] = [case for case in cases[before:] if case.name == "glyphMap"]
     if len({case.id for case in cases}) != len(cases):

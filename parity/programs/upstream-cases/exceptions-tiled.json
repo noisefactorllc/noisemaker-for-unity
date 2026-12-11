@@ -1,6 +1,20 @@
 {
   "schema_version": 1,
   "cases": {
+    "classicNoisedeck__shapeMixer": {
+      "max_abs_diff": 3,
+      "max_mean_abs_diff": 9.1552734375e-05,
+      "ssim_min": 0.9999999883,
+      "max_exceeded_pixels": 1,
+      "max_exceeded_channels": 2,
+      "allowed_exceeded_pixels": [
+        [
+          64,
+          89
+        ]
+      ],
+      "mechanism": "Half-float input rounding propagates through scalar refraction and the ghostly HSV palette."
+    },
     "filter__crt": {
       "max_abs_diff": 26,
       "max_mean_abs_diff": 0.046601,
@@ -30,6 +44,20 @@
         ]
       ],
       "mechanism": "Half-float noise input rounding crosses a posterization band on the tiled capture."
+    },
+    "filter__reindex": {
+      "max_abs_diff": 23,
+      "max_mean_abs_diff": 0.0005645751953125,
+      "ssim_min": 0.9999998679,
+      "max_exceeded_pixels": 1,
+      "max_exceeded_channels": 3,
+      "allowed_exceeded_pixels": [
+        [
+          111,
+          38
+        ]
+      ],
+      "mechanism": "Half-float Noise and min-max rounding put the normalized OKLab lookup on opposite sides of a diagonal texel boundary."
     },
     "filter__rotate": {
       "max_abs_diff": 25,
@@ -101,13 +129,87 @@
       "max_exceeded_channels": 18,
       "mechanism": "Sparse scanline error threshold ties."
     },
+    "filter__strokes": {
+      "max_abs_diff": 2,
+      "max_mean_abs_diff": 6.103515625e-05,
+      "ssim_min": 0.9999999812,
+      "max_exceeded_pixels": 1,
+      "max_exceeded_channels": 1,
+      "allowed_exceeded_pixels": [
+        [
+          68,
+          23
+        ]
+      ],
+      "mechanism": "RGBA8 smear rounding is amplified by the unsharp tent filter."
+    },
+    "filter__tetraColorArray": {
+      "max_abs_diff": 2,
+      "max_mean_abs_diff": 9.1552734375e-05,
+      "ssim_min": 0.9999999481,
+      "max_exceeded_pixels": 1,
+      "max_exceeded_channels": 1,
+      "allowed_exceeded_pixels": [
+        [
+          73,
+          93
+        ]
+      ],
+      "mechanism": "Half-float input rounding changes the luminance used in the HSV palette's smooth transition."
+    },
     "mixer__uvRemap": {
-      "max_abs_diff": 21,
-      "max_mean_abs_diff": 0.004593,
-      "ssim_min": 0.999999,
+      "max_abs_diff": 17,
+      "max_mean_abs_diff": 0.0038299560546875,
+      "ssim_min": 0.9999948161,
       "max_exceeded_pixels": 11,
-      "max_exceeded_channels": 19,
-      "mechanism": "Gradient-derived UVs on image diagonals select neighboring input texels at a rounding boundary; Gradient already uses nm_atan2."
+      "max_exceeded_channels": 22,
+      "allowed_exceeded_pixels": [
+        [
+          74,
+          39
+        ],
+        [
+          107,
+          39
+        ],
+        [
+          67,
+          46
+        ],
+        [
+          114,
+          46
+        ],
+        [
+          63,
+          50
+        ],
+        [
+          118,
+          50
+        ],
+        [
+          42,
+          71
+        ],
+        [
+          37,
+          76
+        ],
+        [
+          36,
+          77
+        ],
+        [
+          30,
+          83
+        ],
+        [
+          29,
+          84
+        ]
+      ],
+      "mechanism": "Angular Gradient rounding moves the tile-local remapped address across an integer input texel boundary."
     }
   }
 }

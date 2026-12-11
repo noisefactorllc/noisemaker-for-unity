@@ -29,13 +29,37 @@
    ],
    "mechanism": "Half-float input rounding changes a zero Laplacian channel to a small positive convolution sum before clamping and normalization, which the lighting blend amplifies."
   },
+  "classicNoisedeck__lensDistortion__alpha__mid": {
+   "max_abs_diff": 128,
+   "max_mean_abs_diff": 0.000995635986328125,
+   "ssim_min": 0.9999689154,
+   "max_exceeded_pixels": 2,
+   "max_exceeded_channels": 2,
+   "allowed_exceeded_pixels": [
+    [
+     54,
+     54
+    ],
+    [
+     57,
+     54
+    ]
+   ],
+   "mechanism": "Half-float Noise rounding reaches red saturation on only one backend, changing the zero-tint division at the saturated value."
+  },
   "mixer__cellSplit__seed__mid": {
-   "max_abs_diff": 159.0,
-   "max_mean_abs_diff": 0.001285552978515625,
-   "ssim_min": 0.9999710321426392,
+   "max_abs_diff": 204,
+   "max_mean_abs_diff": 0.0017547607421875,
+   "ssim_min": 0.9999508791,
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "allowed_exceeded_pixels": [
+    [
+     238,
+     227
+    ]
+   ],
+   "mechanism": "Float32 Voronoi distance rounding crosses the hard edge-width threshold."
   },
   "mixer__centerMask__blendMode__burn": {
    "max_abs_diff": 2,
@@ -928,6 +952,42 @@
     ]
    ],
    "mechanism": "Half-float input rounding crosses the selected hard channel threshold."
+  },
+  "render__pointsEmit__layout__ring": {
+   "max_abs_diff": 52,
+   "max_mean_abs_diff": 0.000396728515625,
+   "ssim_min": 0.999999317,
+   "max_exceeded_pixels": 2,
+   "max_exceeded_channels": 2,
+   "allowed_exceeded_pixels": [
+    [
+     199,
+     162
+    ],
+    [
+     199,
+     163
+    ]
+   ],
+   "mechanism": "The same agent lies within half a rasterizer subpixel of the viewport pixel edge, where coverage can place its deposit in an adjacent pixel."
+  },
+  "render__pointsRender__density__mid": {
+   "max_abs_diff": 152,
+   "max_mean_abs_diff": 0.0024261474609375,
+   "ssim_min": 0.9999769902,
+   "max_exceeded_pixels": 2,
+   "max_exceeded_channels": 6,
+   "allowed_exceeded_pixels": [
+    [
+     83,
+     89
+    ],
+    [
+     84,
+     89
+    ]
+   ],
+   "mechanism": "The same agent lies within half a rasterizer subpixel of the viewport pixel edge, where coverage can place its deposit in an adjacent pixel."
   },
   "render__render3d__orbitSpeed__mid": {
    "max_abs_diff": 52.0,

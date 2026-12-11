@@ -10,20 +10,156 @@
    "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
   },
   "synth__newton__relaxRange__mid": {
-   "max_abs_diff": 252.0,
-   "max_mean_abs_diff": 0.190167,
-   "ssim_min": 0.996872,
-   "max_exceeded_pixels": 212,
-   "max_exceeded_channels": 636,
-   "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 230 pixels (SSIM 0.996227)"
+   "max_abs_diff": 253,
+   "max_mean_abs_diff": 0.0076904296875,
+   "ssim_min": 0.9998175328,
+   "max_exceeded_pixels": 4,
+   "max_exceeded_channels": 12,
+   "allowed_exceeded_pixels": [
+    [
+     103,
+     105
+    ],
+    [
+     152,
+     105
+    ],
+    [
+     103,
+     150
+    ],
+    [
+     152,
+     150
+    ]
+   ],
+   "mechanism": "Float32 relaxation and iteration rounding change convergence before the iteration limit at isolated Newton basin boundaries."
   },
   "synth__newton__relaxation__mid": {
-   "max_abs_diff": 249.0,
-   "max_mean_abs_diff": 0.3004302978515625,
-   "ssim_min": 0.9951647467,
-   "max_exceeded_pixels": 341,
-   "max_exceeded_channels": 1023,
-   "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value"
+   "max_abs_diff": 251,
+   "max_mean_abs_diff": 0.040088653564453125,
+   "ssim_min": 0.9992299388,
+   "max_exceeded_pixels": 29,
+   "max_exceeded_channels": 87,
+   "allowed_exceeded_pixels": [
+    [
+     110,
+     46
+    ],
+    [
+     145,
+     46
+    ],
+    [
+     43,
+     61
+    ],
+    [
+     212,
+     61
+    ],
+    [
+     61,
+     89
+    ],
+    [
+     194,
+     89
+    ],
+    [
+     127,
+     90
+    ],
+    [
+     128,
+     90
+    ],
+    [
+     101,
+     113
+    ],
+    [
+     154,
+     113
+    ],
+    [
+     107,
+     115
+    ],
+    [
+     148,
+     115
+    ],
+    [
+     111,
+     118
+    ],
+    [
+     144,
+     118
+    ],
+    [
+     111,
+     137
+    ],
+    [
+     144,
+     137
+    ],
+    [
+     107,
+     140
+    ],
+    [
+     148,
+     140
+    ],
+    [
+     101,
+     142
+    ],
+    [
+     154,
+     142
+    ],
+    [
+     127,
+     165
+    ],
+    [
+     128,
+     165
+    ],
+    [
+     61,
+     166
+    ],
+    [
+     194,
+     166
+    ],
+    [
+     43,
+     194
+    ],
+    [
+     212,
+     194
+    ],
+    [
+     225,
+     205
+    ],
+    [
+     110,
+     209
+    ],
+    [
+     145,
+     209
+    ]
+   ],
+   "mechanism": "Float32 rounding in the compensated Newton iteration changes the converged root or smoothing iteration count at isolated basin boundaries."
   }
  }
 }

@@ -57,6 +57,44 @@
    ],
    "mechanism": "Half-float input rounding crosses an integer boundary of the channel wrap."
   },
+  "filter__chrome__detail__mid": {
+   "max_abs_diff": 9,
+   "max_mean_abs_diff": 0.000377655029296875,
+   "ssim_min": 0.9999998241,
+   "max_exceeded_pixels": 7,
+   "max_exceeded_channels": 20,
+   "allowed_exceeded_pixels": [
+    [
+     20,
+     137
+    ],
+    [
+     114,
+     186
+    ],
+    [
+     69,
+     237
+    ],
+    [
+     70,
+     237
+    ],
+    [
+     184,
+     248
+    ],
+    [
+     185,
+     248
+    ],
+    [
+     185,
+     250
+    ]
+   ],
+   "mechanism": "RGBA8 Gaussian height rounding changes the warped height sample and the oscillating chrome tone."
+  },
   "filter__chrome__distortion__mid": {
    "max_abs_diff": 76.0,
    "max_mean_abs_diff": 0.0034332275390625,
@@ -66,13 +104,81 @@
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
   },
 
+  "filter__chrome__smoothness__mid": {
+   "max_abs_diff": 6,
+   "max_mean_abs_diff": 0.000156402587890625,
+   "ssim_min": 0.9999999511,
+   "max_exceeded_pixels": 2,
+   "max_exceeded_channels": 6,
+   "allowed_exceeded_pixels": [
+    [
+     165,
+     5
+    ],
+    [
+     166,
+     5
+    ]
+   ],
+   "mechanism": "RGBA8 Gaussian height rounding changes the warped height sample and the oscillating chrome tone."
+  },
   "filter__crt__alpha__mid": {
-   "max_abs_diff": 48.0,
-   "max_mean_abs_diff": 0.043148040771484375,
-   "ssim_min": 0.9999688267707825,
-   "max_exceeded_pixels": 949,
-   "max_exceeded_channels": 1366,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+   "max_abs_diff": 61,
+   "max_mean_abs_diff": 0.0011444091796875,
+   "ssim_min": 0.9999982965,
+   "max_exceeded_pixels": 12,
+   "max_exceeded_channels": 23,
+   "allowed_exceeded_pixels": [
+    [
+     148,
+     84
+    ],
+    [
+     159,
+     92
+    ],
+    [
+     160,
+     92
+    ],
+    [
+     163,
+     95
+    ],
+    [
+     93,
+     96
+    ],
+    [
+     93,
+     158
+    ],
+    [
+     163,
+     158
+    ],
+    [
+     163,
+     159
+    ],
+    [
+     96,
+     162
+    ],
+    [
+     159,
+     162
+    ],
+    [
+     160,
+     162
+    ],
+    [
+     148,
+     170
+    ]
+   ],
+   "mechanism": "Float32 chromatic offset interpolation rounds the blue-channel address to either the current or the previous texel."
   },
   "filter__crt__speed__mid": {
    "max_abs_diff": 28.0,
@@ -2656,6 +2762,24 @@
    ],
    "mechanism": "Half-float noise input rounding moves the displaced coordinate across a nearest-texel boundary."
   },
+  "filter__refract__mode__reflect": {
+   "max_abs_diff": 17,
+   "max_mean_abs_diff": 0.000186920166015625,
+   "ssim_min": 0.9999998803,
+   "max_exceeded_pixels": 2,
+   "max_exceeded_channels": 5,
+   "allowed_exceeded_pixels": [
+    [
+     193,
+     129
+    ],
+    [
+     128,
+     137
+    ]
+   ],
+   "mechanism": "Half-float color rounding changes the derivative warp across a nearest-texel boundary."
+  },
   "filter__refract__wrap__clamp": {
    "max_abs_diff": 22,
    "max_mean_abs_diff": 0.00084686279296875,
@@ -3860,6 +3984,20 @@
    ],
    "mechanism": "Float32 rotation and texture sampling round a spin-blur tap at a texel boundary."
   },
+  "filter__spinBlur__centerX__mid": {
+   "max_abs_diff": 2,
+   "max_mean_abs_diff": 0.000141143798828125,
+   "ssim_min": 0.9999999757,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 1,
+   "allowed_exceeded_pixels": [
+    [
+     46,
+     6
+    ]
+   ],
+   "mechanism": "Float32 jitter hash rounding moves a rotated blur tap across a nearest-texel boundary."
+  },
   "filter__spiral__aspectLens__false": {
    "max_abs_diff": 6.0,
    "max_mean_abs_diff": 0.000302,
@@ -3961,12 +4099,526 @@
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
   },
   "filter__strokes__intensity__mid": {
-   "max_abs_diff": 2.0,
-   "max_mean_abs_diff": 0.001473,
-   "ssim_min": 0.999999,
-   "max_exceeded_pixels": 106,
-   "max_exceeded_channels": 109,
-   "mechanism": "localized float32 rounding: 106 pixels differ; reference WebGL2 and WebGPU agree exactly"
+   "max_abs_diff": 2,
+   "max_mean_abs_diff": 0.001865386962890625,
+   "ssim_min": 0.9999996542,
+   "max_exceeded_pixels": 128,
+   "max_exceeded_channels": 136,
+   "allowed_exceeded_pixels": [
+    [
+     197,
+     2
+    ],
+    [
+     217,
+     5
+    ],
+    [
+     18,
+     6
+    ],
+    [
+     33,
+     6
+    ],
+    [
+     19,
+     8
+    ],
+    [
+     98,
+     9
+    ],
+    [
+     25,
+     15
+    ],
+    [
+     68,
+     15
+    ],
+    [
+     120,
+     15
+    ],
+    [
+     103,
+     18
+    ],
+    [
+     164,
+     21
+    ],
+    [
+     172,
+     24
+    ],
+    [
+     31,
+     25
+    ],
+    [
+     45,
+     32
+    ],
+    [
+     58,
+     33
+    ],
+    [
+     77,
+     34
+    ],
+    [
+     170,
+     35
+    ],
+    [
+     129,
+     36
+    ],
+    [
+     217,
+     41
+    ],
+    [
+     141,
+     42
+    ],
+    [
+     169,
+     44
+    ],
+    [
+     170,
+     45
+    ],
+    [
+     182,
+     45
+    ],
+    [
+     207,
+     47
+    ],
+    [
+     46,
+     48
+    ],
+    [
+     84,
+     48
+    ],
+    [
+     186,
+     48
+    ],
+    [
+     249,
+     48
+    ],
+    [
+     17,
+     49
+    ],
+    [
+     108,
+     49
+    ],
+    [
+     67,
+     52
+    ],
+    [
+     191,
+     52
+    ],
+    [
+     153,
+     54
+    ],
+    [
+     37,
+     61
+    ],
+    [
+     228,
+     65
+    ],
+    [
+     34,
+     67
+    ],
+    [
+     39,
+     67
+    ],
+    [
+     161,
+     67
+    ],
+    [
+     108,
+     68
+    ],
+    [
+     130,
+     70
+    ],
+    [
+     52,
+     72
+    ],
+    [
+     58,
+     74
+    ],
+    [
+     171,
+     77
+    ],
+    [
+     57,
+     81
+    ],
+    [
+     26,
+     83
+    ],
+    [
+     169,
+     87
+    ],
+    [
+     20,
+     89
+    ],
+    [
+     66,
+     90
+    ],
+    [
+     252,
+     90
+    ],
+    [
+     233,
+     91
+    ],
+    [
+     85,
+     94
+    ],
+    [
+     131,
+     94
+    ],
+    [
+     131,
+     103
+    ],
+    [
+     96,
+     107
+    ],
+    [
+     200,
+     110
+    ],
+    [
+     63,
+     111
+    ],
+    [
+     110,
+     112
+    ],
+    [
+     99,
+     122
+    ],
+    [
+     108,
+     122
+    ],
+    [
+     198,
+     123
+    ],
+    [
+     24,
+     124
+    ],
+    [
+     101,
+     124
+    ],
+    [
+     196,
+     125
+    ],
+    [
+     21,
+     126
+    ],
+    [
+     80,
+     126
+    ],
+    [
+     16,
+     128
+    ],
+    [
+     65,
+     128
+    ],
+    [
+     229,
+     129
+    ],
+    [
+     171,
+     136
+    ],
+    [
+     115,
+     137
+    ],
+    [
+     34,
+     138
+    ],
+    [
+     46,
+     138
+    ],
+    [
+     90,
+     138
+    ],
+    [
+     47,
+     141
+    ],
+    [
+     180,
+     141
+    ],
+    [
+     163,
+     142
+    ],
+    [
+     197,
+     142
+    ],
+    [
+     210,
+     144
+    ],
+    [
+     185,
+     146
+    ],
+    [
+     185,
+     148
+    ],
+    [
+     38,
+     149
+    ],
+    [
+     52,
+     153
+    ],
+    [
+     46,
+     156
+    ],
+    [
+     207,
+     156
+    ],
+    [
+     25,
+     157
+    ],
+    [
+     225,
+     157
+    ],
+    [
+     55,
+     158
+    ],
+    [
+     228,
+     161
+    ],
+    [
+     94,
+     166
+    ],
+    [
+     39,
+     167
+    ],
+    [
+     127,
+     167
+    ],
+    [
+     67,
+     168
+    ],
+    [
+     67,
+     170
+    ],
+    [
+     200,
+     176
+    ],
+    [
+     209,
+     179
+    ],
+    [
+     254,
+     180
+    ],
+    [
+     144,
+     185
+    ],
+    [
+     230,
+     193
+    ],
+    [
+     61,
+     200
+    ],
+    [
+     40,
+     202
+    ],
+    [
+     195,
+     202
+    ],
+    [
+     47,
+     207
+    ],
+    [
+     83,
+     208
+    ],
+    [
+     9,
+     210
+    ],
+    [
+     246,
+     211
+    ],
+    [
+     44,
+     212
+    ],
+    [
+     45,
+     213
+    ],
+    [
+     88,
+     216
+    ],
+    [
+     106,
+     216
+    ],
+    [
+     205,
+     220
+    ],
+    [
+     207,
+     220
+    ],
+    [
+     110,
+     221
+    ],
+    [
+     135,
+     222
+    ],
+    [
+     167,
+     222
+    ],
+    [
+     82,
+     225
+    ],
+    [
+     152,
+     225
+    ],
+    [
+     45,
+     228
+    ],
+    [
+     118,
+     230
+    ],
+    [
+     151,
+     233
+    ],
+    [
+     78,
+     236
+    ],
+    [
+     109,
+     237
+    ],
+    [
+     209,
+     238
+    ],
+    [
+     36,
+     239
+    ],
+    [
+     40,
+     241
+    ],
+    [
+     98,
+     243
+    ],
+    [
+     35,
+     245
+    ],
+    [
+     204,
+     246
+    ],
+    [
+     216,
+     252
+    ]
+   ],
+   "mechanism": "RGBA8 smear rounding is amplified by the unsharp tent filter."
   },
   "filter__strokes__length__mid": {
    "max_abs_diff": 2.0,
@@ -4495,12 +5147,18 @@
    "mechanism": "Float32 angular and reciprocal projection rounding place the tunnel UV on opposite sides of a nearest-texel boundary."
   },
   "filter__tunnel__aspectLens__false": {
-   "max_abs_diff": 4.0,
-   "max_mean_abs_diff": 0.000199,
-   "ssim_min": 0.999999,
-   "max_exceeded_pixels": 2,
+   "max_abs_diff": 6,
+   "max_mean_abs_diff": 8.392333984375e-05,
+   "ssim_min": 0.9999999956,
+   "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
-   "mechanism": "non-square 512x256 tile: sparse float32 warp/sampling ties; the reference parameter effect is observable"
+   "allowed_exceeded_pixels": [
+    [
+     85,
+     240
+    ]
+   ],
+   "mechanism": "The rectangular tunnel projection puts a supersample on a nearest-texel rounding boundary."
   },
   "filter__tunnel__center__mid": {
    "max_abs_diff": 13.0,

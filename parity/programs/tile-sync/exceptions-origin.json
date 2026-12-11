@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "cases": {
+    "effects_posterize": {
+      "max_abs_diff": 38,
+      "max_mean_abs_diff": 0.000579833984375,
+      "ssim_min": 0.9999971693,
+      "max_exceeded_pixels": 1,
+      "max_exceeded_channels": 1,
+      "allowed_exceeded_pixels": [
+        [
+          38,
+          121
+        ]
+      ],
+      "mechanism": "Half-float Noise rounding crosses a gamma-adjusted posterization level in the render-scale tile."
+    }
+  }
+}

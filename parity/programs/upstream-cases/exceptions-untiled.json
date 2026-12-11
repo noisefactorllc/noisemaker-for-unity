@@ -3,11 +3,21 @@
   "cases": {
     "classicNoisedeck__shapeMixer": {
       "max_abs_diff": 2,
-      "max_mean_abs_diff": 0.000306,
-      "ssim_min": 0.999999,
-      "max_exceeded_pixels": 1,
-      "max_exceeded_channels": 1,
-      "mechanism": "Sparse shape-mask threshold rounding tie."
+      "max_mean_abs_diff": 0.00018310546875,
+      "ssim_min": 0.9999999823,
+      "max_exceeded_pixels": 2,
+      "max_exceeded_channels": 4,
+      "allowed_exceeded_pixels": [
+        [
+          116,
+          95
+        ],
+        [
+          107,
+          98
+        ]
+      ],
+      "mechanism": "Half-float input rounding propagates through scalar refraction and the ghostly HSV palette."
     },
 
     "filter__degauss": {
@@ -113,12 +123,40 @@
       "mechanism": "Fused multiply-add rounding places a nearest sample on opposite sides of the diagonal texel edge."
     },
     "filter__scanlineError": {
-      "max_abs_diff": 134,
-      "max_mean_abs_diff": 0.012681,
-      "ssim_min": 0.999828,
+      "max_abs_diff": 141,
+      "max_mean_abs_diff": 0.01251220703125,
+      "ssim_min": 0.9998445307,
       "max_exceeded_pixels": 3,
       "max_exceeded_channels": 9,
-      "mechanism": "Sparse scanline error threshold ties."
+      "allowed_exceeded_pixels": [
+        [
+          118,
+          14
+        ],
+        [
+          62,
+          15
+        ],
+        [
+          44,
+          50
+        ]
+      ],
+      "mechanism": "Float32 noise interpolation and phase rounding move the VHS displacement across a floor boundary and select an adjacent source pixel."
+    },
+    "filter__strokes": {
+      "max_abs_diff": 2,
+      "max_mean_abs_diff": 4.57763671875e-05,
+      "ssim_min": 0.9999999861,
+      "max_exceeded_pixels": 1,
+      "max_exceeded_channels": 1,
+      "allowed_exceeded_pixels": [
+        [
+          55,
+          33
+        ]
+      ],
+      "mechanism": "RGBA8 smear rounding is amplified by the unsharp tent filter."
     },
     "filter__unsharpMask": {
       "max_abs_diff": 3,
@@ -128,13 +166,93 @@
       "max_exceeded_channels": 7,
       "mechanism": "Sparse convolution accumulation rounding ties."
     },
+    "mixer__coalesce": {
+      "max_abs_diff": 34,
+      "max_mean_abs_diff": 0.000701904296875,
+      "ssim_min": 0.9999966188,
+      "max_exceeded_pixels": 1,
+      "max_exceeded_channels": 2,
+      "allowed_exceeded_pixels": [
+        [
+          17,
+          67
+        ]
+      ],
+      "mechanism": "Half-float color rounding places the second Coalesce pass's left sample on opposite sides of a texel boundary."
+    },
     "mixer__uvRemap": {
-      "max_abs_diff": 42,
-      "max_mean_abs_diff": 0.009644,
-      "ssim_min": 0.999953,
+      "max_abs_diff": 68,
+      "max_mean_abs_diff": 0.0185546875,
+      "ssim_min": 0.9999235748,
       "max_exceeded_pixels": 16,
-      "max_exceeded_channels": 40,
-      "mechanism": "Gradient-derived UVs on image diagonals select neighboring input texels at a rounding boundary; Gradient already uses nm_atan2."
+      "max_exceeded_channels": 48,
+      "allowed_exceeded_pixels": [
+        [
+          47,
+          80
+        ],
+        [
+          80,
+          80
+        ],
+        [
+          40,
+          87
+        ],
+        [
+          87,
+          87
+        ],
+        [
+          36,
+          91
+        ],
+        [
+          91,
+          91
+        ],
+        [
+          15,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          10,
+          117
+        ],
+        [
+          117,
+          117
+        ],
+        [
+          9,
+          118
+        ],
+        [
+          118,
+          118
+        ],
+        [
+          3,
+          124
+        ],
+        [
+          124,
+          124
+        ],
+        [
+          2,
+          125
+        ],
+        [
+          125,
+          125
+        ]
+      ],
+      "mechanism": "Angular Gradient rounding moves the remapped address across an integer input texel boundary."
     },
     "render__pointsBillboardRender": {
       "max_abs_diff": 4,
@@ -144,6 +262,60 @@
       "max_exceeded_channels": 1,
       "allowed_exceeded_pixels": [[101, 33]],
       "mechanism": "Float32 raster coverage at the antialiased edge of an orthographic star billboard."
+    },
+    "synth3d__cellularAutomata3d": {
+      "max_abs_diff": 116,
+      "max_mean_abs_diff": 0.0247344970703125,
+      "ssim_min": 0.9992676242,
+      "max_exceeded_pixels": 11,
+      "max_exceeded_channels": 27,
+      "allowed_exceeded_pixels": [
+        [
+          18,
+          22
+        ],
+        [
+          19,
+          22
+        ],
+        [
+          20,
+          22
+        ],
+        [
+          21,
+          22
+        ],
+        [
+          22,
+          22
+        ],
+        [
+          23,
+          22
+        ],
+        [
+          25,
+          22
+        ],
+        [
+          26,
+          22
+        ],
+        [
+          27,
+          22
+        ],
+        [
+          30,
+          22
+        ],
+        [
+          31,
+          22
+        ]
+      ],
+      "mechanism": "Float32 threshold rounding at the box entry changes whether the first sample is inside the isosurface on the same voxel atlas."
     }
   }
 }

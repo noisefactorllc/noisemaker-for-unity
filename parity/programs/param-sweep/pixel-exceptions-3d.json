@@ -1,6 +1,20 @@
 {
  "schema_version": 1,
  "cases": {
+  "filter3d__flow3d__behavior__crosshatch": {
+   "max_abs_diff": 10,
+   "max_mean_abs_diff": 0.00011444091796875,
+   "ssim_min": 0.9999997398,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     118,
+     173
+    ]
+   ],
+   "mechanism": "Float32 ray refinement evaluates an isosurface midpoint at the threshold, causing the hit to round to the far end of the bracket."
+  },
   "filter3d__palette3d__alpha__mid": {
    "max_abs_diff": 30.0,
    "max_mean_abs_diff": 0.000335693359375,
@@ -10,12 +24,22 @@
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)"
   },
   "synth3d__cellularAutomata3d__volumeSize__x128": {
-   "max_abs_diff": 13.0,
-   "max_mean_abs_diff": 0.000194549560546875,
-   "ssim_min": 0.9999996361,
-   "max_exceeded_pixels": 1,
-   "max_exceeded_channels": 3,
-   "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)"
+   "max_abs_diff": 25,
+   "max_mean_abs_diff": 0.0003662109375,
+   "ssim_min": 0.9999986537,
+   "max_exceeded_pixels": 2,
+   "max_exceeded_channels": 6,
+   "allowed_exceeded_pixels": [
+    [
+     136,
+     40
+    ],
+    [
+     211,
+     200
+    ]
+   ],
+   "mechanism": "Float32 trilinear threshold and bisection ties change a first hit or its finite-difference normal on the same voxel atlas."
   },
   "synth3d__flythrough3d__bailout__mid": {
    "max_abs_diff": 189.0,
@@ -96,6 +120,34 @@
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0000)"
+  },
+  "synth3d__reactionDiffusion3d__rate1__mid": {
+   "max_abs_diff": 3,
+   "max_mean_abs_diff": 5.7220458984375e-05,
+   "ssim_min": 0.999999979,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     87,
+     222
+    ]
+   ],
+   "mechanism": "Float32 hit refinement changes the finite-difference normal and consequent lighting within the same half-float depth bin."
+  },
+  "synth3d__reactionDiffusion3d__volumeSize__x128": {
+   "max_abs_diff": 5,
+   "max_mean_abs_diff": 9.1552734375e-05,
+   "ssim_min": 0.9999999415,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 3,
+   "allowed_exceeded_pixels": [
+    [
+     111,
+     227
+    ]
+   ],
+   "mechanism": "Float32 hit refinement changes the finite-difference normal and consequent lighting within the same half-float depth bin."
   },
   "synth3d__shape3d__colorMode__rgb": {
    "max_abs_diff": 15.0,

@@ -59,12 +59,22 @@
   },
 
   "points__flow__behavior__meandering": {
-   "max_abs_diff": 101.0,
-   "max_mean_abs_diff": 0.000823974609375,
-   "ssim_min": 0.9999937227,
-   "max_exceeded_pixels": 1,
-   "max_exceeded_channels": 3,
-   "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic"
+   "max_abs_diff": 218,
+   "max_mean_abs_diff": 0.002155303955078125,
+   "ssim_min": 0.9999737279,
+   "max_exceeded_pixels": 2,
+   "max_exceeded_channels": 6,
+   "allowed_exceeded_pixels": [
+    [
+     27,
+     202
+    ],
+    [
+     27,
+     203
+    ]
+   ],
+   "mechanism": "The same agent lies within half a rasterizer subpixel of the viewport pixel edge, where coverage can place its deposit in an adjacent pixel."
   },
 
   "points__flow__stride__mid": {
@@ -135,14 +145,6 @@
    ],
    "mechanism": "Continuous Lenia gradient rounding moves one point across the adjacent output pixel boundary."
   },
-  "points__life__useTypeColor__true": {
-   "max_abs_diff": 251.0,
-   "max_mean_abs_diff": 0.6048660278320312,
-   "ssim_min": 0.988544225692749,
-   "max_exceeded_pixels": 1195,
-   "max_exceeded_channels": 1869,
-   "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 0.989); both engines are self-deterministic"
-  },
   "points__physarum__decay__mid": {
    "max_abs_diff": 252.0,
    "max_mean_abs_diff": 37.308815002441406,
@@ -182,6 +184,32 @@
    "max_exceeded_pixels": 54449,
    "max_exceeded_channels": 151292,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.063 vs port-vs-webgl2 0.470); both engines are self-deterministic"
+  },
+  "points__physarum__stateSize__plus1": {
+   "max_abs_diff": 218,
+   "max_mean_abs_diff": 0.004932403564453125,
+   "ssim_min": 0.9999370719,
+   "max_exceeded_pixels": 4,
+   "max_exceeded_channels": 12,
+   "allowed_exceeded_pixels": [
+    [
+     172,
+     30
+    ],
+    [
+     173,
+     30
+    ],
+    [
+     235,
+     189
+    ],
+    [
+     236,
+     189
+    ]
+   ],
+   "mechanism": "The same agent lies within half a rasterizer subpixel of the viewport pixel edge, where coverage can place its deposit in an adjacent pixel."
   },
   "points__physarum__turnSpeed__mid": {
    "max_abs_diff": 252.0,

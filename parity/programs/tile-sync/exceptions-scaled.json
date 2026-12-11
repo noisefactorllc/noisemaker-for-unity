@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "cases": {
+    "effects_derivDivide": {
+      "max_abs_diff": 15,
+      "max_mean_abs_diff": 0.000274658203125,
+      "ssim_min": 0.9999998031,
+      "max_exceeded_pixels": 1,
+      "max_exceeded_channels": 2,
+      "allowed_exceeded_pixels": [
+        [
+          121,
+          1
+        ]
+      ],
+      "mechanism": "Half-float rounding in the clamped edge sample crosses the sign test of the zero-weight vertical derivative."
+    }
+  }
+}

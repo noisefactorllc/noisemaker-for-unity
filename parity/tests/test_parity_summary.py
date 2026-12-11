@@ -57,6 +57,23 @@ class ParitySummaryTests(unittest.TestCase):
             with self.subTest(policy=Path(path).name):
                 comparator.load_exceptions(Path(path), [case.name for case in group], group[0].ssim_min)
 
+    def test_tile_sync_exceptions_only_apply_to_the_named_cases(self):
+        cases = self.summary.catalog(ROOT)
+        tile_cases = {case.id: case for case in cases if case.id.startswith("tile-")}
+        self.assertEqual(
+            {case.id for case in tile_cases.values() if case.exceptions},
+            {"tile-scaled/effects_derivDivide", "tile-origin/effects_posterize"},
+        )
+        unrecorded = tile_cases["tile-scaled/effects_blur"]
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            _, env = self.render_fixture(work)
+            with patch.dict(os.environ, env):
+                records = self.summary.run_batch(ROOT, [unrecorded], cases, work / "batch")
+        self.assertEqual(records[0]["metrics"]["cls"], "NEAR")
+        self.assertEqual(records[0]["status"], "fail")
+        self.assertIsNone(records[0]["bounds"])
+
     def test_real_comparator_defers_bounded_near_until_visual_review(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
@@ -343,7 +360,7 @@ if '-nmManifest' in args:
         name = Path(output).stem
         if mode == 'missing' and name == 'near':
             continue
-        delta = {'exact': 0, 'strict': 1, 'near': 2}[name]
+        delta = {'exact': 0, 'strict': 1, 'near': 2, 'effects_blur': 2}[name]
         if mode == 'out-of-bounds' and name == 'near':
             delta = 3
         Image.new('RGBA', (8, 8), (100 + delta, 100, 100, 255)).save(output)
