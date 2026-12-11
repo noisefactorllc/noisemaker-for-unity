@@ -185,6 +185,7 @@ FILTER_FIXTURES = {
     "filter__zoomBlur",
 }
 FILTER_EXCEPTION_CASES = {
+    "filter__channel",
     "filter__crt",
     "filter__degauss",
     "filter__historicPalette",
@@ -1209,6 +1210,15 @@ class RepositoryFilterPolicyContractTests(unittest.TestCase):
         self.assertEqual(set(policy["cases"]), FILTER_EXCEPTION_CASES)
         self.assertEqual(
             {
+                "filter__channel": {
+                    "max_abs_diff": 255,
+                    "max_mean_abs_diff": 0.00583648681640625,
+                    "ssim_min": 0.9998772368,
+                    "max_exceeded_pixels": 2,
+                    "max_exceeded_channels": 6,
+                    "allowed_exceeded_pixels": [[57, 54], [75, 137]],
+                    "mechanism": "Half-float input rounding crosses an integer boundary of the channel wrap.",
+                },
                 "filter__crt": {
                     "max_abs_diff": 24,
                     "max_mean_abs_diff": 0.03,
@@ -1272,12 +1282,17 @@ class RepositoryFilterPolicyContractTests(unittest.TestCase):
                     "mechanism": "Fused multiply-add rounding places a nearest sample on opposite sides of the diagonal texel edge.",
                 },
                 "filter__scanlineError": {
-                    "max_abs_diff": 205,
-                    "max_mean_abs_diff": 0.02,
-                    "ssim_min": 0.999,
+                    "max_abs_diff": 207,
+                    "max_mean_abs_diff": 0.01434326171875,
+                    "ssim_min": 0.9995847898,
                     "max_exceeded_pixels": 12,
                     "max_exceeded_channels": 36,
-                    "mechanism": "Scanline displacement floor() boundary tie: combined_error lands within 1 ULP of a shift-quantization boundary in 12 scattered rows, displacing the sampled texel by one pixel (all 3 channels).",
+                    "allowed_exceeded_pixels": [
+                        [202, 34], [219, 102], [97, 106], [62, 148], [168, 148],
+                        [52, 151], [122, 152], [39, 154], [11, 162], [249, 164],
+                        [82, 168], [4, 255],
+                    ],
+                    "mechanism": "Float32 noise interpolation and phase rounding move the VHS displacement across a floor boundary and select an adjacent source pixel.",
                 },
                 "filter__spiral": {
                     "max_abs_diff": 15,
@@ -1296,12 +1311,27 @@ class RepositoryFilterPolicyContractTests(unittest.TestCase):
                     "mechanism": "Tunnel radial UV warp bilinear resample ties at depth-gradient boundaries (140 sparse flips).",
                 },
                 "filter__wormhole": {
-                    "max_abs_diff": 197,
-                    "max_mean_abs_diff": 0.41,
-                    "ssim_min": 0.996,
-                    "max_exceeded_pixels": 478,
-                    "max_exceeded_channels": 1381,
-                    "mechanism": "Strong radial wormhole UV warp displacement boundary ties: 478 sparse pixels sample an adjacent texel (all 3 channels).",
+                    "max_abs_diff": 206,
+                    "max_mean_abs_diff": 0.05185699462890625,
+                    "ssim_min": 0.9994534004,
+                    "max_exceeded_pixels": 75,
+                    "max_exceeded_channels": 204,
+                    "allowed_exceeded_pixels": [
+                        [29, 3], [30, 4], [138, 10], [138, 11], [32, 29], [32, 30],
+                        [106, 32], [107, 32], [203, 32], [203, 33], [46, 42], [45, 43],
+                        [225, 44], [226, 44], [89, 45], [90, 45], [221, 48], [221, 49],
+                        [46, 53], [232, 60], [233, 60], [142, 69], [142, 70], [64, 80],
+                        [65, 80], [101, 90], [102, 90], [98, 91], [218, 92], [218, 93],
+                        [41, 111], [41, 112], [3, 126], [4, 126], [137, 148], [138, 148],
+                        [128, 154], [129, 154], [243, 155], [243, 156], [61, 169], [61, 170],
+                        [230, 175], [231, 175], [165, 192], [229, 192], [165, 193], [229, 193],
+                        [224, 196], [224, 197], [180, 199], [94, 200], [180, 200], [94, 201],
+                        [105, 210], [106, 210], [112, 212], [113, 212], [106, 217], [40, 226],
+                        [41, 226], [15, 231], [14, 232], [15, 235], [15, 236], [28, 237],
+                        [29, 237], [206, 243], [207, 243], [2, 250], [1, 251], [138, 254],
+                        [139, 254], [169, 254], [169, 255],
+                    ],
+                    "mechanism": "Half-float Noise and float32 OKLab/trigonometric rounding move a scatter contribution across the floor-selected deposit boundary before mean normalization.",
                 },
             },
             policy["cases"],

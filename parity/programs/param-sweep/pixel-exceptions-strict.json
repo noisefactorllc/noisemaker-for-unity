@@ -1,6 +1,34 @@
 {
  "schema_version": 1,
  "cases": {
+  "classicNoisedeck__effects__effect__edge": {
+   "max_abs_diff": 48,
+   "max_mean_abs_diff": 0.000194549560546875,
+   "ssim_min": 0.9999994793,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 1,
+   "allowed_exceeded_pixels": [
+    [
+     186,
+     68
+    ]
+   ],
+   "mechanism": "Half-float input rounding changes a zero Laplacian channel to a small positive convolution sum before clamping and normalization."
+  },
+  "classicNoisedeck__effects__effect__litEdge": {
+   "max_abs_diff": 207,
+   "max_mean_abs_diff": 0.000797271728515625,
+   "ssim_min": 0.9999899905,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 1,
+   "allowed_exceeded_pixels": [
+    [
+     186,
+     68
+    ]
+   ],
+   "mechanism": "Half-float input rounding changes a zero Laplacian channel to a small positive convolution sum before clamping and normalization, which the lighting blend amplifies."
+  },
   "mixer__cellSplit__seed__mid": {
    "max_abs_diff": 159.0,
    "max_mean_abs_diff": 0.001285552978515625,
@@ -8,6 +36,20 @@
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)"
+  },
+  "mixer__centerMask__blendMode__burn": {
+   "max_abs_diff": 2,
+   "max_mean_abs_diff": 0.000507354736328125,
+   "ssim_min": 0.9999999787,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 1,
+   "allowed_exceeded_pixels": [
+    [
+     171,
+     255
+    ]
+   ],
+   "mechanism": "Half-float input rounding is amplified by the burn blend and radial mask."
   },
   "mixer__coalesce__blendMode__colorBurn": {
    "max_abs_diff": 255,
@@ -640,6 +682,220 @@
     ]
    ],
    "mechanism": "Float32 Sobel normal rounding moves displaced samples across nearest-texel boundaries."
+  },
+  "mixer__focusBlur__depthSource__sourceA": {
+   "max_abs_diff": 2,
+   "max_mean_abs_diff": 6.103515625e-05,
+   "ssim_min": 0.9999999804,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 2,
+   "allowed_exceeded_pixels": [
+    [
+     225,
+     43
+    ]
+   ],
+   "mechanism": "Half-float depth rounding changes a nearest sample in the focus-blur disk."
+  },
+  "mixer__focusBlur__focalDistance__mid": {
+   "max_abs_diff": 2,
+   "max_mean_abs_diff": 0.000118255615234375,
+   "ssim_min": 0.9999999757,
+   "max_exceeded_pixels": 1,
+   "max_exceeded_channels": 1,
+   "allowed_exceeded_pixels": [
+    [
+     240,
+     142
+    ]
+   ],
+   "mechanism": "Half-float depth rounding changes a nearest sample in the focus-blur disk."
+  },
+  "mixer__shadow__threshold__mid": {
+   "max_abs_diff": 70,
+   "max_mean_abs_diff": 0.00601959228515625,
+   "ssim_min": 0.999980427,
+   "max_exceeded_pixels": 44,
+   "max_exceeded_channels": 132,
+   "allowed_exceeded_pixels": [
+    [
+     235,
+     140
+    ],
+    [
+     237,
+     141
+    ],
+    [
+     238,
+     141
+    ],
+    [
+     239,
+     141
+    ],
+    [
+     236,
+     142
+    ],
+    [
+     237,
+     142
+    ],
+    [
+     238,
+     142
+    ],
+    [
+     239,
+     142
+    ],
+    [
+     240,
+     142
+    ],
+    [
+     236,
+     143
+    ],
+    [
+     237,
+     143
+    ],
+    [
+     238,
+     143
+    ],
+    [
+     239,
+     143
+    ],
+    [
+     240,
+     143
+    ],
+    [
+     236,
+     144
+    ],
+    [
+     237,
+     144
+    ],
+    [
+     238,
+     144
+    ],
+    [
+     239,
+     144
+    ],
+    [
+     240,
+     144
+    ],
+    [
+     237,
+     145
+    ],
+    [
+     238,
+     145
+    ],
+    [
+     239,
+     145
+    ],
+    [
+     135,
+     204
+    ],
+    [
+     137,
+     205
+    ],
+    [
+     138,
+     205
+    ],
+    [
+     139,
+     205
+    ],
+    [
+     136,
+     206
+    ],
+    [
+     137,
+     206
+    ],
+    [
+     138,
+     206
+    ],
+    [
+     139,
+     206
+    ],
+    [
+     140,
+     206
+    ],
+    [
+     136,
+     207
+    ],
+    [
+     137,
+     207
+    ],
+    [
+     138,
+     207
+    ],
+    [
+     139,
+     207
+    ],
+    [
+     140,
+     207
+    ],
+    [
+     136,
+     208
+    ],
+    [
+     137,
+     208
+    ],
+    [
+     138,
+     208
+    ],
+    [
+     139,
+     208
+    ],
+    [
+     140,
+     208
+    ],
+    [
+     137,
+     209
+    ],
+    [
+     138,
+     209
+    ],
+    [
+     139,
+     209
+    ]
+   ],
+   "mechanism": "Half-float input rounding changes the hard foreground mask and its Gaussian shadow."
   },
   "mixer__thresholdMix__thresholdB__mid": {
    "max_abs_diff": 255,
