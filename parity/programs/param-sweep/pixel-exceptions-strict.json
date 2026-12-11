@@ -8,7 +8,7 @@
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 1,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -25,7 +25,7 @@
    "max_exceeded_pixels": 2,
    "max_exceeded_channels": 2,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -42,7 +42,7 @@
    "max_exceeded_pixels": 3,
    "max_exceeded_channels": 3,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -59,7 +59,7 @@
    "max_exceeded_pixels": 5,
    "max_exceeded_channels": 14,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -76,7 +76,7 @@
    "max_exceeded_pixels": 3,
    "max_exceeded_channels": 9,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -93,7 +93,7 @@
    "max_exceeded_pixels": 2,
    "max_exceeded_channels": 5,
    "mechanism": "localized sample-UV float32 rounding ties",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -110,7 +110,7 @@
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
    "mechanism": "localized sample-UV float32 rounding ties",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -127,7 +127,7 @@
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
    "mechanism": "localized sample-UV float32 rounding ties",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -144,7 +144,7 @@
    "max_exceeded_pixels": 8,
    "max_exceeded_channels": 24,
    "mechanism": "localized sample-UV float32 rounding ties",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -161,7 +161,7 @@
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
    "mechanism": "localized sample-UV float32 rounding ties",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -178,7 +178,7 @@
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
    "mechanism": "localized sample-UV float32 rounding ties",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -195,7 +195,7 @@
    "max_exceeded_pixels": 2,
    "max_exceeded_channels": 2,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -212,7 +212,7 @@
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -229,7 +229,7 @@
    "max_exceeded_pixels": 7,
    "max_exceeded_channels": 17,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -246,7 +246,7 @@
    "max_exceeded_pixels": 6,
    "max_exceeded_channels": 13,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -263,7 +263,7 @@
    "max_exceeded_pixels": 3,
    "max_exceeded_channels": 3,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -280,7 +280,7 @@
    "max_exceeded_pixels": 4,
    "max_exceeded_channels": 5,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -297,7 +297,7 @@
    "max_exceeded_pixels": 4,
    "max_exceeded_channels": 8,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -314,7 +314,7 @@
    "max_exceeded_pixels": 6,
    "max_exceeded_channels": 15,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -331,7 +331,7 @@
    "max_exceeded_pixels": 5,
    "max_exceeded_channels": 8,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -348,7 +348,7 @@
    "max_exceeded_pixels": 3,
    "max_exceeded_channels": 6,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -365,7 +365,7 @@
    "max_exceeded_pixels": 5,
    "max_exceeded_channels": 9,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -382,7 +382,7 @@
    "max_exceeded_pixels": 4,
    "max_exceeded_channels": 7,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -399,7 +399,7 @@
    "max_exceeded_pixels": 3,
    "max_exceeded_channels": 6,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -416,7 +416,7 @@
    "max_exceeded_pixels": 6,
    "max_exceeded_channels": 16,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -433,7 +433,7 @@
    "max_exceeded_pixels": 4,
    "max_exceeded_channels": 7,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -450,7 +450,7 @@
    "max_exceeded_pixels": 6,
    "max_exceeded_channels": 15,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -467,7 +467,7 @@
    "max_exceeded_pixels": 6,
    "max_exceeded_channels": 11,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -484,7 +484,7 @@
    "max_exceeded_pixels": 5,
    "max_exceeded_channels": 10,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -501,7 +501,7 @@
    "max_exceeded_pixels": 5,
    "max_exceeded_channels": 8,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -518,7 +518,7 @@
    "max_exceeded_pixels": 3,
    "max_exceeded_channels": 3,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -535,7 +535,7 @@
    "max_exceeded_pixels": 4,
    "max_exceeded_channels": 9,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -552,7 +552,7 @@
    "max_exceeded_pixels": 6,
    "max_exceeded_channels": 15,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -569,7 +569,7 @@
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -586,7 +586,7 @@
    "max_exceeded_pixels": 3,
    "max_exceeded_channels": 8,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -603,7 +603,7 @@
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -620,7 +620,7 @@
    "max_exceeded_pixels": 18,
    "max_exceeded_channels": 22,
    "mechanism": "localized refraction sampling ties; reference WebGPU also differs from WebGL2 at eight pixels",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -637,7 +637,7 @@
    "max_exceeded_pixels": 51,
    "max_exceeded_channels": 97,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -654,7 +654,7 @@
    "max_exceeded_pixels": 22,
    "max_exceeded_channels": 59,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -671,7 +671,7 @@
    "max_exceeded_pixels": 289,
    "max_exceeded_channels": 867,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -688,7 +688,7 @@
    "max_exceeded_pixels": 6,
    "max_exceeded_channels": 16,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -705,7 +705,7 @@
    "max_exceeded_pixels": 2,
    "max_exceeded_channels": 4,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -722,7 +722,7 @@
    "max_exceeded_pixels": 7,
    "max_exceeded_channels": 18,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -739,7 +739,7 @@
    "max_exceeded_pixels": 11,
    "max_exceeded_channels": 29,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -756,7 +756,7 @@
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -773,7 +773,7 @@
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 4,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -790,7 +790,7 @@
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -807,7 +807,7 @@
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
    "mechanism": "localized float32 rounding ties (corr(gold,cand)=1.0)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,

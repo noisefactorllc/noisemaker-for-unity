@@ -8,7 +8,7 @@
    "max_exceeded_pixels": 8,
    "max_exceeded_channels": 24,
    "mechanism": "Sparse volume-advection sample rounding ties.",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 128,
     "time": 0.25,
@@ -30,7 +30,7 @@
    "max_exceeded_pixels": 79,
    "max_exceeded_channels": 79,
    "mechanism": "Repeated exp and weighted-sum rounding accumulates over feedback frames.",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 128,
     "time": 0.25,
@@ -52,7 +52,7 @@
    "max_exceeded_pixels": 466,
    "max_exceeded_channels": 545,
    "mechanism": "A ring around the centre selects a neighboring colour texel at a truncation boundary.",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 128,
     "time": 0.25,
@@ -74,7 +74,7 @@
    "max_exceeded_pixels": 3,
    "max_exceeded_channels": 3,
    "mechanism": "Sparse channel displacement sampling rounding ties.",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 128,
     "time": 0.25,
@@ -96,7 +96,7 @@
    "max_exceeded_pixels": 5600,
    "max_exceeded_channels": 12300,
    "mechanism": "Identical seeded worm paths; CPU round-stroke coverage and premultiplied byte compositing differ from software Canvas.",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 128,
     "time": 0.25,
@@ -118,7 +118,7 @@
    "max_exceeded_pixels": 13,
    "max_exceeded_channels": 37,
    "mechanism": "Sparse wrap-resampling coordinate rounding ties.",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 128,
     "time": 0.25,
@@ -140,7 +140,7 @@
    "max_exceeded_pixels": 6,
    "max_exceeded_channels": 18,
    "mechanism": "Sparse scanline error threshold ties.",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 128,
     "time": 0.25,
@@ -162,7 +162,7 @@
    "max_exceeded_pixels": 730,
    "max_exceeded_channels": 910,
    "mechanism": "CPU hairline coverage and accumulated premultiplied byte blending differ from software Canvas.",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 128,
     "time": 0.25,
@@ -184,7 +184,7 @@
    "max_exceeded_pixels": 15,
    "max_exceeded_channels": 34,
    "mechanism": "Identical seeded hair path; accumulated premultiplied byte rounding differs on 15 covered pixels.",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 128,
     "time": 0.25,
@@ -206,7 +206,7 @@
    "max_exceeded_pixels": 8,
    "max_exceeded_channels": 8,
    "mechanism": "Sparse convolution accumulation rounding ties.",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 128,
     "time": 0.25,
@@ -228,7 +228,7 @@
    "max_exceeded_pixels": 11,
    "max_exceeded_channels": 19,
    "mechanism": "Gradient-derived UVs on image diagonals select neighboring input texels at a rounding boundary; Gradient already uses nm_atan2.",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 128,
     "time": 0.25,
@@ -250,7 +250,7 @@
    "max_exceeded_pixels": 12345,
    "max_exceeded_channels": 36130,
    "mechanism": "Hydraulic erosion droplet trajectory float32 integration tie.",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 128,
     "time": 0.25,
@@ -272,7 +272,7 @@
    "max_exceeded_pixels": 2473,
    "max_exceeded_channels": 6637,
    "mechanism": "Particle Lenia continuous-state convolution energy gradient amplifies cross-backend rounding.",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 128,
     "time": 0.25,
@@ -294,7 +294,7 @@
    "max_exceeded_pixels": 826,
    "max_exceeded_channels": 2270,
    "mechanism": "Slime-mold sensor steering feedback amplifies cross-backend rounding.",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 128,
     "time": 0.25,
@@ -316,7 +316,7 @@
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 1,
    "mechanism": "Sparse billboard raster coverage rounding ties.",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 128,
     "time": 0.25,
@@ -338,7 +338,7 @@
    "max_exceeded_pixels": 5,
    "max_exceeded_channels": 15,
    "mechanism": "Sparse Newton root-basin boundary classification ties.",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 128,
     "time": 0.25,

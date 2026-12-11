@@ -8,7 +8,7 @@
    "max_exceeded_pixels": 21,
    "max_exceeded_channels": 60,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -25,7 +25,7 @@
    "max_exceeded_pixels": 19,
    "max_exceeded_channels": 51,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -42,7 +42,7 @@
    "max_exceeded_pixels": 21,
    "max_exceeded_channels": 55,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -59,7 +59,7 @@
    "max_exceeded_pixels": 628,
    "max_exceeded_channels": 1869,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -76,7 +76,7 @@
    "max_exceeded_pixels": 78,
    "max_exceeded_channels": 232,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -93,7 +93,7 @@
    "max_exceeded_pixels": 2017,
    "max_exceeded_channels": 5952,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -110,7 +110,7 @@
    "max_exceeded_pixels": 133,
    "max_exceeded_channels": 393,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -127,7 +127,7 @@
    "max_exceeded_pixels": 621,
    "max_exceeded_channels": 1846,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -144,7 +144,7 @@
    "max_exceeded_pixels": 456,
    "max_exceeded_channels": 1365,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 0.996); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -161,7 +161,7 @@
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 1,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -178,7 +178,7 @@
    "max_exceeded_pixels": 3,
    "max_exceeded_channels": 5,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -195,7 +195,7 @@
    "max_exceeded_pixels": 1078,
    "max_exceeded_channels": 2575,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 0.996); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -212,7 +212,7 @@
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 1,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -229,7 +229,7 @@
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 1,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -246,7 +246,7 @@
    "max_exceeded_pixels": 43828,
    "max_exceeded_channels": 120518,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM -0.006 vs port-vs-webgl2 0.721); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -263,7 +263,7 @@
    "max_exceeded_pixels": 21433,
    "max_exceeded_channels": 59923,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.062 vs port-vs-webgl2 0.770); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -280,7 +280,7 @@
    "max_exceeded_pixels": 440,
    "max_exceeded_channels": 1102,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 0.985); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -297,7 +297,7 @@
    "max_exceeded_pixels": 52471,
    "max_exceeded_channels": 150452,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.033 vs port-vs-webgl2 0.346); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -314,7 +314,7 @@
    "max_exceeded_pixels": 41160,
    "max_exceeded_channels": 114809,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.006 vs port-vs-webgl2 0.685); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -331,7 +331,7 @@
    "max_exceeded_pixels": 48638,
    "max_exceeded_channels": 138745,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.011 vs port-vs-webgl2 0.493); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -348,7 +348,7 @@
    "max_exceeded_pixels": 37772,
    "max_exceeded_channels": 105545,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.021 vs port-vs-webgl2 0.708); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -365,7 +365,7 @@
    "max_exceeded_pixels": 57318,
    "max_exceeded_channels": 164230,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.047 vs port-vs-webgl2 0.277); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -382,7 +382,7 @@
    "max_exceeded_pixels": 54991,
    "max_exceeded_channels": 157740,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.055 vs port-vs-webgl2 0.355); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -399,7 +399,7 @@
    "max_exceeded_pixels": 45041,
    "max_exceeded_channels": 127883,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.043 vs port-vs-webgl2 0.562); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -416,7 +416,7 @@
    "max_exceeded_pixels": 5,
    "max_exceeded_channels": 8,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -438,7 +438,7 @@
     "frames": 60,
     "backend": "webgl2"
    },
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "reviewed_golden_sha256": "ee9f4908e0b8dc5d063af963902e4fcf8aaca394ab1235b4d4c28bffe1678832",
    "reviewed_candidate_sha256": "651b750fd9974a1cb16738145dde09170b76f7738827e039a0a552d251223045",
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the first measured state divergence sits in the flow update beyond the differing Perlin texels; the quantize case renders bit-exact and small-angle probes measure first-update agent positions at or near bit-exact, so the seeds are sub-ULP float32 differences in angle-dependent arithmetic that the warm frames amplify; both engines are self-deterministic"
@@ -455,7 +455,7 @@
     "frames": 60,
     "backend": "webgl2"
    },
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "reviewed_golden_sha256": "c2226a1e9445fef91e8db94738b58a63d483df8b33ff4c87a655bebc3f4d6257",
    "reviewed_candidate_sha256": "59ed2b3b6db02fd5035b533f78a45ba26b41c5a8ed857bf8342c2652e559b0a8",
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic; the WebGL2 golden of this chaotic 60-frame case is not byte-stable across browser and GPU builds (renders of two reference revisions matched byte for byte in one browser, while renders of the same pinned revision differed byte for byte across machines), so the pixel and channel counts are pinned to the divergence measured against the current pinned authority's golden render; the four affected texels are single-texel particle-edge blends (up to 88 of 255 on one channel at one edge texel), the native-size side-by-side captures show the same particle structure and placement, and the Metal candidate render is byte-identical across port revisions"
@@ -467,7 +467,7 @@
    "max_exceeded_pixels": 4,
    "max_exceeded_channels": 7,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -484,7 +484,7 @@
    "max_exceeded_pixels": 6,
    "max_exceeded_channels": 18,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -501,7 +501,7 @@
    "max_exceeded_pixels": 5,
    "max_exceeded_channels": 9,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -518,7 +518,7 @@
    "max_exceeded_pixels": 4,
    "max_exceeded_channels": 9,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -535,7 +535,7 @@
    "max_exceeded_pixels": 12,
    "max_exceeded_channels": 30,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -552,7 +552,7 @@
    "max_exceeded_pixels": 3,
    "max_exceeded_channels": 7,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -569,7 +569,7 @@
    "max_exceeded_pixels": 11,
    "max_exceeded_channels": 23,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -586,7 +586,7 @@
    "max_exceeded_pixels": 1280,
    "max_exceeded_channels": 3077,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 0.998); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -603,7 +603,7 @@
    "max_exceeded_pixels": 76,
    "max_exceeded_channels": 173,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -620,7 +620,7 @@
    "max_exceeded_pixels": 66,
    "max_exceeded_channels": 155,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -642,7 +642,7 @@
     "frames": 60,
     "backend": "webgl2"
    },
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "reviewed_golden_sha256": "cd2d7da20e78a74786ff423de6df2ba649d4ead8b29cc7b105cb2b7bd1ab5d6e",
    "reviewed_candidate_sha256": "a2be614f2d693469c20ae2aa8c727d0d5a3366c45341ed178a6675aeaccf9092",
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.461 vs port-vs-webgl2 0.801); both engines are self-deterministic"
@@ -654,7 +654,7 @@
    "max_exceeded_pixels": 14469,
    "max_exceeded_channels": 42111,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.043 vs port-vs-webgl2 0.486); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -671,7 +671,7 @@
    "max_exceeded_pixels": 14866,
    "max_exceeded_channels": 43322,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.045 vs port-vs-webgl2 0.271); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -688,7 +688,7 @@
    "max_exceeded_pixels": 14124,
    "max_exceeded_channels": 40791,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.049 vs port-vs-webgl2 0.498); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -705,7 +705,7 @@
    "max_exceeded_pixels": 5190,
    "max_exceeded_channels": 15140,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.013 vs port-vs-webgl2 0.624); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -722,7 +722,7 @@
    "max_exceeded_pixels": 14472,
    "max_exceeded_channels": 41865,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.188 vs port-vs-webgl2 0.430); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -739,7 +739,7 @@
    "max_exceeded_pixels": 18171,
    "max_exceeded_channels": 52689,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.067 vs port-vs-webgl2 0.308); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -756,7 +756,7 @@
    "max_exceeded_pixels": 13983,
    "max_exceeded_channels": 40504,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.049 vs port-vs-webgl2 0.499); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -773,7 +773,7 @@
    "max_exceeded_pixels": 15619,
    "max_exceeded_channels": 45542,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.060 vs port-vs-webgl2 0.383); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -790,7 +790,7 @@
    "max_exceeded_pixels": 523,
    "max_exceeded_channels": 1336,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 0.996); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -807,7 +807,7 @@
    "max_exceeded_pixels": 1128,
    "max_exceeded_channels": 2843,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 0.992); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -824,7 +824,7 @@
    "max_exceeded_pixels": 610,
    "max_exceeded_channels": 1524,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 0.997); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -841,7 +841,7 @@
    "max_exceeded_pixels": 2903,
    "max_exceeded_channels": 7592,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 0.972); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -858,7 +858,7 @@
    "max_exceeded_pixels": 1586,
    "max_exceeded_channels": 4045,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 0.986); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -875,7 +875,7 @@
    "max_exceeded_pixels": 19845,
    "max_exceeded_channels": 55490,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.009 vs port-vs-webgl2 0.764); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -892,7 +892,7 @@
    "max_exceeded_pixels": 2227,
    "max_exceeded_channels": 5723,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 0.981); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -909,7 +909,7 @@
    "max_exceeded_pixels": 2757,
    "max_exceeded_channels": 7081,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 0.966); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -926,7 +926,7 @@
    "max_exceeded_pixels": 46151,
    "max_exceeded_channels": 133579,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.016 vs port-vs-webgl2 0.011); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -943,7 +943,7 @@
    "max_exceeded_pixels": 4489,
    "max_exceeded_channels": 12204,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.012 vs port-vs-webgl2 0.947); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -960,7 +960,7 @@
    "max_exceeded_pixels": 1236,
    "max_exceeded_channels": 3253,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 0.990); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -977,7 +977,7 @@
    "max_exceeded_pixels": 1195,
    "max_exceeded_channels": 1869,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 0.989); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -994,7 +994,7 @@
    "max_exceeded_pixels": 40265,
    "max_exceeded_channels": 111675,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.086 vs port-vs-webgl2 0.595); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -1011,7 +1011,7 @@
    "max_exceeded_pixels": 38262,
    "max_exceeded_channels": 105608,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.092 vs port-vs-webgl2 0.632); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -1028,7 +1028,7 @@
    "max_exceeded_pixels": 35071,
    "max_exceeded_channels": 96515,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.107 vs port-vs-webgl2 0.658); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -1045,7 +1045,7 @@
    "max_exceeded_pixels": 38818,
    "max_exceeded_channels": 107311,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.092 vs port-vs-webgl2 0.628); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -1062,7 +1062,7 @@
    "max_exceeded_pixels": 49008,
    "max_exceeded_channels": 136245,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.102 vs port-vs-webgl2 0.540); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -1079,7 +1079,7 @@
    "max_exceeded_pixels": 54449,
    "max_exceeded_channels": 151292,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.063 vs port-vs-webgl2 0.470); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -1096,7 +1096,7 @@
    "max_exceeded_pixels": 55464,
    "max_exceeded_channels": 153939,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM 0.084 vs port-vs-webgl2 0.343); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -1113,7 +1113,7 @@
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -1130,7 +1130,7 @@
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
    "mechanism": "float32 agent-simulation divergence over the 60 warm frames; the reference's own backends diverge at the same magnitude (webgpu-vs-webgl2 SSIM n/a vs port-vs-webgl2 1.000); both engines are self-deterministic",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,

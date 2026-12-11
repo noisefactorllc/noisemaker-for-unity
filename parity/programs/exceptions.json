@@ -7,7 +7,7 @@
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 4,
    "mechanism": "Sparse float32 screen-space-derivative tie at one points-billboard sprite pixel; cross-GPU Metal-vs-ANGLE transcendental class. Re-measured against reference 3f5775c6 (heightGrid Z mapping changed upstream).",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -23,7 +23,7 @@
    "max_exceeded_pixels": 2,
    "max_exceeded_channels": 6,
    "mechanism": "Sine tone-curve and pow specular amplification of ~1-ULP float32 transcendental differences at two sparse pixels after compile-time Noise type selection.",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -38,7 +38,7 @@
    "ssim_min": 0.9999991327,
    "max_exceeded_pixels": 2,
    "max_exceeded_channels": 5,
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -54,7 +54,7 @@
    "max_exceeded_pixels": 3,
    "max_exceeded_channels": 7,
    "mechanism": "Sparse float32 mirror-edge sampling tie; cross-GPU Metal-vs-ANGLE transcendental class. Re-measured against reference 3f5775c6 (uv chain via precomputed aspectInv/invFullResolution moved the tied pixels).",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,

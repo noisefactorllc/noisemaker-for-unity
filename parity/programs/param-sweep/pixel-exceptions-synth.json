@@ -8,7 +8,7 @@
    "max_exceeded_pixels": 62,
    "max_exceeded_channels": 186,
    "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -25,7 +25,7 @@
    "max_exceeded_pixels": 170,
    "max_exceeded_channels": 510,
    "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -42,7 +42,7 @@
    "max_exceeded_pixels": 472,
    "max_exceeded_channels": 1416,
    "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 470 pixels (SSIM 0.989686)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -59,7 +59,7 @@
    "max_exceeded_pixels": 82,
    "max_exceeded_channels": 246,
    "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 84 pixels (SSIM 0.998728)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -76,7 +76,7 @@
    "max_exceeded_pixels": 116,
    "max_exceeded_channels": 348,
    "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 141 pixels (SSIM 0.997895)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -93,7 +93,7 @@
    "max_exceeded_pixels": 114,
    "max_exceeded_channels": 342,
    "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -110,7 +110,7 @@
    "max_exceeded_pixels": 108,
    "max_exceeded_channels": 324,
    "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -127,7 +127,7 @@
    "max_exceeded_pixels": 232,
    "max_exceeded_channels": 696,
    "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -144,7 +144,7 @@
    "max_exceeded_pixels": 96,
    "max_exceeded_channels": 288,
    "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -161,7 +161,7 @@
    "max_exceeded_pixels": 4,
    "max_exceeded_channels": 12,
    "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -178,7 +178,7 @@
    "max_exceeded_pixels": 208,
    "max_exceeded_channels": 624,
    "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -195,7 +195,7 @@
    "max_exceeded_pixels": 86,
    "max_exceeded_channels": 258,
    "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -212,7 +212,7 @@
    "max_exceeded_pixels": 4,
    "max_exceeded_channels": 12,
    "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -229,7 +229,7 @@
    "max_exceeded_pixels": 80,
    "max_exceeded_channels": 240,
    "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -246,7 +246,7 @@
    "max_exceeded_pixels": 4,
    "max_exceeded_channels": 12,
    "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -263,7 +263,7 @@
    "max_exceeded_pixels": 212,
    "max_exceeded_channels": 636,
    "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 230 pixels (SSIM 0.996227)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -280,7 +280,7 @@
    "max_exceeded_pixels": 202,
    "max_exceeded_channels": 606,
    "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 216 pixels (SSIM 0.996571)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -297,7 +297,7 @@
    "max_exceeded_pixels": 341,
    "max_exceeded_channels": 1023,
    "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -314,7 +314,7 @@
    "max_exceeded_pixels": 157,
    "max_exceeded_channels": 471,
    "mechanism": "Newton root-basin boundary sensitivity to float32 product rounding: precise df64 product materialization on Metal changes the measured WebGL2 parity pattern at this parameter value",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -331,7 +331,7 @@
    "max_exceeded_pixels": 112,
    "max_exceeded_channels": 336,
    "mechanism": "df64 intermediate rounding and Newton basin sensitivity: precise HLSL reduced Unity/WebGL2 differences from 124 to 112 pixels and removed the four previous Unity-only outliers; WebGL2/WebGPU differ at 140 pixels, overlapping 108 of the remaining 112, with four symmetric center-basin pixels unique to Unity; both reference backends repeat byte-identically",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,
@@ -348,7 +348,7 @@
    "max_exceeded_pixels": 118,
    "max_exceeded_channels": 354,
    "mechanism": "fractal boundary float32 sensitivity; reference WebGPU differs from WebGL2 at 150 pixels (SSIM 0.996911)",
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 256,
     "time": 0.25,

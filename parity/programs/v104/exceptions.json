@@ -6,7 +6,7 @@
    "ssim_min": 0.999999,
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 3,
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 127,
     "time": 0.25,
@@ -21,7 +21,7 @@
    "ssim_min": 0.999999,
    "max_exceeded_pixels": 1,
    "max_exceeded_channels": 1,
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 127,
     "time": 0.25,
@@ -36,7 +36,7 @@
    "ssim_min": 0.999999,
    "max_exceeded_pixels": 4,
    "max_exceeded_channels": 4,
-   "authority": "0c96a71abdf2808309865741390d8dec71b87ba4",
+   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
    "protocol": {
     "size": 127,
     "time": 0.25,
