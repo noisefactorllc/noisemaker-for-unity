@@ -50,8 +50,6 @@ if { [ -n "${NM_SHARD_COUNT:-}" ] && [ -z "${NM_SHARD_INDEX:-}" ]; } \
 fi
 
 want_suite() { # want_suite <name>: 0 when this invocation runs <name>
-  # The shard split comes first: it applies to the full suite set, so an unset
-  # NM_CHANGED_FILES must not route every shard to every suite.
   local ord
   if [ -n "${NM_SHARD_COUNT:-}" ]; then
     case "$1" in

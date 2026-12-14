@@ -1,11 +1,3 @@
-"""Suite selection in scripts/test: sharding must apply without NM_CHANGED_FILES.
-
-The engine-free entrypoint splits its five suites across NM_SHARD_COUNT
-invocations unless NM_CHANGED_FILES narrows the set. When NM_CHANGED_FILES is
-unset, the shard split is the only selection, so every shard must still run
-its own subset instead of the whole suite set.
-"""
-
 import os
 import re
 import subprocess
