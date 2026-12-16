@@ -71,6 +71,34 @@ def compare (ref_path, cand_path, name, ignore=frozenset(("id", "source"))):
     return None
 
 
+def load_batch(path):
+    """Return <reference>\\t<candidate>\\t<name> rows; reject malformed or empty batches.
+
+    The batch form is the gate's program list, so it must never silently compare
+    fewer programs than the caller intended: a row that does not carry exactly
+    three non-empty fields, or a batch with no rows at all, is a configuration
+    error rather than a clean run.
+    """
+    try:
+        lines = open(path).read().splitlines()
+    except OSError as e:
+        raise ValueError(f"cannot read batch file ({e})")
+    rows = []
+    for number, line in enumerate(lines, 1):
+        if not line.strip():
+            continue
+        fields = line.split("\t")
+        if len(fields) != 3 or not all(field.strip() for field in fields):
+            raise ValueError(
+                f"invalid batch row {path}:{number}: "
+                "expected <reference.json>\\t<candidate.json>\\t<name>"
+            )
+        rows.append(tuple(fields))
+    if not rows:
+        raise ValueError(f"batch file has no program rows: {path}")
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("reference", nargs="?")
@@ -87,7 +115,11 @@ def main():
     ignore = frozenset(x for x in args.ignore.split(",") if x)
 
     if args.batch:
-        rows = [l.split("\t") for l in open(args.batch).read().splitlines() if l.strip()]
+        try:
+            rows = load_batch(args.batch)
+        except ValueError as exc:
+            print(f"graph-diff: {exc}", file=sys.stderr)
+            sys.exit(2)
         results = []
         bad = 0
         for ref_path, cand_path, name in rows:
@@ -103,6 +135,11 @@ def main():
                     f.write(f"{name}\t{status}\t{msg.replace(chr(10), ' | ')}\n")
         print(f"graph parity: {len(rows) - bad} graph-clean, {bad} FAIL/missing, of {len(rows)} programs")
         sys.exit(1 if bad else 0)
+
+    if not args.reference or not args.candidate:
+        print("usage: graph-diff.py <reference.json> <candidate.json> [--name NAME] "
+              "[--ignore k,k] | --batch <programs.tsv> [--results <tsv>]", file=sys.stderr)
+        sys.exit(2)
 
     name = args.name or args.candidate
     msg = compare(args.reference, args.candidate, name, ignore)
