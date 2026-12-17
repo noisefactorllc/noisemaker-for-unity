@@ -186,7 +186,7 @@ float4 frag_mncaFb(NMVaryings i) : SV_Target
 
     // Initialize when reset button pressed or when buffer is completely empty.
     if (resetState_ || bufferIsEmpty) {
-        float r = mnca_random(uv + float2((float)seed_, (float)seed_));
+        float r = nm_hash_to_unorm(nm_cell_hash2((int2)fragCoord, nm_seed_u32(seed_)));
         float alive = step(0.5, r);
         return float4(alive, alive, alive, 1.0);
     }

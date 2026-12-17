@@ -69,6 +69,16 @@ namespace Noisemaker.Hlsl.Compiler
         EOF
     }
 
+    // Source coordinates of the consumed text: a token's lexeme can omit
+    // delimiters or whitespace, so these are tracked separately from Line/Col.
+    public sealed class TokenPosition
+    {
+        public int Line { get; set; }
+        public int Column { get; set; }
+        public int Start { get; set; }
+        public int End { get; set; }
+    }
+
     public sealed class Token
     {
         public TokenType Type { get; }
@@ -77,6 +87,7 @@ namespace Noisemaker.Hlsl.Compiler
         public int Col { get; }
         public object RawLine { get; }
         public object RawCol { get; }
+        public TokenPosition Position { get; }
 
         public Token(TokenType type, string lexeme, int line, int col)
         {
@@ -86,6 +97,17 @@ namespace Noisemaker.Hlsl.Compiler
             Col = col;
             RawLine = line;
             RawCol = col;
+        }
+
+        public Token(TokenType type, string lexeme, int line, int col, TokenPosition position)
+        {
+            Type = type;
+            Lexeme = lexeme;
+            Line = line;
+            Col = col;
+            RawLine = line;
+            RawCol = col;
+            Position = position;
         }
 
         public Token(TokenType type, string lexeme, object rawLine, object rawCol)

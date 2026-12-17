@@ -69,12 +69,23 @@ float nm_warp_smoothlerp(float x, float a, float b)
 //   return dot(gradient, dist);
 // (prng -> nm_prng; .r is the .x component of the returned float3.)
 // -----------------------------------------------------------------------------
-float nm_warp_grid(float2 st, float2 cell, float t)
+uint nm_warp_lattice_fold(int v)
 {
-    float angle = nm_prng(float3(cell, 1.0)).r * WARP_TAU;
+    return (uint)(v >= 0 ? v * 2 : -v * 2 + 1);
+}
+
+float nm_warp_cell_gradient_random(int2 cell)
+{
+    uint3 r = nm_pcg3d(uint3(nm_warp_lattice_fold(cell.x), nm_warp_lattice_fold(cell.y), 2u));
+    return float(r.x) / 4294967295.0;
+}
+
+float nm_warp_grid(float2 st, int2 cell, float t)
+{
+    float angle = nm_warp_cell_gradient_random(cell) * WARP_TAU;
     angle = angle + t * WARP_TAU * (float)speed;
     float2 gradient = float2(cos(angle), sin(angle));
-    float2 dist = st - cell;
+    float2 dist = st - float2(cell);
     return dot(gradient, dist);
 }
 
@@ -94,14 +105,14 @@ float nm_warp_grid(float2 st, float2 cell, float t)
 float nm_warp_perlinNoise(float2 st_in, float2 noiseScale, float t)
 {
     float2 st = st_in * noiseScale;
-    float2 cell = floor(st);
+    int2 cell = (int2)floor(st);
     float tl = nm_warp_grid(st, cell, t);
-    float tr = nm_warp_grid(st, float2(cell.x + 1.0, cell.y), t);
-    float bl = nm_warp_grid(st, float2(cell.x, cell.y + 1.0), t);
-    float br = nm_warp_grid(st, cell + 1.0, t);
-    float upper = nm_warp_smoothlerp(st.x - cell.x, tl, tr);
-    float lower = nm_warp_smoothlerp(st.x - cell.x, bl, br);
-    float val = nm_warp_smoothlerp(st.y - cell.y, upper, lower);
+    float tr = nm_warp_grid(st, cell + int2(1, 0), t);
+    float bl = nm_warp_grid(st, cell + int2(0, 1), t);
+    float br = nm_warp_grid(st, cell + int2(1, 1), t);
+    float upper = nm_warp_smoothlerp(st.x - (float)cell.x, tl, tr);
+    float lower = nm_warp_smoothlerp(st.x - (float)cell.x, bl, br);
+    float val = nm_warp_smoothlerp(st.y - (float)cell.y, upper, lower);
     return val * 0.5 + 0.5;
 }
 

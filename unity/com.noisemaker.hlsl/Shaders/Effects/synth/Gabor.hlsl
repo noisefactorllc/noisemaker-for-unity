@@ -61,15 +61,13 @@ uint3 nmgb_pcg(uint3 seed_in)
 
 // ---- prng (fold variant; divisor 4294967295.0 = f32(0xffffffffu)) -----------
 // (uint3)p is float->uint truncation toward zero (NOT asuint).
-float3 nmgb_prng(float3 p0)
+float3 nmgb_prng_i32(int3 p0)
 {
-    float3 p = p0;
-    // Select per component, like the WGSL select(): a software rasterizer
-    // builds each float ternary as a branch, and loops of them build for minutes.
-    float3 t = step(0.0, p); // greaterThanEqual(p, vec3(0.0)) as a 0/1 mask
-    p = (-p * 2.0 + 1.0) * (1.0 - t) + (p * 2.0) * t;
-    uint3 u = nmgb_pcg((uint3)p);
-    return float3(u) / 4294967295.0;
+    uint3 folded = uint3(
+        p0.x >= 0 ? (uint)p0.x * 2u : (uint)(-p0.x) * 2u + 1u,
+        p0.y >= 0 ? (uint)p0.y * 2u : (uint)(-p0.y) * 2u + 1u,
+        p0.z >= 0 ? (uint)p0.z * 2u : (uint)(-p0.z) * 2u + 1u);
+    return float3(nm_pcg3d(folded)) / 4294967295.0;
 }
 
 // ---- map(v,inMin,inMax,outMin,outMax) — affine remap, verbatim --------------
@@ -80,9 +78,10 @@ float nmgb_map(float value, float inMin, float inMax, float outMin, float outMax
 
 // ---- gaborNoise: sum Gabor kernels from the 3x3 cell neighborhood -----------
 float nmgb_gaborNoise(float2 st, float freq, float sigma, float baseAngle,
-                      float iso, int impulses, float t, float sd)
+                      float iso, int impulses, float t, int seedO)
 {
     float2 cell = floor(st);
+    int2 cellI = (int2)cell;
     float2 fr = frac(st);
     float sum = 0.0;
 
@@ -93,15 +92,15 @@ float nmgb_gaborNoise(float2 st, float freq, float sigma, float baseAngle,
         for (int dx = -1; dx <= 1; dx = dx + 1)
         {
             float2 neighbor = float2((float)dx, (float)dy);
-            float2 cellId = cell + neighbor;
+            int2 cellId = cellI + int2(dx, dy);
 
             [loop]
             for (int k = 0; k < 8; k = k + 1)
             {
                 if (k >= impulses) { break; }
 
-                float3 r1 = nmgb_prng(float3(cellId, sd + (float)k * 7.0));
-                float3 r2 = nmgb_prng(float3(sd + (float)k * 13.0, cellId));
+                float3 r1 = nmgb_prng_i32(int3(cellId, seedO + k * 7));
+                float3 r2 = nmgb_prng_i32(int3(seedO + k * 13, cellId));
 
                 float2 impulsePos = r1.xy;
                 impulsePos = impulsePos + float2(sin(t + r2.x * NMGB_TAU),
@@ -146,10 +145,12 @@ float4 nm_gabor(float2 globalCoord, float2 fullRes, float timeVal)
 
     float2 p = st * freq;
 
-    // Fractal octave summation
+    int seedI = (int)seed;
+    // Fractal octave summation. Centered per-octave kernels with an RMS weight
+    // norm keep the summed distribution's spread constant across octave counts.
     float value = 0.0;
     float amplitude = 1.0;
-    float totalAmp = 0.0;
+    float weightNormAcc = 0.0;
     float2 pOct = p;
 
     [loop]
@@ -161,12 +162,12 @@ float4 nm_gabor(float2 globalCoord, float2 fullRes, float timeVal)
         float fi = (float)i;
         value = value + amplitude * nmgb_gaborNoise(pOct, octFreq, octSigma,
                                                     baseAngle, iso, impulses,
-                                                    t + fi * 3.7, seed + fi * 17.0);
-        totalAmp = totalAmp + amplitude;
+                                                    t + fi * 3.7, seedI + i * 17);
+        weightNormAcc = weightNormAcc + amplitude * amplitude;
         amplitude = amplitude * 0.5;
         pOct = pOct * 2.0;
     }
-    value = value / totalAmp;
+    value = value / sqrt(max(weightNormAcc, 1e-12));
 
     float n = 1.0 / (1.0 + exp(-value * 3.0));
     return float4(float3(n, n, n), 1.0);

@@ -110,21 +110,19 @@ uint3 nmg_pcg(uint3 seed_in)
 
 // ---- prng (fold variant A; divisor 4294967295.0 = float(0xffffffffu)) -------
 // (uint3)p is float->uint truncation toward zero (NOT asuint).
-float3 nmg_prng(float3 p0)
+float3 nmg_prng_i32(int3 p0)
 {
-    float3 p = p0;
-    // Select per component, like the WGSL select(): a software rasterizer
-    // builds each float ternary as a branch, and loops of them build for minutes.
-    float3 t = step(0.0, p); // greaterThanEqual(p, vec3(0.0)) as a 0/1 mask
-    p = (-p * 2.0 + 1.0) * (1.0 - t) + (p * 2.0) * t;
-    uint3 u = nmg_pcg((uint3)p);
-    return float3(u) / 4294967295.0;
+    uint3 folded = uint3(
+        p0.x >= 0 ? (uint)p0.x * 2u : (uint)(-p0.x) * 2u + 1u,
+        p0.y >= 0 ? (uint)p0.y * 2u : (uint)(-p0.y) * 2u + 1u,
+        p0.z >= 0 ? (uint)p0.z * 2u : (uint)(-p0.z) * 2u + 1u);
+    return float3(nm_pcg3d(folded)) / 4294967295.0;
 }
 
 // ---- hash2D: prng(vec3(p, f32(seed))).x -------------------------------------
-float nmg_hash2D(float2 p)
+float nmg_hash2D(int2 p)
 {
-    return nmg_prng(float3(p, (float)seed)).x;
+    return nmg_prng_i32(int3(p, seed)).x;
 }
 
 // ---- valueNoise (2D bilerp of hashed lattice with smoothstep weights) -------
@@ -134,10 +132,11 @@ float nmg_valueNoise(float2 p)
     float2 f = frac(p);
     float2 u = f * f * (3.0 - 2.0 * f);
 
-    float a = nmg_hash2D(i);
-    float b = nmg_hash2D(i + float2(1.0, 0.0));
-    float c = nmg_hash2D(i + float2(0.0, 1.0));
-    float d = nmg_hash2D(i + float2(1.0, 1.0));
+    int2 cell = (int2)i;
+    float a = nmg_hash2D(cell);
+    float b = nmg_hash2D(cell + int2(1, 0));
+    float c = nmg_hash2D(cell + int2(0, 1));
+    float d = nmg_hash2D(cell + int2(1, 1));
 
     return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
 }

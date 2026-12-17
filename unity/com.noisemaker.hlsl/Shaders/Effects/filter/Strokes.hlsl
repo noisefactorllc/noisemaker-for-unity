@@ -15,30 +15,33 @@ float sharpness;
 
 static const int NM_STROKES_MAX_TAPS = 24;
 
-float nm_strokes_hash12(float2 p)
+float nm_strokes_hash12(int2 cell, uint salt)
 {
-    precise float3 p3 = frac(p.xyx * 0.1031);
-    p3 += dot(p3, p3.yzx + 33.33);
-    precise float result = frac((p3.x + p3.y) * p3.z);
-    return result;
+    uint3 folded = uint3(
+        (uint)(cell.x >= 0 ? cell.x * 2 : -cell.x * 2 + 1),
+        (uint)(cell.y >= 0 ? cell.y * 2 : -cell.y * 2 + 1),
+        salt);
+    return nm_hash_to_unorm(nm_pcg3d(folded).x);
 }
 
 float nm_strokes_valueNoise2(float2 p)
 {
-    float2 cell = floor(p);
+    int2 cell = (int2)floor(p);
     float2 f = frac(p);
     precise float2 u = f * f * (3.0 - 2.0 * f);
-    precise float result = lerp(lerp(nm_strokes_hash12(cell), nm_strokes_hash12(cell + float2(1.0, 0.0)), u.x),
-                                lerp(nm_strokes_hash12(cell + float2(0.0, 1.0)), nm_strokes_hash12(cell + 1.0), u.x), u.y);
+    precise float result = lerp(lerp(nm_strokes_hash12(cell, 0u), nm_strokes_hash12(cell + int2(1, 0), 0u), u.x),
+                                lerp(nm_strokes_hash12(cell + int2(0, 1), 0u), nm_strokes_hash12(cell + int2(1, 1), 0u), u.x), u.y);
     return result;
 }
 
-float2 nm_strokes_hash22(float2 p)
+float2 nm_strokes_hash22(int2 cell, uint salt)
 {
-    precise float3 p3 = frac(p.xyx * float3(0.1031, 0.1030, 0.0973));
-    p3 += dot(p3, p3.yzx + 33.33);
-    precise float2 result = frac((p3.xx + p3.yz) * p3.zy);
-    return result;
+    uint3 folded = uint3(
+        (uint)(cell.x >= 0 ? cell.x * 2 : -cell.x * 2 + 1),
+        (uint)(cell.y >= 0 ? cell.y * 2 : -cell.y * 2 + 1),
+        salt);
+    uint3 hashed = nm_pcg3d(folded);
+    return float2(nm_hash_to_unorm(hashed.y), nm_hash_to_unorm(hashed.z));
 }
 
 float nm_strokes_lum(float3 c) { precise float result = dot(c, float3(0.2126, 0.7152, 0.0722)); return result; }
@@ -114,18 +117,18 @@ float4 nm_strokes_brushField(float2 uv, float2 gc, float2 dirUnit, float runBase
         for (int cx = -1; cx <= 1; cx++)
         {
             float2 cell = baseCell + float2(cx, cy);
-            float2 jitter = nm_strokes_hash22(cell + 17.3) - 0.5;
+            float2 jitter = nm_strokes_hash22((int2)cell, asuint(17.3)) - 0.5;
             float2 center = (cell + 0.5 + jitter * float2(0.56, 0.40)) * spacing;
             float2 delta = oriented - center;
-            float angle = (nm_strokes_hash12(cell + 29.1) - 0.5) * 0.34;
+            float angle = (nm_strokes_hash12((int2)cell, asuint(29.1)) - 0.5) * 0.34;
             float co = cos(angle);
             float si = sin(angle);
             float2 local = float2(co * delta.x + si * delta.y, -si * delta.x + co * delta.y);
-            float halfLength = runBase * (0.35 + 0.18 * nm_strokes_hash12(cell + 43.7));
-            float halfWidth = 1.4 + 1.2 * nm_strokes_hash12(cell + 71.9);
+            float halfLength = runBase * (0.35 + 0.18 * nm_strokes_hash12((int2)cell, asuint(43.7)));
+            float halfWidth = 1.4 + 1.2 * nm_strokes_hash12((int2)cell, asuint(71.9));
             float capsule = length(float2(max(abs(local.x) - halfLength, 0.0), local.y)) - halfWidth;
             float body = 1.0 - smoothstep(-1.35, 1.35, capsule);
-            float bristle = 0.78 + 0.22 * (0.5 + 0.5 * sin(local.y * 5.2 + nm_strokes_hash12(cell + 97.3) * 6.2831853));
+            float bristle = 0.78 + 0.22 * (0.5 + 0.5 * sin(local.y * 5.2 + nm_strokes_hash12((int2)cell, asuint(97.3)) * 6.2831853));
             precise float mark = body * bristle;
             float2 centerGlobal = dirUnit * center.x + across * center.y;
             float2 centerUV = uv + (centerGlobal - gc) / float2(w, h);
@@ -139,11 +142,12 @@ float4 nm_strokes_brushField(float2 uv, float2 gc, float2 dirUnit, float runBase
     return float4(pigment, clamp(field, 0.0, 1.0));
 }
 
-float2 nm_strokes_sprayJitter(float2 gc, float tap)
+float2 nm_strokes_sprayJitter(int2 cell, int tap)
 {
-    float2 p = gc / 7.0;
-    return float2(nm_strokes_valueNoise2(p + float2(tap * 0.73, 7.0)),
-                  nm_strokes_valueNoise2(p + float2(11.0, tap * 0.79) + 37.1)) - 0.5;
+    float2 p = float2(cell) / 7.0;
+    float ft = (float)tap;
+    return float2(nm_strokes_valueNoise2(p + float2(ft * 0.73, 7.0)),
+                  nm_strokes_valueNoise2(p + float2(11.0, ft * 0.79) + 37.1)) - 0.5;
 }
 
 float4 nm_strokes_smear(float2 uv, float2 gc, float2 dirUnit, float L, float jitterPx)
@@ -163,8 +167,8 @@ float4 nm_strokes_smear(float2 uv, float2 gc, float2 dirUnit, float L, float jit
         float2 jn = 0.0;
         if (jitterPx > 0.0)
         {
-            jp = nm_strokes_sprayJitter(gc, fi) * jitterPx;
-            jn = nm_strokes_sprayJitter(gc + 31.7, -fi) * jitterPx;
+            jp = nm_strokes_sprayJitter((int2)floor(gc), (int)fi) * jitterPx;
+            jn = nm_strokes_sprayJitter((int2)floor(gc + 31.7), -(int)fi) * jitterPx;
         }
         precise float2 sampP = uv + (dirUnit * fi) * px + jp * px;
         precise float2 sampN = uv - (dirUnit * fi) * px + jn * px;

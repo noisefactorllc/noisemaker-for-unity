@@ -1065,14 +1065,14 @@ namespace CompilerContractTests
                         "source coordinates after a multiline function token",
                         "() => (1\n + 2), @",
                         "L001",
-                        "Unexpected character '@' at line 1 col 17",
+                        "Unexpected character '@' at line 2 col 8",
                         2, 8, 16, 17
                     ),
                     (
                         "source coordinates after an escaped LF in a string",
                         "\"a\\\nb\" @",
                         "L001",
-                        "Unexpected character '@' at line 1 col 8",
+                        "Unexpected character '@' at line 2 col 4",
                         2, 4, 7, 8
                     )
                 };

@@ -130,19 +130,19 @@ float nmc_fbmSimplex3D(float3 p)
     float sum    = 0.0;
     float amp    = 1.0;
     float freq   = 1.0;
-    float maxAmp = 0.0;
+    float weightNormAcc = 0.0;
 
     [loop]
     for (int i = 0; i < OCTAVES; i = i + 1)
     {
         float n  = nmc_simplex3D(p * freq);
         sum      = sum + n * amp;
-        maxAmp   = maxAmp + amp;
+        weightNormAcc = weightNormAcc + amp * amp;
         freq     = freq * 2.0;
         amp      = amp * 0.5;
     }
 
-    return sum / maxAmp;
+    return sum / sqrt(max(weightNormAcc, 1e-12));
 }
 
 // ============================================================================
@@ -207,8 +207,16 @@ float4 nm_curl(float2 globalCoord)
     float2 centered = (uv - 0.5) * float2(aspect, 1.0);
     float3 p        = float3(centered * (21.0 - scale), 0.5);
 
+    // Section 12.5: ridges folds the sampling domain, not the field values, so
+    // the ridged variant keeps the unridged value distribution across seeds.
+    float3 pd = p;
+    if (RIDGES > 0)
+    {
+        pd.xy = floor(p.xy) + (1.0 - abs(2.0 * frac(p.xy) - 1.0));
+    }
+
     // Compute 3D curl noise
-    float3 curlV = nmc_curlNoise3D(p);
+    float3 curlV = nmc_curlNoise3D(pd);
 
     // Smooth compression to [0, 1]
     float3 curlNorm = tanh(curlV * intensity) * 0.5 + 0.5;
@@ -242,12 +250,6 @@ float4 nm_curl(float2 globalCoord)
         float3 curlCentered = curlNorm * 2.0 - 1.0; // back to [-1, 1]
         float  mag          = length(curlCentered);
         color = float3(mag, mag, mag);
-    }
-
-    [branch]
-    if (RIDGES > 0)
-    {
-        color = 1.0 - abs(color * 2.0 - 1.0);
     }
 
     return float4(color, 1.0);

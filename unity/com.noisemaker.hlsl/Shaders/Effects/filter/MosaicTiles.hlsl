@@ -13,18 +13,22 @@ float gapFill;
 float3 backgroundColor;
 float seed;
 
-float nm_mosaic_tiles_hash12(float2 p)
+float nm_mosaic_tiles_hash12(int2 cell)
 {
-    float3 p3 = frac(p.xyx * 0.1031);
-    p3 = p3 + dot(p3, p3.yzx + float3(33.33, 33.33, 33.33));
-    return frac((p3.x + p3.y) * p3.z);
+    uint3 folded = uint3(
+        (uint)(cell.x >= 0 ? cell.x * 2 : -cell.x * 2 + 1),
+        (uint)(cell.y >= 0 ? cell.y * 2 : -cell.y * 2 + 1),
+        0u);
+    return (float)nm_pcg3d(folded).x / (float)0xffffffffu;
 }
 
-float2 nm_mosaic_tiles_hash22(float2 p)
+float2 nm_mosaic_tiles_hash22(int2 cell)
 {
-    float3 p3 = frac(p.xyx * float3(0.1031, 0.1030, 0.0973));
-    p3 = p3 + dot(p3, p3.yzx + float3(33.33, 33.33, 33.33));
-    return frac((p3.xx + p3.yz) * p3.zy);
+    uint3 folded = uint3(
+        (uint)(cell.x >= 0 ? cell.x * 2 : -cell.x * 2 + 1),
+        (uint)(cell.y >= 0 ? cell.y * 2 : -cell.y * 2 + 1),
+        0u);
+    return float2(nm_pcg3d(folded).xy) / 4294967295.0;
 }
 
 float nm_mosaic_tiles_vnoise(float2 p)
@@ -33,8 +37,8 @@ float nm_mosaic_tiles_vnoise(float2 p)
     float2 f = frac(p);
     float2 u = f * f * (3.0 - 2.0 * f);
     return lerp(
-        lerp(nm_mosaic_tiles_hash12(ip), nm_mosaic_tiles_hash12(ip + float2(1.0, 0.0)), u.x),
-        lerp(nm_mosaic_tiles_hash12(ip + float2(0.0, 1.0)), nm_mosaic_tiles_hash12(ip + float2(1.0, 1.0)), u.x),
+        lerp(nm_mosaic_tiles_hash12((int2)ip), nm_mosaic_tiles_hash12((int2)ip + int2(1, 0)), u.x),
+        lerp(nm_mosaic_tiles_hash12((int2)ip + int2(0, 1)), nm_mosaic_tiles_hash12((int2)ip + int2(1, 1)), u.x),
         u.y);
 }
 
@@ -113,7 +117,7 @@ float4 nm_mosaic_tiles(Texture2D tex, SamplerState ss, float2 pos)
         float gapWidthPx = groutWidth / 100.0 * tileSize;
         float gapAA = 1.25;
         float gapMask = 1.0 - smoothstep(gapWidthPx * 0.5 - gapAA, gapWidthPx * 0.5 + gapAA, edgeDistPx);
-        float2 offsetPx = (nm_mosaic_tiles_hash22(cellId + seedF * 101.7) - 0.5) * 2.0 * (maxOffset / 100.0) * tileSize;
+        float2 offsetPx = (nm_mosaic_tiles_hash22((int2)cellId + int2((int)seed * 101, (int)seed * 137)) - 0.5) * 2.0 * (maxOffset / 100.0) * tileSize;
         float2 cellCenterGc = (cellId + float2(0.5, 0.5)) * tileSize;
         float2 shiftedGc = cellCenterGc + offsetPx;
         float2 shiftedUV = clamp((shiftedGc - tileOffset) / texSize, float2(0.0, 0.0), float2(1.0, 1.0));

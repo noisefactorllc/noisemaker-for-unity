@@ -9,11 +9,12 @@ float blurDistance;
 
 static const int NM_DIRECTIONAL_BLUR_TAPS = 32;
 
-float nm_directional_blur_hash12(float2 p)
+// Integer lattice hash: the cell index and salt enter the PCG fold, so
+// backends agree bit-for-bit and negative cells stay unique.
+float nm_directional_blur_cell_hash2(int2 cell, uint salt)
 {
-    float3 p3 = frac(p.xyx * 0.1031);
-    p3 = p3 + dot(p3, p3.yzx + float3(33.33, 33.33, 33.33));
-    return frac((p3.x + p3.y) * p3.z);
+    // GLSL: nm_hash_to_unorm(nm_cell_hash2(cell, salt)) - two's-complement cast.
+    return nm_hash_to_unorm(nm_cell_hash2(cell, salt));
 }
 
 float4 nm_directional_blur(Texture2D tex, SamplerState ss, float2 pos)
@@ -28,7 +29,7 @@ float4 nm_directional_blur(Texture2D tex, SamplerState ss, float2 pos)
     float2 dir = float2(cos(a), sin(a));
 
     float tapStep = blurDistance / (float)(NM_DIRECTIONAL_BLUR_TAPS - 1);
-    float jitter = (nm_directional_blur_hash12(pos) - 0.5) * tapStep;
+    float jitter = (nm_directional_blur_cell_hash2((int2)(pos + tileOffset), 0u) - 0.5) * tapStep;
 
     float4 sum = float4(0.0, 0.0, 0.0, 0.0);
     for (int tap = 0; tap < NM_DIRECTIONAL_BLUR_TAPS; tap++)

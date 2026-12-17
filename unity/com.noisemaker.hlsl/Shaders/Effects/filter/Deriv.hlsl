@@ -83,7 +83,7 @@ float4 nm_deriv(
     float3 dx   = center - right;
     float3 dy   = center - bottom;
 
-    float  dist = distance(dx, dy) * 2.5;
+    float  dist = sqrt(dx * dx + dy * dy) * 2.5;
 
     return float4(clamp(color.rgb * dist, float3(0.0, 0.0, 0.0), float3(1.0, 1.0, 1.0)), color.a);
 }

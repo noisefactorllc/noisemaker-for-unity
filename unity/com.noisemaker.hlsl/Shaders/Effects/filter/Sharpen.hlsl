@@ -53,17 +53,18 @@ float4 nm_sharpen(Texture2D inputTex, SamplerState sampler_inputTex, float2 frag
     kernel[3] =  0.0; kernel[4] =  5.0; kernel[5] =  0.0;
     kernel[6] = -1.0; kernel[7] =  0.0; kernel[8] = -1.0;
 
-    // WGSL offsets array (verbatim order, top-left orientation matches WGSL)
+    // GLSL: float stepPx = amount * renderScale; offsets are pixel offsets.
+    float stepPx = amount * renderScale;
     float2 offsets[9];
-    offsets[0] = float2(-texelSize.x, -texelSize.y);
-    offsets[1] = float2( 0.0,         -texelSize.y);
-    offsets[2] = float2( texelSize.x, -texelSize.y);
-    offsets[3] = float2(-texelSize.x,  0.0        );
-    offsets[4] = float2( 0.0,          0.0        );
-    offsets[5] = float2( texelSize.x,  0.0        );
-    offsets[6] = float2(-texelSize.x,  texelSize.y);
-    offsets[7] = float2( 0.0,          texelSize.y);
-    offsets[8] = float2( texelSize.x,  texelSize.y);
+    offsets[0] = float2(-stepPx, -stepPx);
+    offsets[1] = float2( 0.0,     -stepPx);
+    offsets[2] = float2( stepPx, -stepPx);
+    offsets[3] = float2(-stepPx,  0.0    );
+    offsets[4] = float2( 0.0,     0.0    );
+    offsets[5] = float2( stepPx,  0.0    );
+    offsets[6] = float2(-stepPx,  stepPx);
+    offsets[7] = float2( 0.0,     stepPx);
+    offsets[8] = float2( stepPx,  stepPx);
 
     // WGSL: var conv = vec3<f32>(0.0);
     float3 conv = float3(0.0, 0.0, 0.0);
@@ -76,7 +77,7 @@ float4 nm_sharpen(Texture2D inputTex, SamplerState sampler_inputTex, float2 frag
     for (int i = 0; i < 9; i = i + 1)
     {
         float3 s = inputTex.SampleLevel(sampler_inputTex,
-            ((uv + offsets[i] * amount * renderScale) * fullResolution - tileOffset) / texSize, 0).rgb;
+            (fragCoord + offsets[i]) / texSize, 0).rgb;
         conv = conv + s * kernel[i];
     }
 

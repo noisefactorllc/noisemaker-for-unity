@@ -179,25 +179,28 @@ float nm_perlin_fbm2D(float2 st, float timeAngle, float channelOffset, int ridge
     float amplitude = 0.5;
     float frequency = 1.0;
     float sum = 0.0;
-    float maxVal = 0.0;
+    float weightNormAcc = 0.0;
     int oct = octaves;
     if (oct < 1) { oct = 1; }
 
     for (int i = 0; i < MAX_OCT; i = i + 1) {
         if (i >= oct) { break; }
-        float n = nm_perlin_noise2D(st * frequency, timeAngle, channelOffset);  // -1..1
-        n = clamp(n * 1.5, -1.0, 1.0);
+        float2 ps = st * frequency;
         if (ridgedMode == 1) {
-            n = 1.0 - abs(n);
-        } else {
-            n = (n + 1.0) * 0.5;
+            // Section 12.5: ridges folds the sampling domain, not the field
+            // values, so the ridged variant keeps the unridged value
+            // distribution across seeds.
+            ps = floor(ps) + (1.0 - abs(2.0 * frac(ps) - 1.0));
         }
-        sum = sum + n * amplitude;
-        maxVal = maxVal + amplitude;
+        float n = nm_perlin_noise2D(ps, timeAngle, channelOffset);  // -1..1
+        n = clamp(n * 1.5, -1.0, 1.0);
+        n = (n + 1.0) * 0.5;
+        sum += (n - 0.5) * amplitude;
+        weightNormAcc += amplitude * amplitude;
         frequency = frequency * 2.0;
         amplitude = amplitude * 0.5;
     }
-    return sum / maxVal;
+    return clamp(0.5 + sum / sqrt(max(weightNormAcc, 1e-12)), 0.0, 1.0);
 }
 
 // FBM using 3D noise with circular time for seamless looping (verbatim L202-233).
@@ -207,7 +210,7 @@ float nm_perlin_fbm3D(float2 st, float timeAngle, float channelOffset, int ridge
     float amplitude = 0.5;
     float frequency = 1.0;
     float sum = 0.0;
-    float maxVal = 0.0;
+    float weightNormAcc = 0.0;
     int oct = octaves;
     if (oct < 1) { oct = 1; }
 
@@ -217,19 +220,21 @@ float nm_perlin_fbm3D(float2 st, float timeAngle, float channelOffset, int ridge
     for (int i = 0; i < MAX_OCT; i = i + 1) {
         if (i >= oct) { break; }
         float3 p = float3(st * frequency, z);
+        if (ridgedMode == 1) {
+            // Section 12.5: ridges folds the sampling domain, not the field
+            // values, so the ridged variant keeps the unridged value
+            // distribution across seeds.
+            p.xy = floor(p.xy) + (1.0 - abs(2.0 * frac(p.xy) - 1.0));
+        }
         float n = nm_perlin_noise3D(p);  // -1..1
         n = clamp(n * 1.5, -1.0, 1.0);
-        if (ridgedMode == 1) {
-            n = 1.0 - abs(n);  // fold at zero, gives 0..1 with ridges at zero-crossings
-        } else {
-            n = (n + 1.0) * 0.5;  // normalize to 0..1
-        }
-        sum = sum + n * amplitude;
-        maxVal = maxVal + amplitude;
+        n = (n + 1.0) * 0.5;  // normalize to 0..1
+        sum += (n - 0.5) * amplitude;
+        weightNormAcc += amplitude * amplitude;
         frequency = frequency * 2.0;
         amplitude = amplitude * 0.5;
     }
-    return sum / maxVal;
+    return clamp(0.5 + sum / sqrt(max(weightNormAcc, 1e-12)), 0.0, 1.0);
 }
 
 // Single-octave warp noise helpers (verbatim L236-242).

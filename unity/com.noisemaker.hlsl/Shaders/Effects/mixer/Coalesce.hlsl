@@ -264,11 +264,11 @@ float3 nm_blend_colors(float4 color1, float4 color2, int mode_in, float factor_i
         }
     } else if (mode_in == 2) {
         // color burn
-        if (vec4_eq(color2, float4(0.0,0.0,0.0,0.0))) {
-            middle = color2;
-        } else {
-            middle = max((1.0 - ((1.0 - color1) / color2)), float4(0.0,0.0,0.0,0.0));
-        }
+        // GLSL: per-component zero mask with a safe denominator.
+        float4 zeroMask = (float4)(asuint(abs(color2)) == uint4(0u, 0u, 0u, 0u));
+        float4 safeDenom = lerp(color2, float4(1.0, 1.0, 1.0, 1.0), zeroMask);
+        middle = lerp(max((1.0 - ((1.0 - color1) / safeDenom)), float4(0.0, 0.0, 0.0, 0.0)),
+                      float4(0.0, 0.0, 0.0, 0.0), zeroMask);
     } else if (mode_in == 3) {
         // color dodge
         if (vec4_eq(color2, float4(1.0,1.0,1.0,1.0))) {

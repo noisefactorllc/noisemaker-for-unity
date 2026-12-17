@@ -72,17 +72,19 @@ float4 applyFocusBlurAB(float2 st, float2 uv, float2 resolutionDims,
     float4 color = float4(0.0, 0.0, 0.0, 0.0);
     const float GOLDEN = 2.399963;
 
-    // GLSL: taps sample ((uv + offset) * fullResolution - tileOffset) / textureSize(sceneTex).
+    // GLSL: taps sample (gl_FragCoord.xy + offset) / textureSize(sceneTex);
+    // offset is a pixel offset of length blurRadius.
     uint sw, sh;
     tex_.GetDimensions(sw, sh);
     float2 sceneDims = float2(sw, sh);
+    float2 fragCoord = st * resolutionDims;
 
     for (int i = 0; i < 64; i = i + 1)
     {
         float r = sqrt((float)i / 64.0);
         float theta = (float)i * GOLDEN;
-        float2 offset = float2(cos(theta), sin(theta)) * r * blurRadius / resolutionDims;
-        color = color + tex_.Sample(sampler_tex_, ((uv + offset) * fullRes - tileOff) / sceneDims);
+        float2 offset = float2(cos(theta), sin(theta)) * r * blurRadius;
+        color = color + tex_.Sample(sampler_tex_, (fragCoord + offset) / sceneDims);
     }
 
     return color / 64.0;
@@ -106,17 +108,21 @@ float4 applyFocusBlurBA(float2 st, float2 uv, float2 resolutionDims,
     float4 color = float4(0.0, 0.0, 0.0, 0.0);
     const float GOLDEN = 2.399963;
 
-    // GLSL: taps sample ((uv + offset) * fullResolution - tileOffset) / textureSize(sceneTex).
+    // GLSL: taps sample (gl_FragCoord.xy + offset) / textureSize(sceneTex);
+    // the depth coordinate comes from the depth texture's own dimensions.
     uint sw, sh;
     inputTex_.GetDimensions(sw, sh);
     float2 sceneDims = float2(sw, sh);
+    uint dw, dh;
+    tex_.GetDimensions(dw, dh);
+    float2 fragCoord = st * float2(dw, dh);
 
     for (int i = 0; i < 64; i = i + 1)
     {
         float r = sqrt((float)i / 64.0);
         float theta = (float)i * GOLDEN;
-        float2 offset = float2(cos(theta), sin(theta)) * r * blurRadius / resolutionDims;
-        color = color + inputTex_.Sample(sampler_inputTex_, ((uv + offset) * fullRes - tileOff) / sceneDims);
+        float2 offset = float2(cos(theta), sin(theta)) * r * blurRadius;
+        color = color + inputTex_.Sample(sampler_inputTex_, (fragCoord + offset) / sceneDims);
     }
 
     return color / 64.0;

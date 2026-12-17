@@ -153,7 +153,7 @@ float4 frag_rdFb(NMVaryings i) : SV_Target
         // Initialize: A=1 everywhere, B=1 at sparse random locations.
         a = 1.0;
         b = 0.0;
-        if (nm_rdfb_hash(pos + float2(fseed, fseed)) > 0.99)
+        if (nm_hash_to_unorm(nm_cell_hash2((int2)pos, nm_seed_u32((int)seed))) > 0.99)
         {
             b = 1.0;
         }

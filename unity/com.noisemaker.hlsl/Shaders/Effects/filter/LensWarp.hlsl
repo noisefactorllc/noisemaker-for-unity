@@ -73,12 +73,23 @@ float nm_lensWarp_smoothlerp(float x, float a, float b)
 //   gradient = vec2(cos(angle), sin(angle))
 //   dist = st - cell
 //   return dot(gradient, dist)
-float nm_lensWarp_grid(float2 st, float2 cell, float t, float spd)
+uint nm_lensWarp_lattice_fold(int v)
 {
-    float angle = nm_prng(float3(cell, 1.0)).r * NM_LENSWARP_TAU;
+    return (uint)(v >= 0 ? v * 2 : -v * 2 + 1);
+}
+
+float nm_lensWarp_cell_gradient_random(int2 cell)
+{
+    uint3 r = nm_pcg3d(uint3(nm_lensWarp_lattice_fold(cell.x), nm_lensWarp_lattice_fold(cell.y), 2u));
+    return float(r.x) / 4294967295.0;
+}
+
+float nm_lensWarp_grid(float2 st, int2 cell, float t, float spd)
+{
+    float angle = nm_lensWarp_cell_gradient_random(cell) * NM_LENSWARP_TAU;
     angle = angle + t * NM_LENSWARP_TAU * spd;
     float2 gradient = float2(cos(angle), sin(angle));
-    float2 dist = st - cell;
+    float2 dist = st - float2(cell);
     return dot(gradient, dist);
 }
 
@@ -86,14 +97,14 @@ float nm_lensWarp_grid(float2 st, float2 cell, float t, float spd)
 float nm_lensWarp_perlinNoise(float2 st_in, float2 noiseScale, float t, float spd)
 {
     float2 st = st_in * noiseScale;
-    float2 cell = floor(st);
+    int2 cell = (int2)floor(st);
     float tl = nm_lensWarp_grid(st, cell, t, spd);
-    float tr = nm_lensWarp_grid(st, float2(cell.x + 1.0, cell.y), t, spd);
-    float bl = nm_lensWarp_grid(st, float2(cell.x, cell.y + 1.0), t, spd);
-    float br = nm_lensWarp_grid(st, cell + 1.0, t, spd);
-    float upper = nm_lensWarp_smoothlerp(st.x - cell.x, tl, tr);
-    float lower = nm_lensWarp_smoothlerp(st.x - cell.x, bl, br);
-    float val = nm_lensWarp_smoothlerp(st.y - cell.y, upper, lower);
+    float tr = nm_lensWarp_grid(st, cell + int2(1, 0), t, spd);
+    float bl = nm_lensWarp_grid(st, cell + int2(0, 1), t, spd);
+    float br = nm_lensWarp_grid(st, cell + int2(1, 1), t, spd);
+    float upper = nm_lensWarp_smoothlerp(st.x - (float)cell.x, tl, tr);
+    float lower = nm_lensWarp_smoothlerp(st.x - (float)cell.x, bl, br);
+    float val = nm_lensWarp_smoothlerp(st.y - (float)cell.y, upper, lower);
     return val * 0.5 + 0.5;
 }
 
@@ -109,8 +120,9 @@ float2 nm_lensWarp_warpedUV(float2 pos, float2 frame, float2 originOffset, float
     float maxRadius = length(float2(aspect * 0.5, 0.5));
     float mask = pow(clamp(length(scaled) / maxRadius, 0.0, 1.0), 5.0);
     float2 noiseCoord = uv * float2(aspect, 1.0);
-    float noiseX = nm_lensWarp_perlinNoise(noiseCoord + 42.0, float2(2.0, 2.0), t, spd);
-    float noiseY = nm_lensWarp_perlinNoise(noiseCoord + 97.0, float2(2.0, 2.0), t, spd);
+    float loopT = frac(t);
+    float noiseX = nm_lensWarp_perlinNoise(noiseCoord + 42.0, float2(2.0, 2.0), loopT, spd);
+    float noiseY = nm_lensWarp_perlinNoise(noiseCoord + 97.0, float2(2.0, 2.0), loopT, spd);
     uv.x = uv.x + (noiseX - 0.5) * disp * mask;
     uv.y = uv.y + (noiseY - 0.5) * disp * mask;
     // GLSL: abs(mod(uv + 1.0, 2.0) - 1.0). WGSL emulates GLSL mod via

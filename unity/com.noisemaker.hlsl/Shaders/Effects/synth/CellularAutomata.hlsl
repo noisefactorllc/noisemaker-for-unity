@@ -277,7 +277,7 @@ float4 frag_caFb(NMVaryings i) : SV_Target
 
     // Initialize when reset pressed or buffer empty (first load).
     if (resetStateB || bufferIsEmpty) {
-        float r = ca_random(uv + float2((float)seed, (float)seed));
+        float r = nm_hash_to_unorm(nm_cell_hash2((int2)fragCoord, nm_seed_u32(seed)));
         float alive = step(0.5, r);
         return float4(alive, alive, alive, 1.0);
     }

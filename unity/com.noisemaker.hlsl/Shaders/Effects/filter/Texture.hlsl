@@ -389,7 +389,10 @@ float4 NMFrag_texture(NMVaryings i) : SV_Target
     float2 dims = float2((float)w, (float)h);
     float2 uv = i.uv;
     float4 base_color = inputTex.Sample(sampler_inputTex, uv);
-    float2 pixel_step = 1.0 / dims;
+    // GLSL: globalDims = fullResolution.x > 0.0 ? fullResolution : dims;
+    float2 globalDims = dims;
+    if (fullResolution.x > 0.0) { globalDims = fullResolution; }
+    float2 pixel_step = 1.0 / globalDims;
 
     float a = clamp(alpha, 0.0, 1.0);
     if (a <= 0.0)
@@ -400,19 +403,17 @@ float4 NMFrag_texture(NMVaryings i) : SV_Target
     [branch]
     if (MODE >= 5)
     {
-        float2 globalDims = dims;
-        if (fullResolution.x > 0.0) { globalDims = fullResolution; }
         float2 globalPixel = floor(NM_FragCoord(i)) + 0.5 + tileOffset;
         float materialMotion = time * (float)Z_LOOP;
         float r = nm_texture_shape_material(nm_texture_material_value(
-            globalPixel, globalDims, uv, materialMotion, 0x1234abcdu));
+            globalPixel, dims, uv, materialMotion, 0x1234abcdu));
         float3 material = (float3)r;
         if (mono <= 0.5)
         {
             material.g = nm_texture_shape_material(nm_texture_material_value(
-                globalPixel, globalDims, uv, materialMotion, 0x68bc21ebu));
+                globalPixel, dims, uv, materialMotion, 0x68bc21ebu));
             material.b = nm_texture_shape_material(nm_texture_material_value(
-                globalPixel, globalDims, uv, materialMotion, 0x02e5be93u));
+                globalPixel, dims, uv, materialMotion, 0x02e5be93u));
         }
         return float4(clamp(lerp(base_color.xyz, material, a),
             float3(0.0, 0.0, 0.0), float3(1.0, 1.0, 1.0)), base_color.w);
@@ -421,15 +422,22 @@ float4 NMFrag_texture(NMVaryings i) : SV_Target
     // Paper and stucco use different base frequencies
     float freq_scale = 24.0;
     [branch] if (MODE == 4) { freq_scale = 48.0; }
-    float2 base_freq = nm_texture_freq_for_shape(freq_scale * (10.01 - scale), dims);
+    float2 base_freq = nm_texture_freq_for_shape(freq_scale * (10.01 - scale), globalDims);
     float motion = time * (float)Z_LOOP;
 
+    // GLSL: globalUV = (tileOffset == 0 && globalDims == dims) ? v_texCoord
+    //                 : globalPixel / globalDims;
+    float2 globalPixel = floor(NM_FragCoord(i)) + 0.5 + tileOffset;
+    float2 globalUV = (all(tileOffset == float2(0.0, 0.0)) && all(globalDims == dims))
+        ? uv
+        : globalPixel / globalDims;
+
     // Sample height field at center and 4 neighbors for gradient
-    float h_center = nm_texture_height_field(uv, base_freq, motion);
-    float h_right  = nm_texture_height_field(uv + float2(pixel_step.x, 0.0), base_freq, motion);
-    float h_left   = nm_texture_height_field(uv - float2(pixel_step.x, 0.0), base_freq, motion);
-    float h_up     = nm_texture_height_field(uv + float2(0.0, pixel_step.y), base_freq, motion);
-    float h_down   = nm_texture_height_field(uv - float2(0.0, pixel_step.y), base_freq, motion);
+    float h_center = nm_texture_height_field(globalUV, base_freq, motion);
+    float h_right  = nm_texture_height_field(globalUV + float2(pixel_step.x, 0.0), base_freq, motion);
+    float h_left   = nm_texture_height_field(globalUV - float2(pixel_step.x, 0.0), base_freq, motion);
+    float h_up     = nm_texture_height_field(globalUV + float2(0.0, pixel_step.y), base_freq, motion);
+    float h_down   = nm_texture_height_field(globalUV - float2(0.0, pixel_step.y), base_freq, motion);
 
     float gx = h_right - h_left;
     float gy = h_down - h_up;

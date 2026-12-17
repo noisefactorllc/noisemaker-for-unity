@@ -233,7 +233,7 @@ float nm_grain_sample_value_noise(
         spline_order
     );
 
-    if (speed_value == 0.0 || time_value == 0.0)
+    if (speed_value == 0.0)
     {
         return base_value;
     }
@@ -248,7 +248,10 @@ float nm_grain_sample_value_noise(
         spline_order
     );
     float scaled_time = nm_grain_periodic_value(time_value, time_field) * speed_value;
-    return nm_grain_periodic_value(scaled_time, base_value);
+    float warped = nm_grain_periodic_value(scaled_time, base_value);
+    float anchor_s = sin(time_value * NM_GRAIN_PI);
+    float anchor = anchor_s * anchor_s;
+    return base_value + (warped - base_value) * anchor;
 }
 
 float nm_grain_sample_grain_noise(
@@ -285,7 +288,7 @@ float4 nm_grain(float4 texel, uint2 pixel_coords, float2 dims)
     }
 
     // When paused, use time=0 for static noise; otherwise use actual time.
-    float effective_time = (pause > 0.5) ? 0.0 : time;
+    float effective_time = (pause > 0.5) ? 0.0 : frac(time);
 
     float noise_value = nm_grain_sample_grain_noise(
         pixel_coords,

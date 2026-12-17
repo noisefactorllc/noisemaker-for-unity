@@ -162,17 +162,15 @@ float4 nm_normalMap(Texture2D inputTex, int2 fragCoord)
     }
 
     // WGSL and GLSL agree:
-    //   x_value = clamp01(dx * 0.5 + 0.5)
-    //   y_value = clamp01(dy * 0.5 + 0.5)
-    //   z_value = clamp01(1.0 - (abs(dx) + abs(dy)) * 0.5)
-    float x_value = nm_clamp01(dx * 0.5 + 0.5);
-    float y_value = nm_clamp01(dy * 0.5 + 0.5);
-    float z_value = nm_clamp01(1.0 - (abs(dx) + abs(dy)) * 0.5);
+    //   normal  = normalize(vec3(dx, dy, 1.0))
+    //   encoded = normal * 0.5 + 0.5
+    float3 normal3 = normalize(float3(dx, dy, 1.0));
+    float3 encoded = normal3 * 0.5 + 0.5;
 
     // Alpha: original texel alpha (WGSL: texel.w)
     float4 orig = inputTex.Load(int3(fragCoord.x, fragCoord.y, 0));
 
-    return float4(x_value, y_value, z_value, orig.w);
+    return float4(encoded, orig.w);
 }
 
 #endif // NM_NORMALMAP_INCLUDED

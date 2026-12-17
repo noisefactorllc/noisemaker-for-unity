@@ -58,14 +58,13 @@ static const float TAU = 6.28318530717959;
 //                  u32(abs(uniforms.seed)) )).x / f32(0xffffffffu)
 // float->uint via (uint) truncation (matches WGSL u32). Uses shared nm_pcg.
 // -----------------------------------------------------------------------------
-float nm_octaveWarp_hash21(float2 p)
+float nm_octaveWarp_hash21(int2 cell)
 {
-    uint3 v = uint3(
-        (uint)(abs(p.x) * 2.0) + (p.x >= 0.0 ? 0u : 1u),
-        (uint)(abs(p.y) * 2.0) + (p.y >= 0.0 ? 0u : 1u),
-        (uint)abs(seed)
-    );
-    return (float)(nm_pcg(v).x) / (float)(0xffffffffu);
+    uint3 folded = uint3(
+        (uint)(cell.x >= 0 ? cell.x * 2 : -cell.x * 2 + 1),
+        (uint)(cell.y >= 0 ? cell.y * 2 : -cell.y * 2 + 1),
+        (uint)abs((int)seed));
+    return (float)(nm_pcg3d(folded).x) / (float)(0xffffffffu);
 }
 
 // -----------------------------------------------------------------------------
@@ -77,10 +76,10 @@ float nm_octaveWarp_noise(float2 p)
     float2 f = frac(p);
     float2 ff = f * f * (3.0 - 2.0 * f);
 
-    float a = nm_octaveWarp_hash21(i);
-    float b = nm_octaveWarp_hash21(i + float2(1.0, 0.0));
-    float c = nm_octaveWarp_hash21(i + float2(0.0, 1.0));
-    float d = nm_octaveWarp_hash21(i + float2(1.0, 1.0));
+    float a = nm_octaveWarp_hash21((int2)i);
+    float b = nm_octaveWarp_hash21((int2)i + int2(1, 0));
+    float c = nm_octaveWarp_hash21((int2)i + int2(0, 1));
+    float d = nm_octaveWarp_hash21((int2)i + int2(1, 1));
 
     return lerp(lerp(a, b, ff.x), lerp(c, d, ff.x), ff.y);
 }

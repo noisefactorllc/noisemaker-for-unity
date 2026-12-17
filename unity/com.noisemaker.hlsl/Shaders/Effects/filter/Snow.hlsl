@@ -74,39 +74,33 @@ float3 nm_snow_fract_vec3(float3 value)
     return frac(value);
 }
 
-float nm_snow_hash(float3 sample_in)
+float nm_snow_hash(int2 cell, uint phaseBits)
 {
-    // Both fract steps use frac() so each product is rounded to f32 first, as
-    // in the GLSL (see nm_snow_fract_vec3).
-    float3 scaled   = nm_snow_fract_vec3(sample_in * 0.1031);
-    float  dot_val  = dot(scaled, scaled.yzx + float3(33.33, 33.33, 33.33));
-    float3 shifted  = scaled + dot_val;
-    float  combined = (shifted.x + shifted.y) * shifted.z;
-    float  fractional = frac(combined);
-    return clamp(fractional, 0.0, 1.0);
+    uint3 folded = uint3(
+        (uint)(cell.x >= 0 ? cell.x * 2 : -cell.x * 2 + 1),
+        (uint)(cell.y >= 0 ? cell.y * 2 : -cell.y * 2 + 1),
+        phaseBits);
+    return nm_hash_to_unorm(nm_pcg3d(folded).x);
 }
 
 float nm_snow_noise(float2 coord, float t, float speed, float3 seed)
 {
-    float  angle      = t * NM_SNOW_TAU;
+    float  phase      = frac(t);
+    float  angle      = phase * NM_SNOW_TAU;
     float  z_base     = cos(angle) * speed;
-    float3 base_sample = float3(coord.x + seed.x, coord.y + seed.y, z_base + seed.z);
-    float  base_value  = nm_snow_hash(base_sample);
+    int2   base_cell  = (int2)(coord + seed.xy);
+    float  base_value = nm_snow_hash(base_cell, asuint(z_base + seed.z));
 
     [branch]
-    if (speed == 0.0 || t == 0.0)
+    if (speed == 0.0 || phase == 0.0)
     {
         return base_value;
     }
 
-    float3 time_seed   = seed + NM_SNOW_TIME_SEED_OFFSETS;
-    float3 time_sample = float3(
-        coord.x + time_seed.x,
-        coord.y + time_seed.y,
-        1.0 + time_seed.z
-    );
-    float time_value  = nm_snow_hash(time_sample);
-    float scaled_time = nm_snow_periodic_value(t, time_value) * speed;
+    float3 time_seed  = seed + NM_SNOW_TIME_SEED_OFFSETS;
+    int2   time_cell  = (int2)(coord + time_seed.xy);
+    float  time_value = nm_snow_hash(time_cell, asuint(1.0 + time_seed.z));
+    float scaled_time = nm_snow_periodic_value(phase, time_value) * speed;
     float periodic    = nm_snow_periodic_value(scaled_time, base_value);
     return clamp(periodic, 0.0, 1.0);
 }

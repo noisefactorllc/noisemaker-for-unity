@@ -115,7 +115,10 @@ float4 nm_uvRemap(
     // This tile-corrects the map UV (identity when untiled: fullResolution==resolution,
     // tileOffset==0). The WGSL omits it; we follow the GLSL golden.
     float2 sampleUV = (remappedUV * fullResolution - tileOffset) / resolution;
-    sampleUV = frac(sampleUV);
+    // GLSL: only the repeat mode wraps the sample coordinate.
+    if (wrap == 2) {
+        sampleUV = frac(sampleUV);
+    }
 
     // Sample the chosen texture at the remapped UVs
     float4 result;

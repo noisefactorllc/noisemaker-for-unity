@@ -74,16 +74,18 @@ float4 nm_sobel(Texture2D tex, SamplerState ss, float2 fragCoord, float2 texSize
     float sobel_x[9] = { 1.0, 0.0, -1.0, 2.0, 0.0, -2.0, 1.0, 0.0, -1.0 };
     float sobel_y[9] = { 1.0, 2.0, 1.0, 0.0, 0.0, 0.0, -1.0, -2.0, -1.0 };
 
+    // GLSL: float stepPx = amount * renderScale; offsets are pixel offsets.
+    float stepPx = amount * renderScale;
     float2 offsets[9] = {
-        float2(-texelSize.x, -texelSize.y),
-        float2(0.0, -texelSize.y),
-        float2(texelSize.x, -texelSize.y),
-        float2(-texelSize.x, 0.0),
+        float2(-stepPx, -stepPx),
+        float2(0.0, -stepPx),
+        float2(stepPx, -stepPx),
+        float2(-stepPx, 0.0),
         float2(0.0, 0.0),
-        float2(texelSize.x, 0.0),
-        float2(-texelSize.x, texelSize.y),
-        float2(0.0, texelSize.y),
-        float2(texelSize.x, texelSize.y)
+        float2(stepPx, 0.0),
+        float2(-stepPx, stepPx),
+        float2(0.0, stepPx),
+        float2(stepPx, stepPx)
     };
 
     float3 convX = float3(0.0, 0.0, 0.0);
@@ -91,15 +93,14 @@ float4 nm_sobel(Texture2D tex, SamplerState ss, float2 fragCoord, float2 texSize
 
     for (int i = 0; i < 9; i = i + 1)
     {
-        // sample = textureSample(inputTex, inputSampler, uv + offsets[i] * amount).rgb
-        float3 sampleRgb = tex.Sample(ss,
-            ((uv + offsets[i] * amount * renderScale) * fullResolution - tileOffset) / texSize).rgb;
+        // sample = texture(inputTex, (gl_FragCoord.xy + offsets[i]) / texSize).rgb
+        float3 sampleRgb = tex.Sample(ss, (fragCoord + offsets[i]) / texSize).rgb;
         convX = convX + sampleRgb * sobel_x[i];
         convY = convY + sampleRgb * sobel_y[i];
     }
 
-    // let dist = distance(convX, convY);  (Euclidean distance == length of diff)
-    float dist = length(convX - convY);
+    // GLSL: vec3 dist = sqrt(convX * convX + convY * convY);
+    float3 dist = sqrt(convX * convX + convY * convY);
 
     // Multiply with original color.
     float3 result = origColor.rgb * dist;

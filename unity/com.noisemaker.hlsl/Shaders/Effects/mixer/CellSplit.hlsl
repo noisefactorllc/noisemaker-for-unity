@@ -56,6 +56,16 @@ static const float TAU = 6.28318530718;
 // `p` (already aspect-corrected and tileOffset-shifted, computed in the frag from
 // NM_GlobalCoord). Returns the composited RGBA. Ported VERBATIM from
 // cellSplit.wgsl main() lines 54-129.
+// prng_i32(ivec3 p): integer PCG with a sign fold on each component.
+float3 nm_cellSplit_prng_i32(int3 p)
+{
+    uint3 folded = uint3(
+        p.x >= 0 ? (uint)p.x * 2u : (uint)(-p.x) * 2u + 1u,
+        p.y >= 0 ? (uint)p.y * 2u : (uint)(-p.y) * 2u + 1u,
+        p.z >= 0 ? (uint)p.z * 2u : (uint)(-p.z) * 2u + 1u);
+    return float3(nm_pcg3d(folded)) / 4294967295.0;
+}
+
 // -----------------------------------------------------------------------------
 float4 nm_cellSplit(float4 colorA, float4 colorB, float2 p)
 {
@@ -73,7 +83,7 @@ float4 nm_cellSplit(float4 colorA, float4 colorB, float2 p)
         for (int x = -1; x <= 1; x = x + 1) {
             float2 neighbor = float2((float)x, (float)y);
             float2 cellId = cellCoord + neighbor;
-            float3 rnd = nm_prng(float3(cellId, (float)seed));
+            float3 rnd = nm_cellSplit_prng_i32(int3((int2)cellId, (int)seed));
             float2 wobble = sin(TAU * time * spd + rnd.xy * TAU) * 0.15 * min(spd, 1.0);
             float2 pt = neighbor + rnd.xy + wobble - cellFract;
             float dist = dot(pt, pt);
@@ -95,7 +105,7 @@ float4 nm_cellSplit(float4 colorA, float4 colorB, float2 p)
             float2 neighbor = float2((float)x2, (float)y2);
             float2 cellId = cellCoord + neighbor;
             if (all(cellId == nearestCell)) { continue; }
-            float3 rnd = nm_prng(float3(cellId, (float)seed));
+            float3 rnd = nm_cellSplit_prng_i32(int3((int2)cellId, (int)seed));
             float2 wobble = sin(TAU * time * spd + rnd.xy * TAU) * 0.15 * min(spd, 1.0);
             float2 pt = neighbor + rnd.xy + wobble - cellFract;
             // Perpendicular distance to bisector between nearest and this neighbor

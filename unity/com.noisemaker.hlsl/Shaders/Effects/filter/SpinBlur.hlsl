@@ -10,11 +10,13 @@ float centerY;
 
 static const int NM_SPIN_BLUR_TAPS = 32;
 
-float nm_spin_blur_hash12(float2 p)
+float nm_spin_blur_hash12(int2 cell)
 {
-    float3 p3 = frac(p.xyx * 0.1031);
-    p3 = p3 + dot(p3, p3.yzx + float3(33.33, 33.33, 33.33));
-    return frac((p3.x + p3.y) * p3.z);
+    uint3 folded = uint3(
+        (uint)(cell.x >= 0 ? cell.x * 2 : -cell.x * 2 + 1),
+        (uint)(cell.y >= 0 ? cell.y * 2 : -cell.y * 2 + 1),
+        0u);
+    return nm_hash_to_unorm(nm_pcg3d(folded).x);
 }
 
 float2 nm_spin_blur_rotate_around(
@@ -52,7 +54,7 @@ float4 nm_spin_blur(Texture2D tex, SamplerState ss, float2 pos)
     float angularStep = arc / (float)(NM_SPIN_BLUR_TAPS - 1);
     float2 jitterCoord = float2(
         globalCoord.x, abs(globalCoord.y - fullDims.y * 0.5));
-    float jitter = (nm_spin_blur_hash12(jitterCoord) - 0.5) * angularStep;
+    float jitter = (nm_spin_blur_hash12((int2)floor(jitterCoord)) - 0.5) * angularStep;
 
     float4 sum = float4(0.0, 0.0, 0.0, 0.0);
     [unroll]

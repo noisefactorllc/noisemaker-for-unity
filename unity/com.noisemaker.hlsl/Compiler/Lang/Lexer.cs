@@ -57,11 +57,35 @@ namespace Noisemaker.Hlsl.Compiler
             int i = 0;
             int line = 1;
             int col = 1;
+            // Source coordinates through the end of each token; a token's
+            // lexeme can omit delimiters or whitespace from the consumed text.
+            int srcLine = 1;
+            int srcCol = 1;
+            int anchor = 0;
             int n = src.Length;
 
             // Bounds-safe char fetch (JS src[k] returns undefined past end; here a NUL
             // sentinel that never matches any real test).
             char At(int k) { return (k >= 0 && k < n) ? src[k] : '\0'; }
+
+            void Add(TokenType type, string lexeme, int tokenLine, int tokenCol, int end)
+            {
+                for (int k = anchor; k < i; k++)
+                {
+                    if (src[k] == '\n') { srcLine++; srcCol = 1; }
+                    else { srcCol++; }
+                }
+                int posLine = srcLine;
+                int posCol = srcCol;
+                for (int k = i; k < end && k < n; k++)
+                {
+                    if (src[k] == '\n') { srcLine++; srcCol = 1; }
+                    else { srcCol++; }
+                }
+                anchor = end;
+                tokens.Add(new Token(type, lexeme, tokenLine, tokenCol,
+                    new TokenPosition { Line = posLine, Column = posCol, Start = i, End = end }));
+            }
 
             DslSyntaxError Fail(string code, string message, int start, int end)
             {
@@ -109,7 +133,7 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     int j = i + 2;
                     while (j < n && src[j] != '\n') j++;
-                    tokens.Add(new Token(TokenType.COMMENT, src.Substring(i, j - i), startLine, startCol));
+                    Add(TokenType.COMMENT, src.Substring(i, j - i), startLine, startCol, j);
                     col += j - i;
                     i = j;
                     continue;
@@ -130,7 +154,7 @@ namespace Noisemaker.Hlsl.Compiler
                     if (j >= n)
                         throw Fail("L003", $"Unterminated comment at line {startLine} col {startCol}", i, n);
                     j += 2;
-                    tokens.Add(new Token(TokenType.COMMENT, src.Substring(i, j - i), startLine, startCol));
+                    Add(TokenType.COMMENT, src.Substring(i, j - i), startLine, startCol, j);
                     line = endLine;
                     col = endCol + 2;
                     i = j;
@@ -152,7 +176,7 @@ namespace Noisemaker.Hlsl.Compiler
                             $"Output surface reference '{lexeme}' is out of range; expected o0-o7 at line {startLine} col {startCol}",
                             i, j);
                     }
-                    tokens.Add(new Token(t, lexeme, startLine, startCol));
+                    Add(t, lexeme, startLine, startCol, j);
                     col += j - i;
                     i = j;
                     continue;
@@ -163,7 +187,7 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     int j = i + 3;
                     while (j < n && IsDigit(src[j])) j++;
-                    tokens.Add(new Token(TokenType.VOL_REF, src.Substring(i, j - i), startLine, startCol));
+                    Add(TokenType.VOL_REF, src.Substring(i, j - i), startLine, startCol, j);
                     col += j - i;
                     i = j;
                     continue;
@@ -174,7 +198,7 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     int j = i + 3;
                     while (j < n && IsDigit(src[j])) j++;
-                    tokens.Add(new Token(TokenType.GEO_REF, src.Substring(i, j - i), startLine, startCol));
+                    Add(TokenType.GEO_REF, src.Substring(i, j - i), startLine, startCol, j);
                     col += j - i;
                     i = j;
                     continue;
@@ -185,7 +209,7 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     int j = i + 3;
                     while (j < n && IsDigit(src[j])) j++;
-                    tokens.Add(new Token(TokenType.XYZ_REF, src.Substring(i, j - i), startLine, startCol));
+                    Add(TokenType.XYZ_REF, src.Substring(i, j - i), startLine, startCol, j);
                     col += j - i;
                     i = j;
                     continue;
@@ -196,7 +220,7 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     int j = i + 3;
                     while (j < n && IsDigit(src[j])) j++;
-                    tokens.Add(new Token(TokenType.VEL_REF, src.Substring(i, j - i), startLine, startCol));
+                    Add(TokenType.VEL_REF, src.Substring(i, j - i), startLine, startCol, j);
                     col += j - i;
                     i = j;
                     continue;
@@ -207,7 +231,7 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     int j = i + 4;
                     while (j < n && IsDigit(src[j])) j++;
-                    tokens.Add(new Token(TokenType.RGBA_REF, src.Substring(i, j - i), startLine, startCol));
+                    Add(TokenType.RGBA_REF, src.Substring(i, j - i), startLine, startCol, j);
                     col += j - i;
                     i = j;
                     continue;
@@ -218,7 +242,7 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     int j = i + 4;
                     while (j < n && IsDigit(src[j])) j++;
-                    tokens.Add(new Token(TokenType.MESH_REF, src.Substring(i, j - i), startLine, startCol));
+                    Add(TokenType.MESH_REF, src.Substring(i, j - i), startLine, startCol, j);
                     col += j - i;
                     i = j;
                     continue;
@@ -232,7 +256,7 @@ namespace Noisemaker.Hlsl.Compiler
                     int len = j - i;
                     if (len == 4 || len == 7 || len == 9)
                     {
-                        tokens.Add(new Token(TokenType.HEX, src.Substring(i, len), startLine, startCol));
+                        Add(TokenType.HEX, src.Substring(i, len), startLine, startCol, j);
                         col += len;
                         i = j;
                         continue;
@@ -267,8 +291,9 @@ namespace Noisemaker.Hlsl.Compiler
                             j++;
                         }
                         string expr = src.Substring(exprStart, j - exprStart).Trim();
-                        tokens.Add(new Token(TokenType.FUNC, expr, startLine, startCol));
-                        col += j - i;
+                        Add(TokenType.FUNC, expr, startLine, startCol, j);
+                        line = srcLine;
+                        col = srcCol;
                         i = j;
                         continue;
                     }
@@ -280,7 +305,7 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     int j = i + 1;
                     while (j < n && IsDigit(src[j])) j++;
-                    tokens.Add(new Token(TokenType.NUMBER, src.Substring(i, j - i), startLine, startCol));
+                    Add(TokenType.NUMBER, src.Substring(i, j - i), startLine, startCol, j);
                     col += j - i;
                     i = j;
                     continue;
@@ -289,7 +314,7 @@ namespace Noisemaker.Hlsl.Compiler
                 // 14. single-char punctuation
                 if (TrySingleChar(ch, out TokenType punct))
                 {
-                    tokens.Add(new Token(punct, ch.ToString(), startLine, startCol));
+                    Add(punct, ch.ToString(), startLine, startCol, i + 1);
                     i++;
                     col++;
                     continue;
@@ -308,7 +333,7 @@ namespace Noisemaker.Hlsl.Compiler
                     if (j >= n - 2 || !(At(j) == '"' && At(j + 1) == '"' && At(j + 2) == '"'))
                         throw Fail("L002", $"Unterminated triple-quoted string at line {startLine} col {startCol}", i, n);
                     string content = src.Substring(i + 3, j - (i + 3));
-                    tokens.Add(new Token(TokenType.STRING, content, startLine, startCol));
+                    Add(TokenType.STRING, content, startLine, startCol, j + 3);
                     // multi-line col fixup (reference/01 §1.4 rule 15)
                     string[] lines = content.Split('\n');
                     if (lines.Length > 1)
@@ -332,8 +357,9 @@ namespace Noisemaker.Hlsl.Compiler
                     if (j >= n || src[j] == '\n')
                         throw Fail("L002", $"Unterminated string literal at line {line} col {col}", i, j);
                     string content = src.Substring(i + 1, j - (i + 1));
-                    tokens.Add(new Token(TokenType.STRING, content, startLine, startCol));
-                    col += j - i + 1;
+                    Add(TokenType.STRING, content, startLine, startCol, j + 1);
+                    line = srcLine;
+                    col = srcCol;
                     i = j + 1;
                     continue;
                 }
@@ -348,7 +374,7 @@ namespace Noisemaker.Hlsl.Compiler
                         j++;
                         while (j < n && IsDigit(src[j])) j++;
                     }
-                    tokens.Add(new Token(TokenType.NUMBER, src.Substring(i, j - i), startLine, startCol));
+                    Add(TokenType.NUMBER, src.Substring(i, j - i), startLine, startCol, j);
                     col += j - i;
                     i = j;
                     continue;
@@ -362,9 +388,9 @@ namespace Noisemaker.Hlsl.Compiler
                     string lexeme = src.Substring(i, j - i);
                     TokenType kw;
                     if (Keywords.TryGetValue(lexeme, out kw))
-                        tokens.Add(new Token(kw, lexeme, startLine, startCol));
+                        Add(kw, lexeme, startLine, startCol, j);
                     else
-                        tokens.Add(new Token(TokenType.IDENT, lexeme, startLine, startCol));
+                        Add(TokenType.IDENT, lexeme, startLine, startCol, j);
                     col += j - i;
                     i = j;
                     continue;
@@ -374,7 +400,7 @@ namespace Noisemaker.Hlsl.Compiler
                 throw Fail("L001", $"Unexpected character '{ch}' at line {line} col {col}", i, i + 1);
             }
 
-            tokens.Add(new Token(TokenType.EOF, "", line, col));
+            Add(TokenType.EOF, "", line, col, n);
             return tokens;
         }
 

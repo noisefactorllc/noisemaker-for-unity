@@ -17,11 +17,13 @@ static const float NM_EXTRUDE_SHADE_LEFT = 0.969856;
 static const float NM_EXTRUDE_SHADE_RIGHT = 0.580144;
 static const float NM_EXTRUDE_EPS = 1e-4;
 
-float nm_extrude_hash12(float2 p)
+float nm_extrude_hash12(int2 cell)
 {
-    float3 p3 = frac(p.xyx * 0.1031);
-    p3 = p3 + dot(p3, p3.yzx + float3(33.33, 33.33, 33.33));
-    return frac((p3.x + p3.y) * p3.z);
+    uint3 folded = uint3(
+        (uint)(cell.x >= 0 ? cell.x * 2 : -cell.x * 2 + 1),
+        (uint)(cell.y >= 0 ? cell.y * 2 : -cell.y * 2 + 1),
+        0u);
+    return (float)(nm_pcg3d(folded).x) / (float)(0xffffffffu);
 }
 
 float nm_extrude_lum(float3 c)
@@ -54,7 +56,7 @@ float4 nm_extrude_cell_avg_3x3(Texture2D tex, SamplerState ss, float2 centerPx, 
 float nm_extrude_cell_height(Texture2D tex, SamplerState ss, float2 cellC, float2 cellIdxF, float2 texSize)
 {
     [branch]
-    if (DEPTH_SOURCE == 1) return nm_extrude_hash12(cellIdxF);
+    if (DEPTH_SOURCE == 1) return nm_extrude_hash12((int2)cellIdxF);
     return nm_extrude_lum(nm_extrude_cell_avg_3x3(tex, ss, cellC, texSize).rgb);
 }
 

@@ -53,13 +53,13 @@ static const int GLYPH_COUNT = 16;
 //   return f32(v.x) / f32(0xffffffffu);
 // select(false, true, cond) -> ternary cond ? true : false.
 // -----------------------------------------------------------------------------
-float nm_glyphMap_hash(float2 p)
+float nm_glyphMap_hash(int2 cell, int seedValue)
 {
-    uint3 v = nm_pcg(uint3(
-        (uint)(p.x >= 0.0 ? p.x * 2.0 : -p.x * 2.0 + 1.0),
-        (uint)(p.y >= 0.0 ? p.y * 2.0 : -p.y * 2.0 + 1.0),
-        0u));
-    return (float)v.x / (float)0xffffffffu;
+    uint3 folded = uint3(
+        (uint)(cell.x >= 0 ? cell.x * 2 : -cell.x * 2 + 1),
+        (uint)(cell.y >= 0 ? cell.y * 2 : -cell.y * 2 + 1),
+        (uint)(seedValue >= 0 ? seedValue * 2 : -seedValue * 2 + 1));
+    return (float)nm_pcg3d(folded).x / (float)0xffffffffu;
 }
 
 // -----------------------------------------------------------------------------
@@ -239,7 +239,7 @@ float4 nm_glyphMap(float2 pos, float2 texSize, Texture2D inputTex, SamplerState 
     glyphIdx = clamp(glyphIdx, 0, GLYPH_COUNT - 1);
 
     // Use seed to rotate/shift glyph selection for variety
-    float cellHash = nm_glyphMap_hash(cellIndex + (float)seed * 0.37);
+    float cellHash = nm_glyphMap_hash((int2)cellIndex, (int)seed);
     int variant = (int)(floor(cellHash * 3.0));
 
     if (variant == 2 && glyphIdx > 1) {

@@ -80,12 +80,20 @@ float3 nms_prng(float3 p)
 
 // cellRand: per-cell deterministic random for a (level, channel, animSeed).
 // WGSL reads u.data[1].y as the seed -> our `seed` global cast to float.
-float nms_cellRand(float2 cellMin, float level, float channel, float animSeed)
+uint nms_cellHash(int2 cell, int level, int channel, int animStep, int seedI)
 {
-    float cx = floor(cellMin.x * 1000.0);
-    float cy = floor(cellMin.y * 1000.0);
-    float s = (float)seed;
-    return nms_prng(float3(cx + level * 7.0, cy + level * 13.0, s + channel + animSeed * 100.0)).x;
+    // GLSL: nm_hash_uvec4(uvec4(uint(cell.x + level*7), uint(cell.y + level*13),
+    //                          uint(seedI + channel), uint(animStep)))
+    return nm_hash_uvec4(uint4(
+        (uint)(cell.x + level * 7),
+        (uint)(cell.y + level * 13),
+        (uint)(seedI + channel),
+        (uint)animStep));
+}
+
+float nms_cellRand(int2 cell, int level, int channel, int animStep, int seedI)
+{
+    return nm_hash_to_unorm(nms_cellHash(cell, level, channel, animStep, seedI));
 }
 
 // ---- Shape functions (1.0 inside, 0.0 outside) ------------------------------
@@ -104,9 +112,9 @@ float nms_squareShape(float2 centered)
     return step(max(abs(centered.x), abs(centered.y)), 0.28);
 }
 
-float nms_arcShape(float2 centered, float halfW, float halfH, float h)
+float nms_arcShape(float2 centered, float halfW, float halfH, uint h)
 {
-    int corner = (int)(h * 4.0);
+    uint corner = h % 4u;
     float2 origin;
     if (corner == 0) { origin = float2(-halfW, -halfH); }
     else if (corner == 1) { origin = float2(halfW, -halfH); }
@@ -116,7 +124,7 @@ float nms_arcShape(float2 centered, float halfW, float halfH, float h)
     return step(dist, 0.7) * (1.0 - step(dist, 0.5));
 }
 
-float nms_drawShape(int shapeType, float2 centered, float halfW, float halfH, float h)
+float nms_drawShape(int shapeType, float2 centered, float halfW, float halfH, uint h)
 {
     if (shapeType == 0) { return 1.0; }  // solid
     if (shapeType == 1) { return nms_circleShape(centered); }
@@ -126,9 +134,9 @@ float nms_drawShape(int shapeType, float2 centered, float halfW, float halfH, fl
     return 1.0;
 }
 
-float nms_shadeFromHash(float h)
+float nms_shadeFromHash(uint h)
 {
-    int idx = (int)(h * 5.0);
+    uint idx = h % 5u;
     if (idx == 0) { return 0.15; }
     if (idx == 1) { return 0.35; }
     if (idx == 2) { return 0.55; }
@@ -149,15 +157,17 @@ float4 nm_subdivide(float2 fragCoord, float2 res, float timeVal,
 {
     // Use the `res` param directly — the bare name `resolution` collides with an
     // NMFullscreen.hlsl object-macro and cannot be declared as a local.
-    int modeType = (int)mode;                       // WGSL i32(u.data[0].z)
-    int maxDepth = (int)depth;                       // WGSL i32(u.data[0].w)
+    int modeType = (int)round((float)mode);                       // WGSL i32(u.data[0].z)
+    int maxDepth = (int)round((float)depth);                       // WGSL i32(u.data[0].w)
     float dens = density / 100.0;                    // WGSL u.data[1].x / 100
-    int fillType = (int)fill;                        // WGSL i32(u.data[1].z)
+    int fillType = (int)round((float)fill);                        // WGSL i32(u.data[1].z)
     float outlineWidthX = outline * renderScale / res.x;    // GLSL outline * renderScale / fullResolution.x
     float outlineWidthY = outline * renderScale / res.y;    // GLSL outline * renderScale / fullResolution.y
 
-    float timeV = timeVal;                           // WGSL u.data[2].z
-    float spd = floor((float)speed) * 2.0;           // WGSL floor(u.data[2].w)*2
+    int seedI = (int)round((float)seed);
+    int spdI = max((int)round((float)speed), 0);
+    int period = spdI * 2;
+    float loopT = frac(timeVal);
 
     float2 st = fragCoord / res;                     // GLSL globalCoord / fullResolution
 
@@ -171,9 +181,18 @@ float4 nm_subdivide(float2 fragCoord, float2 res, float timeVal,
     {
         if (level >= maxDepth) { break; }
 
-        // Stagger each level's transition using golden ratio
-        float levelTime = floor(timeV * spd + (float)level * NMS_PHI);
-        float h = nms_cellRand(cellMin, (float)level, 0.0, levelTime);
+        // Stagger each level's periodic transitions across the unit time loop,
+        // anchored to floor(float(level) * PHI) at time = 0 for all speeds.
+        float baseLevelOffset = (float)level * NMS_PHI;
+        int baseLevelInt = (int)floor(baseLevelOffset);
+        int levelStep = baseLevelInt;
+        if (period > 0)
+        {
+            int rawStep = (int)floor(loopT * (float)period + frac(baseLevelOffset));
+            levelStep = baseLevelInt + (((rawStep % period) + period) % period);
+        }
+        int2 levelCell = (int2)floor(cellMin * 1000.0);
+        float h = nms_cellRand(levelCell, level, 0, levelStep, seedI);
 
         if (h < dens)
         {
@@ -185,7 +204,7 @@ float4 nm_subdivide(float2 fragCoord, float2 res, float timeVal,
 
             if (modeType == 0)
             {
-                float dir = nms_cellRand(cellMin, (float)level, 1.0, levelTime);
+                float dir = nms_cellRand(levelCell, level, 1, levelStep, seedI);
                 int splitDir = -1;
                 if (dir < 0.5)
                 {
@@ -244,20 +263,34 @@ float4 nm_subdivide(float2 fragCoord, float2 res, float timeVal,
     float halfW = cellPixelW / minDim * 0.5;
     float halfH = cellPixelH / minDim * 0.5;
 
-    // Visual properties crossfade between current and next state
-    float visualT = timeV * spd + NMS_PHI * 7.0;
-    float curVisualTime = floor(visualT);
-    float nextVisualTime = curVisualTime + 1.0;
-    float visualBlend = smoothstep(0.0, 1.0, frac(visualT));
+    // Visual properties crossfade periodically between current and next state,
+    // anchored to floor(PHI * 7.0) and smoothstep(fract(PHI * 7.0)) at time = 0.
+    float baseVisualOffset = NMS_PHI * 7.0;
+    int baseVisualInt = (int)floor(baseVisualOffset);
+    float baseVisualFrac = frac(baseVisualOffset);
+    int curVisualStep = baseVisualInt;
+    int nextVisualStep = baseVisualInt + 1;
+    float visualBlend = smoothstep(0.0, 1.0, baseVisualFrac);
+    if (period > 0)
+    {
+        float visualPhase = loopT * (float)period + baseVisualFrac;
+        int rawVis = (int)floor(visualPhase);
+        int stepOff = ((rawVis % period) + period) % period;
+        int nextOff = (stepOff + 1) % period;
+        curVisualStep = baseVisualInt + stepOff;
+        nextVisualStep = baseVisualInt + nextOff;
+        visualBlend = smoothstep(0.0, 1.0, frac(visualPhase));
+    }
+    int2 finalCell = (int2)floor(cellMin * 1000.0);
 
     // Crossfade shades
     float shade = lerp(
-        nms_shadeFromHash(nms_cellRand(cellMin, 0.0, 2.0, curVisualTime)),
-        nms_shadeFromHash(nms_cellRand(cellMin, 0.0, 2.0, nextVisualTime)),
+        nms_shadeFromHash(nms_cellHash(finalCell, 0, 2, curVisualStep, seedI)),
+        nms_shadeFromHash(nms_cellHash(finalCell, 0, 2, nextVisualStep, seedI)),
         visualBlend);
     float bgShade = lerp(
-        nms_shadeFromHash(nms_cellRand(cellMin, 0.0, 8.0, curVisualTime)),
-        nms_shadeFromHash(nms_cellRand(cellMin, 0.0, 8.0, nextVisualTime)),
+        nms_shadeFromHash(nms_cellHash(finalCell, 0, 8, curVisualStep, seedI)),
+        nms_shadeFromHash(nms_cellHash(finalCell, 0, 8, nextVisualStep, seedI)),
         visualBlend);
 
     // Crossfade shapes (dissolve between current and next)
@@ -270,11 +303,11 @@ float4 nm_subdivide(float2 fragCoord, float2 res, float timeVal,
     }
     else if (fillType == 5)
     {
-        curShapeType = (int)(nms_cellRand(cellMin, 0.0, 3.0, curVisualTime) * 5.0);
-        nextShapeType = (int)(nms_cellRand(cellMin, 0.0, 3.0, nextVisualTime) * 5.0);
+        curShapeType = (int)(nms_cellHash(finalCell, 0, 3, curVisualStep, seedI) % 5u);
+        nextShapeType = (int)(nms_cellHash(finalCell, 0, 3, nextVisualStep, seedI) % 5u);
     }
-    float curCorner = nms_cellRand(cellMin, 0.0, 4.0, curVisualTime);
-    float nextCorner = nms_cellRand(cellMin, 0.0, 4.0, nextVisualTime);
+    uint curCorner = nms_cellHash(finalCell, 0, 4, curVisualStep, seedI);
+    uint nextCorner = nms_cellHash(finalCell, 0, 4, nextVisualStep, seedI);
     float curMask = nms_drawShape(curShapeType, centered, halfW, halfH, curCorner);
     float nextMask = nms_drawShape(nextShapeType, centered, halfW, halfH, nextCorner);
     float shapeMask = lerp(curMask, nextMask, visualBlend);
@@ -286,8 +319,8 @@ float4 nm_subdivide(float2 fragCoord, float2 res, float timeVal,
     float blend = inputMix / 100.0;
     if (blend > 0.0)
     {
-        float curTexScale = 0.3 + nms_cellRand(cellMin, 0.0, 5.0, curVisualTime) * 0.7;
-        float nextTexScale = 0.3 + nms_cellRand(cellMin, 0.0, 5.0, nextVisualTime) * 0.7;
+        float curTexScale = 0.3 + nms_cellRand(finalCell, 0, 5, curVisualStep, seedI) * 0.7;
+        float nextTexScale = 0.3 + nms_cellRand(finalCell, 0, 5, nextVisualStep, seedI) * 0.7;
         float texScale = lerp(curTexScale, nextTexScale, visualBlend);
 
         float2 texUv = cellUv;
@@ -305,15 +338,15 @@ float4 nm_subdivide(float2 fragCoord, float2 res, float timeVal,
         }
         texUv = texUv * texScale;
         texUv.x = texUv.x + lerp(
-            nms_cellRand(cellMin, 0.0, 6.0, curVisualTime),
-            nms_cellRand(cellMin, 0.0, 6.0, nextVisualTime),
+            nms_cellRand(finalCell, 0, 6, curVisualStep, seedI),
+            nms_cellRand(finalCell, 0, 6, nextVisualStep, seedI),
             visualBlend) * (1.0 - texScale);
         texUv.y = texUv.y + lerp(
-            nms_cellRand(cellMin, 0.0, 7.0, curVisualTime),
-            nms_cellRand(cellMin, 0.0, 7.0, nextVisualTime),
+            nms_cellRand(finalCell, 0, 7, curVisualStep, seedI),
+            nms_cellRand(finalCell, 0, 7, nextVisualStep, seedI),
             visualBlend) * (1.0 - texScale);
         // Apply wrap mode
-        int wrapMode = (int)wrap;
+        int wrapMode = (int)round((float)wrap);
         if (wrapMode == 0)
         {
             texUv = abs(nm_mod(texUv + 1.0, float2(2.0, 2.0)) - 1.0);

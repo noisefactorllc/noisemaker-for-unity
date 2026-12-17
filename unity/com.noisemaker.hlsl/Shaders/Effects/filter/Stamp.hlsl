@@ -15,11 +15,13 @@ float3 paperColor;
 
 float nm_stamp_lum(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
 
-float nm_stamp_hash12(float2 p)
+float nm_stamp_hash12(int2 cell)
 {
-    float3 p3 = frac(p.xyx * 0.1031);
-    p3 += dot(p3, p3.yzx + 33.33);
-    return frac((p3.x + p3.y) * p3.z);
+    uint3 folded = uint3(
+        (uint)(cell.x >= 0 ? cell.x * 2 : -cell.x * 2 + 1),
+        (uint)(cell.y >= 0 ? cell.y * 2 : -cell.y * 2 + 1),
+        0u);
+    return nm_hash_to_unorm(nm_pcg3d(folded).x);
 }
 
 float nm_stamp_vnoise(float2 p)
@@ -27,8 +29,8 @@ float nm_stamp_vnoise(float2 p)
     float2 cell = floor(p);
     float2 f = frac(p);
     float2 u = f * f * (3.0 - 2.0 * f);
-    return lerp(lerp(nm_stamp_hash12(cell), nm_stamp_hash12(cell + float2(1.0, 0.0)), u.x),
-                lerp(nm_stamp_hash12(cell + float2(0.0, 1.0)), nm_stamp_hash12(cell + float2(1.0, 1.0)), u.x), u.y);
+    return lerp(lerp(nm_stamp_hash12((int2)cell), nm_stamp_hash12((int2)cell + int2(1, 0)), u.x),
+                lerp(nm_stamp_hash12((int2)cell + int2(0, 1)), nm_stamp_hash12((int2)cell + int2(1, 1)), u.x), u.y);
 }
 
 float nm_stamp_fbm(float2 p)

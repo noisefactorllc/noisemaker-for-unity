@@ -199,8 +199,9 @@ float4 nm_osd(float4 texel, int2 icoord, int w, int h)
             // Local Y within glyph (flip so row 0 is top of glyph)
             int local_y = (CELL_H - 1) - ly;
 
-            // Time-cycling digit selection
-            int time_cell = (int)floor(time * max(speed, 0.001));
+            // Wrap the phase before scaling to preserve fractional speeds.
+            float phase = frac(time);
+            int time_cell = (int)floor(phase * max(speed, 0.001));
             uint digit_hash = nm_osd_hash3(base_seed, (uint)glyph_idx, (uint)time_cell);
             int digit = (int)(digit_hash % 10u);
 

@@ -68,24 +68,28 @@ int    LP_LIGHT;     // globals.lightIntensity.define default 0  (SetInt)
 //   }
 // WGSL select(a,b,c) == c ? b : a, so each component is (cond ? cond*2 : -*2+1).
 // -----------------------------------------------------------------------------
-float2 nm_lowpoly_hash2(float2 p, float s)
+int nm_lowpoly_lattice_fold(int v)
 {
-    uint3 v = nm_pcg(uint3(
-        (uint)(p.x >= 0.0 ? p.x * 2.0 : -p.x * 2.0 + 1.0),
-        (uint)(p.y >= 0.0 ? p.y * 2.0 : -p.y * 2.0 + 1.0),
-        (uint)(s   >= 0.0 ? s   * 2.0 : -s   * 2.0 + 1.0)
-    ));
-    return float2(v.xy) / 4294967295.0;
+    return v >= 0 ? v * 2 : -v * 2 + 1;
+}
+
+float2 nm_lowpoly_hash2(int2 cell, uint seedBits)
+{
+    uint3 folded = uint3(
+        (uint)nm_lowpoly_lattice_fold(cell.x),
+        (uint)nm_lowpoly_lattice_fold(cell.y),
+        seedBits);
+    return float2(nm_pcg3d(folded).xy) / 4294967295.0;
 }
 
 float2 nm_lowpoly_site(int2 siteCell, float n, float s, float spd)
 {
     float2 siteCellF = float2(siteCell);
-    float2 offset = nm_lowpoly_hash2(siteCellF, s);
+    float2 offset = nm_lowpoly_hash2(siteCell, asuint(s));
 
     if (spd > 0.0)
     {
-        float2 animRand = nm_lowpoly_hash2(siteCellF, s + 100.0);
+        float2 animRand = nm_lowpoly_hash2(siteCell, asuint(s + 100.0));
         float angle = time * NM_LOWPOLY_TAU + animRand.x * NM_LOWPOLY_TAU;
         float radius = animRand.y * spd;
         offset = clamp(offset + float2(cos(angle), sin(angle)) * radius,
@@ -132,11 +136,11 @@ float4 nm_lowpoly(Texture2D inputTex, SamplerState ss, float2 texSize, float2 uv
             float2 neighborF = float2(neighbor);
 
             // Generate seed point in this cell
-            float2 offset = nm_lowpoly_hash2(neighborF, s);
+            float2 offset = nm_lowpoly_hash2(neighbor, asuint(s));
 
             // Animate: per-cell circular drift with unique phase/radius
             if (spd > 0.0) {
-                float2 animRand = nm_lowpoly_hash2(neighborF, s + 100.0);
+                float2 animRand = nm_lowpoly_hash2(neighbor, asuint(s + 100.0));
                 float angle = time * NM_LOWPOLY_TAU + animRand.x * NM_LOWPOLY_TAU;
                 float radius = animRand.y * spd;
                 offset = clamp(offset + float2(cos(angle), sin(angle)) * radius, float2(0.0, 0.0), float2(1.0, 1.0));

@@ -18,11 +18,13 @@ float3 paperColor;
 
 float nm_relief_lum(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
 
-float nm_relief_hash12(float2 p)
+float nm_relief_hash12(int2 cell)
 {
-    float3 p3 = frac(p.xyx * 0.1031);
-    p3 += dot(p3, p3.yzx + 33.33);
-    return frac((p3.x + p3.y) * p3.z);
+    uint3 folded = uint3(
+        (uint)(cell.x >= 0 ? cell.x * 2 : -cell.x * 2 + 1),
+        (uint)(cell.y >= 0 ? cell.y * 2 : -cell.y * 2 + 1),
+        0u);
+    return nm_hash_to_unorm(nm_pcg3d(folded).x);
 }
 
 float4 nm_relief_blur(NMVaryings i, float2 axis)
@@ -95,7 +97,7 @@ float4 NMFrag_rlShade(NMVaryings i) : SV_Target
         float3 beveled = clamp(sheet * lerp(0.6, 1.4, shade), 0.0, 1.0);
         float3 sheetOut = lerp(sheet, beveled, edge);
         float2 globalCoord = pos + tileOffset;
-        float grain = (nm_relief_hash12(floor(globalCoord)) - 0.5) * (graininess / 100.0) * 0.15;
+        float grain = (nm_relief_hash12((int2)floor(globalCoord)) - 0.5) * (graininess / 100.0) * 0.15;
         outColor = clamp(sheetOut + grain.xxx, 0.0, 1.0);
     }
     else

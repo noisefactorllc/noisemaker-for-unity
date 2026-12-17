@@ -230,8 +230,10 @@ float nm_compute_noise_value(
 
     float value = clamp(base_noise * 0.5 + 0.5, 0.0, 1.0);
 
+    float loop_time = frac(t);
+
     [branch]
-    if (spd != 0.0 && t != 0.0)
+    if (spd != 0.0)
     {
         float3 time_seed = float3(
             base_seed.x + 54.0,
@@ -244,8 +246,11 @@ float nm_compute_noise_value(
             time_seed.z
         ));
         float time_value  = clamp(time_noise * 0.5 + 0.5, 0.0, 1.0);
-        float scaled_time = nm_periodic_value(t, time_value) * spd;
-        value = nm_clamp01(nm_periodic_value(scaled_time, value));
+        float scaled_time = nm_periodic_value(loop_time, time_value) * spd;
+        float warped = nm_clamp01(nm_periodic_value(scaled_time, value));
+        float anchor_s = sin(angle * 0.5);
+        float anchor = anchor_s * anchor_s;
+        value = value + (warped - value) * anchor;
     }
 
     return nm_clamp01(value);

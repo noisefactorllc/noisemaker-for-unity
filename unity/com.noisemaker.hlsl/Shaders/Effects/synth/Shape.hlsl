@@ -75,27 +75,18 @@ int nm_shape_positiveModulo(int a, int b)
     return result;
 }
 
-// randomFromLatticeWithOffset(st, freq, xyOffset): the lattice hash both
-// reference backends use (glsl/shape.glsl, and wgsl/shape.wgsl since upstream
-// 15c9114e). pcg over the integer lattice cell (offset by xyOffset), the integer
-// seed and fixed jitter words, wrapped on an integer period when wrap is set.
-float3 nm_shape_randomFromLatticeWithOffset(float2 st, float freq, int2 xyOffset,
-                                            float u_seed, bool u_wrap)
+// randomFromLatticeCell(cell, freqInt): the lattice hash both reference
+// backends use (glsl/shape.glsl, wgsl/shape.wgsl). pcg over the integer lattice
+// cell, the integer seed and fixed jitter words, wrapped on an integer period
+// when wrap is set.
+float3 nm_shape_randomFromLatticeCell(int2 cell, int freqInt,
+                                      float u_seed, bool u_wrap)
 {
-    float2 scaled = st * freq;
-    int2 base = int2(floor(scaled)) + xyOffset;
-    float2 fracPart = frac(scaled);
-
-    int seedInt = (int)u_seed;
-    float seedFrac = 0.0;
-
-    float xCombined = fracPart.x + seedFrac;
-    int xi = base.x + seedInt + (int)floor(xCombined);
-    int yi = base.y;
+    int xi = cell.x + (int)u_seed;
+    int yi = cell.y;
 
     if (u_wrap)
     {
-        int freqInt = (int)(freq + 0.5);
         if (freqInt > 0)
         {
             xi = nm_shape_positiveModulo(xi, freqInt);
@@ -105,7 +96,7 @@ float3 nm_shape_randomFromLatticeWithOffset(float2 st, float freq, int2 xyOffset
 
     uint xBits = asuint(xi);
     uint yBits = asuint(yi);
-    uint seedBits = asuint(seedInt);
+    uint seedBits = asuint((int)u_seed);
     uint fracBits = 0u;
 
     uint3 jitter = uint3(
@@ -114,7 +105,7 @@ float3 nm_shape_randomFromLatticeWithOffset(float2 st, float freq, int2 xyOffset
         (fracBits * 2246822519u) ^ 0x94D049B4u);
 
     uint3 state = uint3(xBits, yBits, seedBits) ^ jitter;
-    uint3 prngState = nm_pcg(state);
+    uint3 prngState = nm_pcg3d(state);
     float denom = (float)0xffffffffu;
     return float3((float)prngState.x / denom,
                   (float)prngState.y / denom,
@@ -126,11 +117,13 @@ float3 nm_shape_randomFromLatticeWithOffset(float2 st, float freq, int2 xyOffset
 float nm_shape_constant(float2 st, float freq, float speed,
                         float u_time, float u_seed, bool u_wrap)
 {
-    float3 randTime = nm_shape_randomFromLatticeWithOffset(st, freq, int2(40, 0), u_seed, u_wrap);
+    int2 base = (int2)floor(st * freq);
+    int freqInt = (int)(freq + 0.5);
+    float3 randTime = nm_shape_randomFromLatticeCell(base + int2(40, 0), freqInt, u_seed, u_wrap);
     float scaledTime = nm_shape_periodicFunction(randTime.x - u_time)
                      * nm_map(abs(speed), 0.0, 100.0, 0.0, 0.33);
 
-    float3 rand = nm_shape_randomFromLatticeWithOffset(st, freq, int2(0, 0), u_seed, u_wrap);
+    float3 rand = nm_shape_randomFromLatticeCell(base, freqInt, u_seed, u_wrap);
     return nm_shape_periodicFunction(rand.y - scaledTime);
 }
 
@@ -310,8 +303,8 @@ float nm_shape_sineNoise(float2 st_in, float freq, float s, float blend)
     float b = blend;
     float c = 1.0 - blend;
 
-    float3 r1 = nm_prng(float3(s, s, s)) * 0.75 + 0.125;
-    float3 r2 = nm_prng(float3(s + 10.0, s + 10.0, s + 10.0)) * 0.75 + 0.125;
+    float3 r1 = nm_shape_prng_i32(int3((int)s, (int)s, (int)s)) * 0.75 + 0.125;
+    float3 r2 = nm_shape_prng_i32(int3((int)(s + 10.0), (int)(s + 10.0), (int)(s + 10.0))) * 0.75 + 0.125;
     float x = sin(r1.x * st.y + sin(r1.y * st.x + a) + sin(r1.z * st.x + b) + c);
     float y = sin(r2.x * st.x + sin(r2.y * st.y + b) + sin(r2.z * st.y + c) + a);
 

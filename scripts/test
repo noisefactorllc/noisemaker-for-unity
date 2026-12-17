@@ -100,11 +100,11 @@ if [ -n "$CHANGED_FILES" ] \
   exit 0
 fi
 
-# Reference authority: noisemaker 50d8877f, pinned by REFERENCE_SHA below. The
+# Reference authority: noisemaker 0bd35aa1, pinned by REFERENCE_SHA below. The
 # rendered-pixel gate parity/upstream-cases-verify.sh pins its own capture
 # authority separately.
 REFERENCE_REPO="https://github.com/noisefactorllc/noisemaker.git"
-REFERENCE_SHA="50d8877f11a9870994274e0213eebb9b06729733"
+REFERENCE_SHA="0bd35aa1adf866a17d22f4cbff1a3d0597625f7c"
 
 DOTNET_SDK_VERSION="10.0.401"
 NUMPY_VERSION="2.4.6"

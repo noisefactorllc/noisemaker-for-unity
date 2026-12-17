@@ -62,14 +62,14 @@ static const float3 NM_WOBBLE_Y_NOISE_SEED = float3(41.0, 23.0, 7.0);
 //   return f32(pcg(seed).x) / f32(0xffffffffu);
 // select(false, true, cond) -> cond ? true : false.
 // -----------------------------------------------------------------------------
-float hash31(float3 p)
+float hash31(int3 cell)
 {
-    uint3 seed = uint3(
-        (uint)(p.x >= 0.0 ? p.x * 2.0 : -p.x * 2.0 + 1.0),
-        (uint)(p.y >= 0.0 ? p.y * 2.0 : -p.y * 2.0 + 1.0),
-        (uint)(p.z >= 0.0 ? p.z * 2.0 : -p.z * 2.0 + 1.0)
+    uint3 folded = uint3(
+        (uint)(cell.x >= 0 ? cell.x * 2 : -cell.x * 2 + 1),
+        (uint)(cell.y >= 0 ? cell.y * 2 : -cell.y * 2 + 1),
+        (uint)(cell.z >= 0 ? cell.z * 2 : -cell.z * 2 + 1)
     );
-    return (float)(nm_pcg(seed).x) / (float)(0xffffffffu);
+    return (float)(nm_pcg3d(folded).x) / (float)(0xffffffffu);
 }
 
 // -----------------------------------------------------------------------------
@@ -78,18 +78,18 @@ float hash31(float3 p)
 // -----------------------------------------------------------------------------
 float noise3d(float3 p)
 {
-    float3 i = floor(p);
+    int3 i = (int3)floor(p);
     float3 f = frac(p);
     f = f * f * (3.0 - 2.0 * f);
 
     float n000 = hash31(i);
-    float n100 = hash31(i + float3(1.0, 0.0, 0.0));
-    float n010 = hash31(i + float3(0.0, 1.0, 0.0));
-    float n110 = hash31(i + float3(1.0, 1.0, 0.0));
-    float n001 = hash31(i + float3(0.0, 0.0, 1.0));
-    float n101 = hash31(i + float3(1.0, 0.0, 1.0));
-    float n011 = hash31(i + float3(0.0, 1.0, 1.0));
-    float n111 = hash31(i + float3(1.0, 1.0, 1.0));
+    float n100 = hash31(i + int3(1, 0, 0));
+    float n010 = hash31(i + int3(0, 1, 0));
+    float n110 = hash31(i + int3(1, 1, 0));
+    float n001 = hash31(i + int3(0, 0, 1));
+    float n101 = hash31(i + int3(1, 0, 1));
+    float n011 = hash31(i + int3(0, 1, 1));
+    float n111 = hash31(i + int3(1, 1, 1));
 
     float x0 = lerp(n000, n100, f.x);
     float x1 = lerp(n010, n110, f.x);

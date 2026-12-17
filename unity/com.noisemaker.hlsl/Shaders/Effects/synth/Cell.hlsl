@@ -74,6 +74,17 @@ float nm_cell_smin(float a, float b, float k)
     return min(a, b) - h * h * k * 0.25;
 }
 
+// Integer PCG PRNG: lattice hashes take int3 inputs so backends agree
+// bit-for-bit; the fold keeps negative cells unique.
+float3 nm_cell_prng_i32(int3 p)
+{
+    uint3 folded = uint3(
+        p.x >= 0 ? (uint)p.x * 2u : (uint)(-p.x) * 2u + 1u,
+        p.y >= 0 ? (uint)p.y * 2u : (uint)(-p.y) * 2u + 1u,
+        p.z >= 0 ? (uint)p.z * 2u : (uint)(-p.z) * 2u + 1u);
+    return float3(nm_pcg3d(folded)) / 4294967295.0;
+}
+
 // cells: 5x5 Worley neighborhood evaluation (verbatim from cell.wgsl L81-118).
 float nm_cell_cells(float2 st0, float freq, float cellSize, int metricArg, int seedArg,
                     float speedArg, float variationArg, float cellSmoothArg,
@@ -83,7 +94,7 @@ float nm_cell_cells(float2 st0, float freq, float cellSize, int metricArg, int s
     st = st - float2(0.5 * aspect, 0.5);
     st = st * freq;
     st = st + float2(0.5 * aspect, 0.5);
-    st = st + nm_prng(float3((float)seedArg, (float)seedArg, (float)seedArg)).xy;
+    st = st + nm_cell_prng_i32(int3(seedArg, seedArg, seedArg)).xy;
 
     float2 i = floor(st);
     float2 f = frac(st);
@@ -95,10 +106,10 @@ float nm_cell_cells(float2 st0, float freq, float cellSize, int metricArg, int s
             float2 wrap = i + n;
             // H4: pt/r2 use (wrap.x, wrap.y, seed); r1 uses (seed, wrap.x, wrap.y).
             // NB: 'point' is an HLSL reserved keyword (geometry primitive) -> renamed pt.
-            float2 pt = nm_prng(float3(wrap, (float)seedArg)).xy;
+            float2 pt = nm_cell_prng_i32(int3((int2)wrap, seedArg)).xy;
 
-            float3 r1 = nm_prng(float3((float)seedArg, wrap)) * 0.5 - float3(0.25, 0.25, 0.25);
-            float3 r2 = nm_prng(float3(wrap, (float)seedArg)) * 2.0 - float3(1.0, 1.0, 1.0);
+            float3 r1 = nm_cell_prng_i32(int3(seedArg, (int2)wrap)) * 0.5 - float3(0.25, 0.25, 0.25);
+            float3 r2 = nm_cell_prng_i32(int3((int2)wrap, seedArg)) * 2.0 - float3(1.0, 1.0, 1.0);
             float spd = floor(speedArg);
             pt = pt + float2(
                 sin(timeArg * NM_TAU * spd + r2.x) * r1.x,

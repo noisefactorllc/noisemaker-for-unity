@@ -154,10 +154,11 @@ WormholeDepositVaryings vert_deposit(uint vertexIndex : SV_VertexID)
     if (wrap == 0)
     {
         // Mirror
-        int mx = ((destX % (w * 2)) + w * 2) % (w * 2);
-        int my = ((destY % (h * 2)) + h * 2) % (h * 2);
-        destX = w - 1 - abs(mx - w + 1);
-        destY = h - 1 - abs(my - h + 1);
+        // GLSL deposit.vert: reflect at pixel edges and repeat each endpoint.
+        int mx = max(destX, -1 - destX) % (2 * w);
+        destX = min(mx, 2 * w - 1 - mx);
+        int my = max(destY, -1 - destY) % (2 * h);
+        destY = min(my, 2 * h - 1 - my);
     }
     else if (wrap == 2)
     {

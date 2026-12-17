@@ -66,19 +66,25 @@ float2 nm_grime_freq_for_shape(float freq, float w, float h)
 }
 
 // -----------------------------------------------------------------------------
-// hash21 / hash31 — verbatim. bitcast<u32> -> asuint (BIT REINTERPRET, H-bits).
-// hash21's 3rd lane is the literal 0u, NOT a bitcast. Reuses NMCore nm_pcg.
+// hash21 / hash31 — lattice hashes take integer cell indices so WebGL2 and
+// WebGPU agree bit-for-bit; the fold keeps negative cells unique and the seed
+// enters as exact f32 bits (asuint). hash21's 3rd lane is the literal 0u.
 // -----------------------------------------------------------------------------
-float nm_grime_hash21(float2 p)
+int nm_grime_lattice_fold(int v)
 {
-    uint3 v = nm_pcg(uint3(asuint(p.x), asuint(p.y), 0u));
-    return float(v.x) / float(0xffffffffu);
+    return v >= 0 ? v * 2 : -v * 2 + 1;
 }
 
-float nm_grime_hash31(float3 p)
+float nm_grime_hash21(int2 cell)
 {
-    uint3 v = nm_pcg(uint3(asuint(p.x), asuint(p.y), asuint(p.z)));
-    return float(v.x) / float(0xffffffffu);
+    uint3 folded = uint3((uint)nm_grime_lattice_fold(cell.x), (uint)nm_grime_lattice_fold(cell.y), 0u);
+    return float(nm_pcg3d(folded).x) / float(0xffffffffu);
+}
+
+float nm_grime_hash31(int2 cell, uint seedBits)
+{
+    uint3 folded = uint3((uint)nm_grime_lattice_fold(cell.x), (uint)nm_grime_lattice_fold(cell.y), seedBits);
+    return float(nm_pcg3d(folded).x) / float(0xffffffffu);
 }
 
 // -----------------------------------------------------------------------------
@@ -94,12 +100,14 @@ float nm_grime_fade(float t)
 // -----------------------------------------------------------------------------
 float nm_grime_value_noise(float2 coord, float s)
 {
-    float2 cell = floor(coord);
+    float2 cellf = floor(coord);
     float2 f = frac(coord);
-    float tl = nm_grime_hash31(float3(cell, s));
-    float tr = nm_grime_hash31(float3(cell + float2(1.0, 0.0), s));
-    float bl = nm_grime_hash31(float3(cell + float2(0.0, 1.0), s));
-    float br = nm_grime_hash31(float3(cell + float2(1.0, 1.0), s));
+    int2 cell = (int2)cellf;
+    uint seedBits = asuint(s);
+    float tl = nm_grime_hash31(cell, seedBits);
+    float tr = nm_grime_hash31(cell + int2(1, 0), seedBits);
+    float bl = nm_grime_hash31(cell + int2(0, 1), seedBits);
+    float br = nm_grime_hash31(cell + int2(1, 1), seedBits);
     float2 st = float2(nm_grime_fade(f.x), nm_grime_fade(f.y));
     return lerp(lerp(tl, tr, st.x), lerp(bl, br, st.x), st.y);
 }
@@ -225,13 +233,13 @@ float4 NMFrag_grime(NMVaryings i) : SV_Target
 
     // Speck overlay: dropout + exponential noise, refracted
     float2 freq_specks = dims * 0.1;
-    float dropout = (nm_grime_hash21(uv * dims + float2(s + 37.0, s * 1.37)) < 0.4) ? 1.0 : 0.0;
+    float dropout = (nm_grime_hash21((int2)floor(uv * dims + float2(s + 37.0, s * 1.37))) < 0.4) ? 1.0 : 0.0;
     float specks_field = nm_grime_refracted_exponential(uv, freq_specks, px, 0.25, s + 71.0) * dropout;
     float trimmed = nm_grime_clamp01((specks_field - 0.3) / 0.7);
     float specks = 1.0 - sqrt(trimmed);
 
     // Sparse noise
-    float sparse_mask = (nm_grime_hash21(uv * dims + float2(s + 113.0, s + 171.0)) < 0.25) ? 1.0 : 0.0;
+    float sparse_mask = (nm_grime_hash21((int2)floor(uv * dims + float2(s + 113.0, s + 171.0))) < 0.25) ? 1.0 : 0.0;
     float sparse_noise = nm_grime_exponential_noise(uv, dims, s + 131.0) * sparse_mask;
 
     // Combine

@@ -60,24 +60,36 @@ float nm_lightLeak_luminance(float3 c)
     return dot(c, float3(0.299, 0.587, 0.114));
 }
 
-// voronoiCell(uv, seed_f, t, user_color):
-//   find nearest of 6 seed-based oscillating points; return cell color in .rgb
-//   and squared toroidal distance in .w. Verbatim from WGSL.
-float4 nm_lightLeak_voronoiCell(float2 uv, float seed_f, float t, float3 user_color)
+// voronoiCell(uv, seedU, loopPhase, spd, cell_color, cell_dist):
+//   find nearest of 6 seed-based oscillating points; return the cell color and
+//   its squared toroidal distance. Cells and colors come from the integer PCG
+//   fold so both backends agree bit for bit.
+float3 nm_lightLeak_hash_uvec3_unorm(uint3 v)
 {
+    uint3 h = nm_pcg3d(v);
+    return float3(nm_hash_to_unorm(h.x), nm_hash_to_unorm(h.y), nm_hash_to_unorm(h.z));
+}
+
+void nm_lightLeak_voronoiCell(float2 uv, uint seedU, float loopPhase, float spd,
+                              out float3 cell_color, out float cell_dist)
+{
+    float drift = 0.05;
     float best_dist = 1e9;
     uint  best_index = 0u;
-    float drift = 0.05;
+
+    // GLSL: float pX = sin(loopPhase) * spd * 0.7;
+    float pX = sin(loopPhase) * spd * 0.7;
+    // GLSL: float pY = (1.0 - cos(loopPhase)) * spd * 0.5;
+    float pY = (1.0 - cos(loopPhase)) * spd * 0.5;
 
     uint i = 0u;
     [loop]
     for (; i < POINT_COUNT; i = i + 1u)
     {
-        float3 s = float3(seed_f, (float)i * 7.31, 0.0);
-        float2 base = nm_lightLeak_hash33(s).xy;
+        float2 base = nm_lightLeak_hash_uvec3_unorm(uint3(seedU, i, 0u)).xy;
         float2 osc = float2(
-            sin(t * 0.7 + (float)i * 1.618),
-            cos(t * 0.5 + (float)i * 2.236)
+            sin(pX + (float)i * 1.618),
+            cos(pY + (float)i * 2.236)
         ) * drift;
         float2 pt = frac(base + osc);
         float2 delta = abs(uv - pt);
@@ -90,9 +102,9 @@ float4 nm_lightLeak_voronoiCell(float2 uv, float seed_f, float t, float3 user_co
         }
     }
 
-    float3 cs = float3(seed_f + 100.0, (float)best_index * 13.37, 5.0);
-    float3 cell_color = lerp(nm_lightLeak_hash33(cs), user_color, 0.6);
-    return float4(cell_color, best_dist);
+    float3 rand_color = nm_lightLeak_hash_uvec3_unorm(uint3(seedU + 100u, best_index, 5u));
+    cell_color = lerp(rand_color, color, 0.6);
+    cell_dist = best_dist;
 }
 
 // centerMask(uv) — Chebyshev distance from center, 0 at center, 1 at edges.
@@ -126,29 +138,33 @@ float4 NMFrag_lightLeak(NMVaryings i) : SV_Target
         return base;
     }
 
-    float seed_f = (float)seed;
-    float t = time * speed;
-    float3 user_color = color;
+    uint seedU = nm_seed_u32((int)seed);
+    float loopPhase = frac(time) * TAU;
+    float spd = max(speed, 0.0);
 
     // Voronoi at current position (for wormhole direction)
-    float4 base_vor = nm_lightLeak_voronoiCell(uv, seed_f, t, user_color);
+    float3 base_cell;
+    float base_dist;
+    nm_lightLeak_voronoiCell(uv, seedU, loopPhase, spd, base_cell, base_dist);
 
     // Wormhole distortion
-    float luma = nm_lightLeak_luminance(base_vor.rgb);
-    float angle = luma * TAU + t * speed * 0.5;
+    float luma = nm_lightLeak_luminance(base_cell);
+    float angle = luma * TAU + sin(loopPhase) * spd * spd * 0.5;
     float2 warp = float2(cos(angle), sin(angle)) * 0.25;
     float2 warped_uv = frac(uv + warp);
 
     // Voronoi at warped position
-    float4 warp_vor = nm_lightLeak_voronoiCell(warped_uv, seed_f, t, user_color);
+    float3 warp_cell;
+    float warp_dist;
+    nm_lightLeak_voronoiCell(warped_uv, seedU, loopPhase, spd, warp_cell, warp_dist);
 
     // Approximate bloom using distance falloff
-    float glow = exp(-warp_vor.w * 12.0);
-    float3 bloom_color = lerp(warp_vor.rgb, warp_vor.rgb * 1.3, glow);
+    float glow = exp(-warp_dist * 12.0);
+    float3 bloom_color = lerp(warp_cell, warp_cell * 1.3, glow);
 
     // Mix wormhole result with bloom
     float3 leak = clamp(
-        lerp(sqrt(clamp(warp_vor.rgb, float3(0.0, 0.0, 0.0), float3(1.0, 1.0, 1.0))), bloom_color, 0.55),
+        lerp(sqrt(clamp(warp_cell, float3(0.0, 0.0, 0.0), float3(1.0, 1.0, 1.0))), bloom_color, 0.55),
         float3(0.0, 0.0, 0.0), float3(1.0, 1.0, 1.0)
     );
 

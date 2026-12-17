@@ -108,16 +108,21 @@ float4 nm_reverb(float4 original, float2 uv, Texture2D inputTex, SamplerState sa
     float2 dims = float2((float)tw, (float)th);
     float2 fullDims = fullResolution.x > 0.0 ? fullResolution : dims;
 
-    float4 current = original;
+    // Section 12.5: ridges folds the sampling domain, not the field values, so
+    // the ridged variant keeps the unridged value distribution across seeds.
+    float2 baseUV = uv;
 
     // WGSL: let useRidges: bool = ridges != 0;
     bool useRidges = (ridges != 0);
     if (useRidges) {
-        current = ridge_transform(current);
+        baseUV = 1.0 - abs(2.0 * baseUV - 1.0);
     }
+    float4 current = inputTex.Sample(samplerinputTex, baseUV);
 
-    float4 accum       = current;
-    float  totalWeight = 1.0;
+    // Centered echo accumulation with an RMS weight norm keeps the blended
+    // field's spread constant across iteration counts (Section 12.5).
+    float4 accum         = current - float4(0.5, 0.5, 0.5, 0.5);
+    float  weightNormAcc = 1.0;
     float  weight      = 0.5;
     float  scale       = 2.0;
 
@@ -128,20 +133,21 @@ float4 nm_reverb(float4 original, float2 uv, Texture2D inputTex, SamplerState sa
         //        - tileOffset) / dims)
         float2 wrappedGlobalUV = applyWrap(uv * scale);
         float2 sampledLocalUV  = frac((wrappedGlobalUV * fullDims - tileOffset) / dims);
-        float4 scaled   = inputTex.Sample(samplerinputTex, sampledLocalUV);
+        float2 scaledUVv = sampledLocalUV;
 
         if (useRidges) {
-            scaled = ridge_transform(scaled);
+            scaledUVv = 1.0 - abs(2.0 * scaledUVv - 1.0);
         }
+        float4 scaled = inputTex.Sample(samplerinputTex, scaledUVv);
 
-        accum       = accum + scaled * weight;
-        totalWeight = totalWeight + weight;
+        accum         = accum + (scaled - float4(0.5, 0.5, 0.5, 0.5)) * weight;
+        weightNormAcc = weightNormAcc + weight * weight;
 
         scale  = scale  * 2.0;
         weight = weight * 0.5;
     }
 
-    float4 result = accum / totalWeight;
+    float4 result = clamp(float4(0.5, 0.5, 0.5, 0.5) + accum / sqrt(max(weightNormAcc, 1e-12)), 0.0, 1.0);
 
     // WGSL: return vec4<f32>(mix(original.rgb, result.rgb, alpha), 1.0);
     return float4(lerp(original.rgb, result.rgb, alpha), 1.0);

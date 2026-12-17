@@ -36,18 +36,20 @@ Shader "Noisemaker/filter/clouds"
                 float2 texSize = float2(tw, th);
 
                 // The input surface holds the current tile. The cloud field spans the image.
-                float2 tileUV = NM_FragCoord(i) / texSize;
-                float2 uv = NM_GlobalCoord(i) / fullResolution;
-                float4 inputColor = inputTex.Sample(sampler_inputTex, tileUV);
+                float2 globalCoord = NM_FragCoord(i) + tileOffset;
+                float2 resolution  = fullResolution.x > 0.0 ? fullResolution : texSize;
+                float2 tileUV      = NM_FragCoord(i) / texSize;
+                float2 globalUV    = globalCoord / resolution;
+                float4 inputColor  = inputTex.Sample(sampler_inputTex, tileUV);
 
-                float aspect    = fullResolution.x / fullResolution.y;
+                float aspect    = resolution.x / resolution.y;
                 float2 seedOff  = float2((float)seed * 17.31, (float)seed * 23.71);
 
                 // Animation phase (loops at 0-1 time boundary)
                 float animPhase = time * TAU * (float)speed;
                 float animSpeed = (float)speed;
 
-                float2 cloudUV = uv * float2(aspect, 1.0) / scale + seedOff;
+                float2 cloudUV = globalUV * float2(aspect, 1.0) / scale + seedOff;
 
                 float cloud     = nm_clouds_cloudNoise(cloudUV, 1.0, 7, animPhase, animSpeed);
                 float cloudMask = smoothstep(0.45, 0.65, cloud);

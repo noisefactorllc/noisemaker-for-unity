@@ -130,9 +130,14 @@ float getBayer8x8(int x, int y)
 // returning f32(v.x)/f32(0xffffffffu). This is exactly NMCore nm_random(p)
 // (= nm_prng(float3(p,0)).x): same sign-fold, same pcg, same /4294967295.0.
 // -----------------------------------------------------------------------------
-float hash(float2 p)
+float hash(int2 cell, uint phaseBits)
 {
-    return nm_random(p);
+    int3 folded = int3(
+        cell.x >= 0 ? cell.x * 2 : -cell.x * 2 + 1,
+        cell.y >= 0 ? cell.y * 2 : -cell.y * 2 + 1,
+        0);
+    uint3 lanes = uint3((uint)folded.x, (uint)folded.y, phaseBits);
+    return float(nm_pcg3d(lanes).x) / float(0xffffffffu);
 }
 
 // -----------------------------------------------------------------------------
@@ -190,7 +195,9 @@ float getDitherThreshold(float2 pixelCoord, int ditherTypeArg, float scale, floa
     } else if (ditherTypeArg == DITHER_CROSSHATCH) {
         return crosshatchPattern(pixelCoord, 1.0 / (8.0 * scale));
     } else if (ditherTypeArg == DITHER_NOISE) {
-        return hash(scaledCoord + timeArg * 0.001);
+        // Wrap before scaling to preserve the hash bits within the loop.
+        float phase = frac(timeArg);
+        return hash((int2)scaledCoord, asuint(phase * 0.001));
     }
 
     return 0.5;

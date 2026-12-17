@@ -13,11 +13,13 @@ float pressure;
 float3 inkColor;
 float3 paperColor;
 
-float nm_hatch_hash12(float2 p)
+float nm_hatch_hash12(int2 cell)
 {
-    float3 p3 = frac(p.xyx * 0.1031);
-    p3 = p3 + dot(p3, p3.yzx + float3(33.33, 33.33, 33.33));
-    return frac((p3.x + p3.y) * p3.z);
+    uint3 folded = uint3(
+        (uint)(cell.x >= 0 ? cell.x * 2 : -cell.x * 2 + 1),
+        (uint)(cell.y >= 0 ? cell.y * 2 : -cell.y * 2 + 1),
+        0u);
+    return nm_hash_to_unorm(nm_pcg3d(folded).x);
 }
 
 float nm_hatch_lum(float3 c)
@@ -31,8 +33,8 @@ float nm_hatch_vnoise(float2 p)
     float2 f = frac(p);
     float2 u = f * f * (3.0 - 2.0 * f);
     return lerp(
-        lerp(nm_hatch_hash12(ip), nm_hatch_hash12(ip + float2(1.0, 0.0)), u.x),
-        lerp(nm_hatch_hash12(ip + float2(0.0, 1.0)), nm_hatch_hash12(ip + float2(1.0, 1.0)), u.x),
+        lerp(nm_hatch_hash12((int2)ip), nm_hatch_hash12((int2)ip + int2(1, 0)), u.x),
+        lerp(nm_hatch_hash12((int2)ip + int2(0, 1)), nm_hatch_hash12((int2)ip + int2(1, 1)), u.x),
         u.y);
 }
 
@@ -86,6 +88,13 @@ float nm_hatch_dir_angle(int d)
     if (d == 2) return 135.0;
     if (d == 3) return 90.0;
     return 45.0;
+}
+
+float nm_hatch_band(float lo, float hi, float x)
+{
+    float g = clamp((x - lo) / (hi - lo), 0.0, 1.0);
+    float w = clamp(3.0 - 2.0 * g, 0.0, 3.0);
+    return g * g * w;
 }
 
 float nm_hatch_stroke_field(float2 gc, float angleDeg, float stretchAmt)
@@ -145,10 +154,10 @@ float3 nm_hatch_color(
     {
         float s45a = nm_hatch_stroke_field(gc, theta + 45.0, stretchAmt);
         float s45b = nm_hatch_stroke_field(gc, theta - 45.0, stretchAmt);
-        float band1 = 1.0 - smoothstep(0.65, 0.85, tone);
-        float band2 = 1.0 - smoothstep(0.35, 0.55, tone);
-        float band3 = 1.0 - smoothstep(0.05, 0.25, tone);
-        float darkGain = lerp(0.25, 1.0, pressure / 100.0);
+        float band1 = 1.0 - nm_hatch_band(0.65, 0.85, tone);
+        float band2 = 1.0 - nm_hatch_band(0.35, 0.55, tone);
+        float band3 = 1.0 - nm_hatch_band(0.05, 0.25, tone);
+        float darkGain = 0.25 + clamp(0.75 * (pressure / 100.0), 0.0, 1.0);
         float f0 = 1.0 - band1 * darkGain * (1.0 - stroke);
         float f1 = 1.0 - band2 * darkGain * (1.0 - s45a);
         float f2 = 1.0 - band3 * darkGain * (1.0 - s45b);

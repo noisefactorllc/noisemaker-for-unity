@@ -212,7 +212,7 @@ float crt_animated_simplex_value(float2 uv, float t, float spd, float seed_f)
     float value = clamp(base_noise * 0.5 + 0.5, 0.0, 1.0);
 
     [branch]
-    if (spd != 0.0 && t != 0.0)
+    if (spd != 0.0)
     {
         float3 time_seed = float3(
             base_seed.x + 54.0,
@@ -226,7 +226,10 @@ float crt_animated_simplex_value(float2 uv, float t, float spd, float seed_f)
         ));
         float time_value  = clamp(time_noise * 0.5 + 0.5, 0.0, 1.0);
         float scaled_time = crt_periodic_value(t, time_value) * spd;
-        value = crt_clamp01(crt_periodic_value(scaled_time, value));
+        float warped = crt_clamp01(crt_periodic_value(scaled_time, value));
+        float anchor_s = sin(angle * 0.5);
+        float anchor = anchor_s * anchor_s;
+        value = value + (warped - value) * anchor;
     }
 
     return crt_clamp01(value);
@@ -276,27 +279,26 @@ float3 crt_fade_vec3(float3 v)       { return float3(crt_fade(v.x), crt_fade(v.y
 // Local lerp renamed to avoid conflict with HLSL built-in
 float crt_lerp(float a, float b, float t) { return a + (b - a) * t; }
 
-float crt_hash3(int3 coord, float sd)
+float crt_hash3(int3 coord, uint seedU)
 {
-    float3 base      = (float3)coord;
-    float  dot_value = dot(base, float3(12.9898, 78.233, 37.719)) + sd * 0.001;
-    return frac(sin(dot_value) * 43758.5453);
+    // GLSL: nm_hash_to_unorm(nm_cell_hash3(coord, seedU))
+    return nm_hash_to_unorm(nm_cell_hash3(coord, seedU));
 }
 
-float crt_value_noise_3d(float3 coord, float sd)
+float crt_value_noise_3d(float3 coord, uint seedU)
 {
     int3   cell     = (int3)floor(coord);
     float3 local_f  = frac(coord);
     float3 smooth_t = crt_fade_vec3(local_f);
 
-    float c000 = crt_hash3(cell,                     sd);
-    float c100 = crt_hash3(cell + int3(1, 0, 0),     sd);
-    float c010 = crt_hash3(cell + int3(0, 1, 0),     sd);
-    float c110 = crt_hash3(cell + int3(1, 1, 0),     sd);
-    float c001 = crt_hash3(cell + int3(0, 0, 1),     sd);
-    float c101 = crt_hash3(cell + int3(1, 0, 1),     sd);
-    float c011 = crt_hash3(cell + int3(0, 1, 1),     sd);
-    float c111 = crt_hash3(cell + int3(1, 1, 1),     sd);
+    float c000 = crt_hash3(cell,                     seedU);
+    float c100 = crt_hash3(cell + int3(1, 0, 0),     seedU);
+    float c010 = crt_hash3(cell + int3(0, 1, 0),     seedU);
+    float c110 = crt_hash3(cell + int3(1, 1, 0),     seedU);
+    float c001 = crt_hash3(cell + int3(0, 0, 1),     seedU);
+    float c101 = crt_hash3(cell + int3(1, 0, 1),     seedU);
+    float c011 = crt_hash3(cell + int3(0, 1, 1),     seedU);
+    float c111 = crt_hash3(cell + int3(1, 1, 1),     seedU);
 
     float x00 = crt_lerp(c000, c100, smooth_t.x);
     float x10 = crt_lerp(c010, c110, smooth_t.x);
@@ -420,12 +422,16 @@ float crt_apply_vignette(float value, float brightness, float mask, float a)
 
 // ---- Scanline helpers (verbatim WGSL) --------------------------------------
 
-float2 crt_get_scanline_base_values(float t, float spd, float seed_f)
+// GLSL: 1-periodic in time; the seed is a uint and the pattern rides a circle.
+float2 crt_get_scanline_base_values(float loop_time, float spd, uint seedU)
 {
-    float time_scaled = t * spd * 0.1;
-    float noise_seed  = 19.37 + seed_f * 31.0;
-    float noise0 = crt_value_noise_3d(float3(0.0, 0.0, time_scaled), noise_seed);
-    float noise1 = crt_value_noise_3d(float3(1.0, 0.0, time_scaled), noise_seed);
+    float angle  = loop_time * CRT_TAU;
+    float radius = spd * 0.1;
+    float y_off  = (cos(angle) - 1.0) * radius;
+    float z_off  = sin(angle) * radius;
+    uint  scan_seed = seedU ^ 0x517cc1b7u;
+    float noise0 = crt_value_noise_3d(float3(0.0, y_off, z_off), scan_seed);
+    float noise1 = crt_value_noise_3d(float3(1.0, y_off, z_off), scan_seed);
     return float2(noise0, noise1);
 }
 
@@ -516,6 +522,8 @@ float4 NMFrag_crt(NMVaryings i) : SV_Target
     float height_f = max(fullRes.y / rs, 1.0);
 
     float seed_f = (float)seed;
+    uint  seedU  = nm_seed_u32((int)seed);
+    float loop_time = frac(time);
 
     // GLSL: x/y = (float(global_id) + tileOffset) / renderScale, where
     // global_id = uvec3(uint(gl_FragCoord.xy)) — the TRUNCATED integer coord.
@@ -549,9 +557,9 @@ float4 NMFrag_crt(NMVaryings i) : SV_Target
     }
 
     float2 base_offsets = crt_compute_lens_offsets(
-        float2(x, y), width_f, height_f, freq, time, speed, displacement, seed_f);
+        float2(x, y), width_f, height_f, freq, loop_time, speed, displacement, seed_f);
 
-    float2 scanline_base = crt_get_scanline_base_values(time, speed, seed_f);
+    float2 scanline_base = crt_get_scanline_base_values(loop_time, speed, seedU);
     float  scan_value    = crt_sample_scanline_bilinear(
         x + base_offsets.x, y + base_offsets.y,
         width_f, height_f, scanline_base);
@@ -572,16 +580,15 @@ float4 NMFrag_crt(NMVaryings i) : SV_Target
     // (channels >= 2.5 always true for RGBA; condition kept verbatim)
     // if (params.size.z >= 2.5) — always true; run unconditionally
     {
-        float seed_base         = 17.0 + seed_f * 73.0;
-        float displacement_base = 0.0125 + crt_random_scalar(seed_base + 0.37) * 0.00625;
-        float simplex_val       = crt_random_scalar(seed_base + 0.73);
+        float displacement_base = 0.0125 + nm_rand_f32(seedU, 0u) * 0.00625;
+        float simplex_val       = nm_rand_f32(seedU, 1u);
         float displacement_pixels = displacement_base * width_f * simplex_val;
 
         float singularity = crt_compute_singularity(x, y, width_f, height_f);
         float aber_mask   = pow(singularity, 3.0);
         float gradient    = clamp(x / (width_f - 1.0), 0.0, 1.0);
 
-        float hue_shift = crt_random_scalar(seed_base + 1.91) * 0.25 - 0.125;
+        float hue_shift = nm_rand_f32(seedU, 2u) * 0.25 - 0.125;
 
         // Red channel aberration (shift right)
         float red_x        = min(x + displacement_pixels, width_f - 1.0);
@@ -594,7 +601,7 @@ float4 NMFrag_crt(NMVaryings i) : SV_Target
         float3 red_base_col = inputTex.Load(int3((int)red_sample_local_x, iy, 0)).xyz;
 
         float2 red_offsets = crt_compute_lens_offsets(
-            float2(red_sample_x, y), width_f, height_f, freq, time, speed, displacement, seed_f);
+            float2(red_sample_x, y), width_f, height_f, freq, loop_time, speed, displacement, seed_f);
         float red_scan_val = crt_sample_scanline_bilinear(
             red_sample_x + red_offsets.x, y + red_offsets.y,
             width_f, height_f, scanline_base);
@@ -613,7 +620,7 @@ float4 NMFrag_crt(NMVaryings i) : SV_Target
         float3 blue_base_col = inputTex.Load(int3((int)blue_sample_local_x, iy, 0)).xyz;
 
         float2 blue_offsets = crt_compute_lens_offsets(
-            float2(blue_sample_x, y), width_f, height_f, freq, time, speed, displacement, seed_f);
+            float2(blue_sample_x, y), width_f, height_f, freq, loop_time, speed, displacement, seed_f);
         float blue_scan_val = crt_sample_scanline_bilinear(
             blue_sample_x + blue_offsets.x, y + blue_offsets.y,
             width_f, height_f, scanline_base);
@@ -631,7 +638,7 @@ float4 NMFrag_crt(NMVaryings i) : SV_Target
         color = crt_adjust_saturation(color, 1.125);
 
         // Step 7: Vignette
-        float vignette_alpha = crt_random_scalar(seed_base + 3.17) * 0.175;
+        float vignette_alpha = nm_rand_f32(seedU, 3u) * 0.175;
         float vignette_mask  = singularity;
         color.x = crt_apply_vignette(color.x, 0.0, vignette_mask, vignette_alpha);
         color.y = crt_apply_vignette(color.y, 0.0, vignette_mask, vignette_alpha);

@@ -216,7 +216,10 @@ float se_compute_value_noise(float2 coord, float2 freq, float t, float speed_val
         float time_noise_raw = se_compute_simplex_value(coord, freq, 0.0, 1.0, time_seed);
         float time_value = se_clamp01(time_noise_raw * 0.5 + 0.5);
         float scaled_time = se_periodic_value(t, time_value) * speed_value;
-        value = se_periodic_value(scaled_time, value);
+        float warped = se_periodic_value(scaled_time, value);
+        float anchor_s = sin(t * (SE_TAU * 0.5));
+        float anchor = anchor_s * anchor_s;
+        value = value + (warped - value) * anchor;
     }
 
     return se_clamp01(value);
@@ -301,7 +304,10 @@ float se_vhs_computeNoise(float2 coord, float2 freq, float t, float spd, float3 
         );
         float timeVal = se_valueNoise(tp);
         float scaledTime = se_periodic_value(t, timeVal) * spd;
-        val = se_periodic_value(scaledTime, val);
+        float warped = se_periodic_value(scaledTime, val);
+        float anchor_s = sin(t * (SE_TAU * 0.5));
+        float anchor = anchor_s * anchor_s;
+        val = val + (warped - val) * anchor;
     }
 
     return clamp(val, 0.0, 1.0);

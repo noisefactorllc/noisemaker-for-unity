@@ -52,10 +52,9 @@ float4 nm_step(float4 color)
         //           smoothstep(threshold - fw * 0.5, threshold + fw * 0.5, color.rgb),
         //           color.a);
         float3 fw = fwidth(color.rgb);
-        return float4(
-            smoothstep(threshold - fw * 0.5, threshold + fw * 0.5, color.rgb),
-            color.a
-        );
+        float3 hard = step((float3)threshold, color.rgb);
+        float3 soft = smoothstep(threshold - fw * 0.5, threshold + fw * 0.5, color.rgb);
+        return float4(lerp(hard, soft, (float3)(fw > 0.0)), color.a);
     }
     else
     {

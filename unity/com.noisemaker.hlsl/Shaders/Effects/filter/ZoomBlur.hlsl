@@ -47,9 +47,10 @@ float strength;   // globals.strength.uniform, [0,1], default 0.5
 // NOTE: NO sign-fold (unlike NMCore nm_prng). uint3(p) is float->uint TRUNCATION
 // toward zero. Reuses nm_pcg (identical PCG hash across all references).
 // -----------------------------------------------------------------------------
-float3 nm_zoomBlur_prng(float3 p)
+float nm_zoomBlur_sample_offset()
 {
-    return float3(nm_pcg((uint3)p)) / 4294967295.0;
+    uint3 r = nm_pcg3d(uint3(12u, 78u, 151u));
+    return float(r.x) / 4294967295.0;
 }
 
 // =============================================================================
@@ -77,7 +78,7 @@ float4 nm_zoomBlur(float2 uv, float2 globalUV, Texture2D inTex, SamplerState ss)
     float2 toCenter = globalUV - 0.5;
 
     // Randomize the lookup values to hide the fixed number of samples
-    float offset = nm_zoomBlur_prng(float3(12.9898, 78.233, 151.7182)).x;
+    float offset = nm_zoomBlur_sample_offset();
 
     for (float t = 0.0; t <= 40.0; t = t + 1.0)
     {
