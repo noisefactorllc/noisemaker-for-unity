@@ -52,13 +52,13 @@ Shader "Noisemaker/filter/pixels"
                     // WGSL: let resolution = select(texSize, uniforms.fullResolution,
                     //                               uniforms.fullResolution.x > 0.0);
                     // WGSL select(false_val, true_val, cond) == HLSL (cond ? true_val : false_val)
-                    float2 resolution = (fullResolution.x > 0.0) ? fullResolution : texSize;
+                    float2 resolutionDims = (fullResolution.x > 0.0) ? fullResolution : texSize;
 
-                    float dx = pixelSize / resolution.x;
-                    float dy = pixelSize / resolution.y;
+                    float dx = pixelSize / resolutionDims.x;
+                    float dy = pixelSize / resolutionDims.y;
 
                     // WGSL: let globalUV = (pos.xy + uniforms.tileOffset) / resolution;
-                    float2 globalUV = (fragCoord + tileOffset) / resolution;
+                    float2 globalUV = (fragCoord + tileOffset) / resolutionDims;
                     float2 centered = globalUV - 0.5;
 
                     // WGSL: var gcoord = vec2<f32>(dx * floor(centered.x / dx),
@@ -69,7 +69,7 @@ Shader "Noisemaker/filter/pixels"
                     gcoord = gcoord + 0.5;
 
                     // WGSL: let coord = (gcoord * resolution - uniforms.tileOffset) / texSize;
-                    float2 coord = (gcoord * resolution - tileOffset) / texSize;
+                    float2 coord = (gcoord * resolutionDims - tileOffset) / texSize;
                     return inputTex.Sample(sampler_inputTex, coord);
                 }
 
