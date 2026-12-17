@@ -1,22 +1,9 @@
 #ifndef NM_EFFECT_TILES_BULLSEYEBRICK_INCLUDED
 #define NM_EFFECT_TILES_BULLSEYEBRICK_INCLUDED
 
-// =============================================================================
-// BullseyeBrick.hlsl — tiles/bullseyeBrick (circular lenses in a brick lattice).
-//
-// Ported VERBATIM from shaders/effects/tiles/bullseyeBrick/wgsl/
-// tileBullseyeBrick.wgsl (canonical). WGSL is top-left / D3D-oriented like
-// Unity HLSL: NO per-effect Y flip.
-//
-// Helpers (rot/bell/pulse/travelAmount/pattern) are per-effect in the source
-// and stay inline here under the nm_bullseye_ prefix. TAU is
-// NM_BULLSEYE_TAU, the source's 6.28318530718 constant. Engine globals
-// (time, fullResolution, tileOffset) come from NMFullscreen aliases.
-// =============================================================================
 
 #include "../../Include/NMFullscreen.hlsl"
 
-// ---- per-effect named uniforms (definition globals[*].uniform) --------------
 float zoom;
 float angle;
 float phase;

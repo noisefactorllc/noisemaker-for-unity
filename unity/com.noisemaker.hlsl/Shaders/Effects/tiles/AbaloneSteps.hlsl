@@ -1,30 +1,9 @@
 #ifndef NM_EFFECT_TILES_ABALONESTEPS_INCLUDED
 #define NM_EFFECT_TILES_ABALONESTEPS_INCLUDED
 
-// =============================================================================
-// AbaloneSteps.hlsl — tiles/abaloneSteps (pearlescent stepped terraces).
-//
-// Ported VERBATIM from shaders/effects/tiles/abaloneSteps/wgsl/
-// tileAbaloneSteps.wgsl (canonical). WGSL is top-left / D3D-oriented like
-// Unity HLSL: NO per-effect Y flip.
-//
-// Helpers (rot/hash21/noise2/fbm/bell/pulse/travelAmount/pattern) are
-// per-effect in the source and stay inline here under the nm_abalone_ prefix.
-// TAU is NM_ABALONE_TAU, the source's 6.28318530718 constant. Engine globals
-// (time, fullResolution, tileOffset) come from NMFullscreen aliases.
-//
-// PARITY HAZARDS handled here:
-//   H10 — u32 hash mix: (uint) casts reproduce WGSL `u32(...)` two's
-//        complement for negative lattice indices; 32-bit multiply wraps.
-//   H6  — frac/fract: WGSL fract -> HLSL frac.
-//   Loops — the fbm loop is a fixed 4-iteration i32 loop, unrolled by the
-//        compiler; no float accumulation order changes.
-//   Full 32-bit float throughout (hash bit-sensitive).
-// =============================================================================
 
 #include "../../Include/NMFullscreen.hlsl"
 
-// ---- per-effect named uniforms (definition globals[*].uniform) --------------
 float zoom;
 float angle;
 float phase;

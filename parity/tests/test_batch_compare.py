@@ -1467,7 +1467,7 @@ class EffectDefinitionSpecificationTests(unittest.TestCase):
     def test_registered_effect_definitions_satisfy_specification(self):
         definitions_dir = ROOT / "unity" / "com.noisemaker.hlsl" / "Effects"
         definitions = sorted(definitions_dir.glob("*/*.json"))
-        self.assertEqual(len(definitions), 206)
+        self.assertEqual(len(definitions), 207)
         for definition_path in definitions:
             with self.subTest(file=definition_path.name):
                 defn = json.loads(definition_path.read_text(encoding="utf-8"))

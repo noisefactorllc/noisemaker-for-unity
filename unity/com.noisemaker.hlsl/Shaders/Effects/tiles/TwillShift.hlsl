@@ -1,28 +1,9 @@
 #ifndef NM_EFFECT_TILES_TWILLSHIFT_INCLUDED
 #define NM_EFFECT_TILES_TWILLSHIFT_INCLUDED
 
-// =============================================================================
-// TwillShift.hlsl — tiles/twillShift (woven twill courses with a moving fold).
-//
-// Ported VERBATIM from shaders/effects/tiles/twillShift/wgsl/twillShift.wgsl
-// (canonical). WGSL is top-left / D3D-oriented like Unity HLSL: NO per-effect
-// Y flip.
-//
-// Helpers (px/rot/hash21/bell/aa/travelAmount/pattern) are per-effect in the
-// source and stay inline here under the nm_twill_ prefix. TAU is
-// NM_TWILL_TAU, the source's 6.28318530718 constant. Engine globals
-// (time, fullResolution, tileOffset) come from NMFullscreen aliases.
-//
-// PARITY HAZARDS handled here:
-//   H10 — u32 hash mix: (uint) casts reproduce WGSL `u32(...)` two's
-//        complement for negative lattice indices; 32-bit multiply wraps.
-//   H6  — frac/fract: WGSL fract -> HLSL frac; WGSL mix with a swizzled
-//        second argument becomes lerp(frac(x), frac(x.yx), over).
-// =============================================================================
 
 #include "../../Include/NMFullscreen.hlsl"
 
-// ---- per-effect named uniforms (definition globals[*].uniform) --------------
 float zoom;
 float angle;
 float phase;
