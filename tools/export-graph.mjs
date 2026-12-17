@@ -51,6 +51,18 @@ async function bootstrapReference () {
     compileGraph, registerEffect, registerOp, registerStarterOps,
     mergeIntoEnums, stdEnums, sanitizeEnumName
   } = mod
+  let registerParamAliases = mod.registerParamAliases
+  if (!registerParamAliases) {
+    try {
+      ({ registerParamAliases } = await import(pathToFileURL(join(REFERENCE_ROOT, 'shaders', 'src', 'lang', 'paramAliases.js')).href))
+    } catch {}
+  }
+  let registerEffectAlias = mod.registerEffectAlias
+  if (!registerEffectAlias) {
+    try {
+      ({ registerEffectAlias } = await import(pathToFileURL(join(REFERENCE_ROOT, 'shaders', 'src', 'lang', 'effectAliases.js')).href))
+    } catch {}
+  }
 
   // Standard enums + starter ops (write/render/blend/etc.) — required before
   // any effect ops are parsed/validated. mergeIntoEnums is ASYNC — await it.
@@ -140,10 +152,17 @@ async function bootstrapReference () {
           min: spec.min,
           max: spec.max,
           uniform: spec.uniform,
-          choices: spec.choices
+          choices: spec.choices,
+          ...(spec.inheritsSeed && { inheritsSeed: true })
         }
       })
       if (registerOp) registerOp(`${namespace}.${func}`, { name: func, args })
+      if (instance.paramAliases && registerParamAliases) {
+        registerParamAliases(`${namespace}.${func}`, instance.paramAliases)
+      }
+      if (instance.hidden && instance.deprecatedBy && registerEffectAlias) {
+        registerEffectAlias(`${namespace}.${func}`, instance.deprecatedBy)
+      }
 
       // Mark generators (no upstream-surface input) as STARTER ops (reference test
       // shaders/tests/test_canvas_apply_step_params.js); else `solid().write(o0)`
