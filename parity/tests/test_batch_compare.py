@@ -1467,7 +1467,7 @@ class EffectDefinitionSpecificationTests(unittest.TestCase):
     def test_registered_effect_definitions_satisfy_specification(self):
         definitions_dir = ROOT / "unity" / "com.noisemaker.hlsl" / "Effects"
         definitions = sorted(definitions_dir.glob("*/*.json"))
-        self.assertEqual(len(definitions), 203)
+        self.assertEqual(len(definitions), 206)
         for definition_path in definitions:
             with self.subTest(file=definition_path.name):
                 defn = json.loads(definition_path.read_text(encoding="utf-8"))
@@ -1493,6 +1493,15 @@ class EffectDefinitionSpecificationTests(unittest.TestCase):
                     self.assertTrue(
                         isinstance(p.get("program"), str) and p["program"],
                         msg=f"Effect {eff_name} has invalid pass 'program'",
+                    )
+                if "format" in defn:
+                    self.assertEqual(
+                        defn["format"], "noisemaker-portable-effect",
+                        msg=f"Effect {eff_name} has unsupported portable format",
+                    )
+                    self.assertEqual(
+                        defn.get("version"), 2,
+                        msg=f"Effect {eff_name} has unsupported portable version",
                     )
                 globals_dict = defn.get("globals", {})
                 if "globals" in defn:

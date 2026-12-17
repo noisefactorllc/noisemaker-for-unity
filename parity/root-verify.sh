@@ -36,7 +36,10 @@ awk -F '\t' -v root="$ROOT" -v out="$CAND" '
   END { if (count == 0) exit 2 }
 ' "$MANIFEST" > "$RENDER_MANIFEST"
 
+"$HERE/project-import.sh" "$NM_ROOT_TMP/gi-cache" "$NM_ROOT_TMP/import.log"
+
 "$UNITY" -batchmode -quit -projectPath "$UNITY_PROJECT" -logFile "$UNITY_LOG" \
+  -giCustomCacheLocation "$NM_ROOT_TMP/gi-cache" \
   -executeMethod Noisemaker.Hlsl.Editor.NMParityRunner.RenderDslBatchFromCommandLine \
   -nmManifest "$RENDER_MANIFEST" -nmSize 256 -nmTime 0.25
 

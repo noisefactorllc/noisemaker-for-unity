@@ -59,8 +59,8 @@ Shader "Noisemaker/filter/clouds"
                 float cloudBrightness = lerp(0.75, 1.0, cloudDepth);
 
                 // Shadow: sample cloud at offset (light from upper-right)
-                float shadowDist    = min(fullResolution.x, fullResolution.y) * 0.008;
-                float2 shadowOffset = float2(-shadowDist, shadowDist) / fullResolution;
+                float shadowDist    = min(resolutionDims.x, resolutionDims.y) * 0.008;
+                float2 shadowOffset = float2(-shadowDist, shadowDist) / resolutionDims;
                 float2 shadowUV     = (globalUV + shadowOffset) * float2(aspect, 1.0) / scale + seedOff;
                 float shadowCloud   = nm_clouds_cloudNoise(shadowUV, 1.0, 7, animPhase, animSpeed);
                 float shadowMask    = smoothstep(0.45, 0.65, shadowCloud);

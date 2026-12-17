@@ -10,8 +10,10 @@
 //
 // PORTING NOTES:
 //  * Single render pass ("clouds"). Filter: samples inputTex.
-//  * uv = (fragCoord + tileOffset) / fullResolution — WGSL uses globalCoord/fullRes.
-//  * Shadow distance and offset use the full image dimensions, matching WebGL2.
+//  * tileUV = fragCoord / texSize samples the input; globalUV = (fragCoord +
+//    tileOffset) / resolution where resolution is fullResolution when its width
+//    is above zero and texSize otherwise.
+//  * Shadow distance and offset use that same resolution.
 //  * WGSL select(b, a, cond) → HLSL (cond ? a : b).
 //  * pow(2.0, f32(i)) stays as pow(2.0, (float)i) — exp2 is numerically identical
 //    for integer i but we match the literal structure from WGSL.

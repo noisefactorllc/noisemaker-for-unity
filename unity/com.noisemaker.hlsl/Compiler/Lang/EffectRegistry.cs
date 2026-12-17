@@ -104,7 +104,7 @@ namespace Noisemaker.Hlsl.Compiler
         private static readonly string[] BuiltinNamespaces =
         {
             "io", "classicNoisedeck", "synth", "mixer", "filter",
-            "render", "points", "synth3d", "filter3d", "user"
+            "render", "points", "synth3d", "filter3d", "vj", "tiles", "user"
         };
         // Valid namespace ids for `search` validation (reference/01 §3.2).
         private readonly HashSet<string> _namespaces = new HashSet<string>(BuiltinNamespaces);
