@@ -268,3 +268,131 @@ test('convert-definitions normalizes catalog Portable Effect v2 with portable/de
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('convert-definitions discovers tiles namespace', () => {
+  const root = mkdtempSync(join(tmpdir(), 'unity-convert-tiles-'))
+  try {
+    const refRoot = join(root, 'ref')
+    const outDir = join(root, 'out')
+    const tilesDir = join(refRoot, 'shaders', 'effects', 'tiles', 'cairoFan')
+    mkdirSync(tilesDir, { recursive: true })
+    mkdirSync(outDir, { recursive: true })
+    writeFileSync(join(refRoot, 'package.json'), '{"type":"module"}\n')
+    writeFileSync(
+      join(refRoot, 'shaders', 'effects', 'manifest.json'),
+      JSON.stringify({ 'tiles/cairoFan': { starter: true } }, null, 2)
+    )
+    writeFileSync(
+      join(tilesDir, 'definition.json'),
+      JSON.stringify({
+        format: 'noisemaker-portable-effect',
+        version: 2,
+        name: 'Cairo Fan',
+        namespace: 'tiles',
+        func: 'cairoFan',
+        starter: true,
+        globals: { zoom: { type: 'float', default: 1, min: 0.35, max: 3, uniform: 'zoom' } },
+        passes: { render: { program: 'tileCairoFan', inputs: {}, outputs: { fragColor: 'outputTex' } } }
+      }, null, 2)
+    )
+
+    const tilesRes = runConverter(['tiles/cairoFan'], { refRoot, outDir })
+    assert.equal(tilesRes.status, 0, tilesRes.stderr)
+    const tilesOutPath = join(outDir, 'tiles', 'cairoFan.json')
+    assert.equal(existsSync(tilesOutPath), true, 'tiles/cairoFan.json must be written')
+    const tilesDef = JSON.parse(readFileSync(tilesOutPath, 'utf8'))
+    assert.equal(tilesDef.namespace, 'tiles')
+    assert.equal(tilesDef.func, 'cairoFan')
+    assert.equal(tilesDef.starter, true)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('convert-definitions projects inheritsSeed on globals', () => {
+  const root = mkdtempSync(join(tmpdir(), 'unity-convert-inherits-seed-'))
+  try {
+    const refRoot = join(root, 'ref')
+    const outDir = join(root, 'out')
+    const pointsDir = join(refRoot, 'shaders', 'effects', 'points', 'life')
+    mkdirSync(pointsDir, { recursive: true })
+    mkdirSync(outDir, { recursive: true })
+    writeFileSync(join(refRoot, 'package.json'), '{"type":"module"}\n')
+    writeFileSync(
+      join(refRoot, 'shaders', 'effects', 'manifest.json'),
+      JSON.stringify({ 'points/life': { starter: false } }, null, 2)
+    )
+    writeFileSync(
+      join(pointsDir, 'definition.json'),
+      JSON.stringify({
+        format: 'noisemaker-portable-effect',
+        version: 2,
+        name: 'Life',
+        namespace: 'points',
+        func: 'life',
+        globals: {
+          matrixSeed: { type: 'int', default: 42, uniform: 'matrixSeed', min: 0, max: 1000, inheritsSeed: true }
+        },
+        passes: {
+          matrix: { program: 'matrix', inputs: {}, outputs: { fragColor: 'forceMatrix' } }
+        }
+      }, null, 2)
+    )
+
+    const lifeRes = runConverter(['points/life'], { refRoot, outDir })
+    assert.equal(lifeRes.status, 0, lifeRes.stderr)
+    const lifeDef = JSON.parse(readFileSync(join(outDir, 'points', 'life.json'), 'utf8'))
+    assert.equal(lifeDef.globals.matrixSeed.inheritsSeed, true)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('convert-definitions preserves compute pass fields without injecting empty outputs', () => {
+  const root = mkdtempSync(join(tmpdir(), 'unity-convert-compute-'))
+  try {
+    const refRoot = join(root, 'ref')
+    const outDir = join(root, 'out')
+    const computeDir = join(refRoot, 'shaders', 'effects', 'synth', 'computeProbe')
+    mkdirSync(computeDir, { recursive: true })
+    mkdirSync(outDir, { recursive: true })
+    writeFileSync(join(refRoot, 'package.json'), '{"type":"module"}\n')
+    writeFileSync(
+      join(refRoot, 'shaders', 'effects', 'manifest.json'),
+      JSON.stringify({ 'synth/computeProbe': { starter: true } }, null, 2)
+    )
+    writeFileSync(
+      join(computeDir, 'definition.js'),
+      `export default {
+  name: 'computeProbe',
+  namespace: 'synth',
+  func: 'computeProbe',
+  globals: {},
+  passes: [{
+    name: 'compute',
+    program: 'step',
+    type: 'compute',
+    entryPoint: 'main',
+    inputs: {},
+    workgroups: [16, 16, 1],
+    storageBuffers: { particles: 'global_particles' },
+    storageTextures: { outTex: 'outputTex' }
+  }]
+}
+`
+    )
+
+    const computeRes = runConverter(['synth/computeProbe'], { refRoot, outDir })
+    assert.equal(computeRes.status, 0, computeRes.stderr)
+    const computeDef = JSON.parse(readFileSync(join(outDir, 'synth', 'computeProbe.json'), 'utf8'))
+    const computePass = computeDef.passes[0]
+    assert.equal(computePass.type, 'compute')
+    assert.equal(computePass.entryPoint, 'main')
+    assert.deepEqual(computePass.workgroups, [16, 16, 1])
+    assert.deepEqual(computePass.storageBuffers, { particles: 'global_particles' })
+    assert.deepEqual(computePass.storageTextures, { outTex: 'outputTex' })
+    assert.equal(Object.prototype.hasOwnProperty.call(computePass, 'outputs'), false)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

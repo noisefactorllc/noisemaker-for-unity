@@ -82,7 +82,8 @@
       "default": 42,
       "uniform": "matrixSeed",
       "min": 0,
-      "max": 1000
+      "max": 1000,
+      "inheritsSeed": true
     },
     "symmetricForces": {
       "type": "boolean",

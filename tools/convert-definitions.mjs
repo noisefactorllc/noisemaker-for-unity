@@ -41,11 +41,12 @@ const OUT_DIR = process.env.NM_OUT_DIR
   ? resolve(process.env.NM_OUT_DIR)
   : resolve(__dirname, '..', 'unity', 'com.noisemaker.hlsl', 'Effects')
 
-// Namespaces, mirrored from shaders/scripts/generate-shader-manifest.mjs.
-const NAMESPACES = [
-  'classicNoisedeck', 'filter', 'filter3d',
-  'mixer', 'points', 'render', 'synth', 'synth3d'
-]
+function discoverNamespaces (effectsDir) {
+  if (!existsSync(effectsDir)) return []
+  return readdirSync(effectsDir)
+    .sort()
+    .filter(entry => !entry.startsWith('.') && statSync(join(effectsDir, entry)).isDirectory())
+}
 
 // Bootstrap metadata — the `starter` flag is computed by the reference manifest
 // generator (shaders/scripts/generate-shader-manifest.mjs isStarterEffect) and is
@@ -118,6 +119,7 @@ function projectGlobal (spec) {
   if (spec.colorModeUniform !== undefined) out.colorModeUniform = spec.colorModeUniform
   if (spec.unset !== undefined) out.unset = spec.unset
   if (spec.displayOrder !== undefined) out.displayOrder = spec.displayOrder
+  if (spec.inheritsSeed !== undefined) out.inheritsSeed = spec.inheritsSeed
   return out
 }
 
@@ -136,7 +138,7 @@ function projectPass (pass) {
   const out = { name: pass.name, program: pass.program }
   out.inputs = pass.inputs || {}
   if (pass.uniforms !== undefined) out.uniforms = pass.uniforms
-  out.outputs = pass.outputs || {}
+  if (pass.outputs !== undefined) out.outputs = pass.outputs
   if (pass.viewport !== undefined) out.viewport = pass.viewport
   if (pass.samplerTypes !== undefined) out.samplerTypes = pass.samplerTypes
   // Execution modifiers (mostly used by agent/compute effects).
@@ -149,6 +151,9 @@ function projectPass (pass) {
   if (pass.clear !== undefined) out.clear = pass.clear
   if (pass.type !== undefined) out.type = pass.type
   if (pass.entryPoint !== undefined) out.entryPoint = pass.entryPoint
+  if (pass.workgroups !== undefined) out.workgroups = pass.workgroups
+  if (pass.storageBuffers !== undefined) out.storageBuffers = pass.storageBuffers
+  if (pass.storageTextures !== undefined) out.storageTextures = pass.storageTextures
   // Reference 0ed489ec's `.flatMap()` per-viewMode-clone pattern (pointsRender/
   // pointsBillboardRender) is the first use of pass-level conditions/defines.
   if (pass.conditions !== undefined) out.conditions = pass.conditions
@@ -285,7 +290,7 @@ async function loadInstance (defPath) {
 }
 
 function* enumerateEffects (filter) {
-  for (const namespace of NAMESPACES) {
+  for (const namespace of discoverNamespaces(EFFECTS_DIR)) {
     const nsDir = join(EFFECTS_DIR, namespace)
     if (!existsSync(nsDir)) continue
     for (const entry of readdirSync(nsDir).sort()) {
