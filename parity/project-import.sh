@@ -8,6 +8,6 @@ LOG="${2:-/dev/null}"
 
 mkdir -p "$GI_CACHE"
 start=$SECONDS
-"$UNITY" -batchmode -nographics -quit -projectPath "$UNITY_PROJECT" \
+"$UNITY" -batchmode -quit -projectPath "$UNITY_PROJECT" \
   -logFile "$LOG" -giCustomCacheLocation "$GI_CACHE"
 echo "[NMImport] project import seconds: $((SECONDS - start))"
