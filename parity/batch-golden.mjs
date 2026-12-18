@@ -18,6 +18,7 @@ import { execFileSync } from 'node:child_process'
 import { dirname, resolve, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { deflateSync } from 'node:zlib'
+import { openBrowserSession } from './viewer-port.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 // Reference (golden) engine lives in the sibling `noisemaker` repo. Override
@@ -345,12 +346,12 @@ async function main () {
   process.env.SHADE_EFFECTS_DIR = join(REFERENCE_ROOT, 'shaders', 'effects')
   process.env.SHADE_GLOBALS_PREFIX = '__noisemaker'
   process.env.SHADE_HEADLESS = process.env.SHADE_HEADLESS ?? '1'
-  const { BrowserSession } = await import(pathToFileURL(HARNESS).href)
+  const harness = await import(pathToFileURL(HARNESS).href)
   // A short first attempt keeps a network-broken setup cheap; a healthy
   // environment initializes the viewer well inside the limit.
-  let session = new BrowserSession({ backend: o.backend, timeoutMs: 30000 })
+  let session
   try {
-    await session.setup()
+    session = await openBrowserSession({ harness, options: { backend: o.backend, timeoutMs: 30000 } })
   } catch (setupError) {
     // The viewer page imports its UI modules from the handfish CDN. A sandbox
     // that denies the browser direct outbound access turns that import into a
@@ -358,8 +359,7 @@ async function main () {
     // Retry through a blank page, route the page's CDN requests to a local
     // cache filled with the real CDN bytes, and navigate to the same viewer
     // page. The reference renderer itself is unchanged.
-    session = new BrowserSession({ backend: o.backend, blankPage: true })
-    await session.setup()
+    session = await openBrowserSession({ harness, options: { backend: o.backend, blankPage: true } })
     const cdnBase = 'https://handfish.noisefactor.io'
     const cdnCache = join(dirname(o.outDir), 'cdn-cache')
     await session.page.route(`${cdnBase}/**`, (route) => {

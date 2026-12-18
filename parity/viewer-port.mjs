@@ -11,13 +11,50 @@
 // pinned port first, then the harness's own chain (unset env: NM_TS_PORT,
 // ephemeral, fixed fallbacks), then each permitted fixed port. The request
 // handling and capture are identical for every port.
-export async function openViewerSession({ harness, backend, env = process.env, ports = ['43117', '43118', '43119', '43120', '43121', '43122', '43123', '43124', '43125', '43126'] }) {
+import { existsSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { join } from 'node:path'
+
+const MISSING_BROWSER = /Executable doesn't exist|Looks like Playwright was just installed/
+
+function installReferenceBrowser(env) {
+  const root = env.NM_REFERENCE_ROOT
+  if (!root) return false
+  const cli = join(root, 'node_modules', 'playwright', 'cli.js')
+  if (!existsSync(cli)) return false
+  const result = spawnSync(process.execPath, [cli, 'install', 'chromium'], { env, stdio: 'inherit' })
+  return result.status === 0
+}
+
+export async function openBrowserSession({ harness, options = {}, env = process.env, installBrowser = installReferenceBrowser }) {
+  const { BrowserSession } = harness
+  let browserInstalled = false
+  for (;;) {
+    const session = new BrowserSession(options)
+    try {
+      await session.setup()
+      return session
+    } catch (err) {
+      const message = String(err?.message ?? err)
+      if (!browserInstalled && MISSING_BROWSER.test(message)) {
+        browserInstalled = true
+        await session.teardown()
+        if (await installBrowser(env)) continue
+      }
+      throw err
+    }
+  }
+}
+
+export async function openViewerSession({ harness, backend, env = process.env, ports = ['43117', '43118', '43119', '43120', '43121', '43122', '43123', '43124', '43125', '43126'], installBrowser = installReferenceBrowser }) {
   const { BrowserSession } = harness
   const candidates = []
   if (env.SHADE_VIEWER_PORT) candidates.push(env.SHADE_VIEWER_PORT)
   candidates.push(null, ...ports)
   let lastListenError = null
-  for (const viewerPort of candidates) {
+  let browserInstalled = false
+  for (let index = 0; index < candidates.length; index += 1) {
+    const viewerPort = candidates[index]
     if (viewerPort === null) delete env.SHADE_VIEWER_PORT
     else env.SHADE_VIEWER_PORT = viewerPort
     const session = new BrowserSession({ backend })
@@ -25,9 +62,21 @@ export async function openViewerSession({ harness, backend, env = process.env, p
       await session.setup()
       return session
     } catch (err) {
-      if (!/listen (EADDRINUSE|EPERM)/.test(String(err?.message ?? err))) throw err
-      lastListenError = err
-      await session.teardown()
+      const message = String(err?.message ?? err)
+      if (/listen (EADDRINUSE|EPERM)/.test(message)) {
+        lastListenError = err
+        await session.teardown()
+        continue
+      }
+      if (!browserInstalled && MISSING_BROWSER.test(message)) {
+        browserInstalled = true
+        await session.teardown()
+        if (await installBrowser(env)) {
+          index -= 1
+          continue
+        }
+      }
+      throw err
     }
   }
   throw lastListenError ?? new Error('no permitted viewer port for the parity viewer server')

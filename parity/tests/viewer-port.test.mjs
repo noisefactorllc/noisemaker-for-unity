@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { openViewerSession } from '../viewer-port.mjs'
+import { openBrowserSession, openViewerSession } from '../viewer-port.mjs'
 
 // Negative control for the viewer-port fallback: a held or blocked port makes
 // the harness's listen fail (EADDRINUSE when another process holds the port,
@@ -53,4 +53,111 @@ test('openViewerSession rejects after every candidate fails', async () => {
     /listen EPERM/,
   )
   assert.equal(harness.seen.length, 11)
+})
+
+function missingBrowserHarness() {
+  const seen = []
+  class BrowserSession {
+    constructor({ backend }) { this.backend = backend }
+    async setup() {
+      seen.push(process.env.SHADE_VIEWER_PORT ?? null)
+      if (seen.length === 1) {
+        throw new Error("browserType.launch: Executable doesn't exist at /nonexistent/chromium-9999/chrome")
+      }
+      this.page = {}
+    }
+    async teardown() { this.toreDown = true }
+  }
+  return { BrowserSession, seen }
+}
+
+test('openViewerSession installs the reference browser once and retries the launch', async () => {
+  const harness = missingBrowserHarness()
+  const installs = []
+  const session = await openViewerSession({
+    harness,
+    backend: 'webgl2',
+    installBrowser: async (env) => { installs.push(env); return true },
+  })
+  assert.equal(session.backend, 'webgl2')
+  assert.equal(harness.seen.length, 2)
+  assert.equal(installs.length, 1)
+})
+
+test('openViewerSession keeps the launch failure when the browser install fails', async () => {
+  const harness = missingBrowserHarness()
+  await assert.rejects(
+    () => openViewerSession({ harness, backend: 'webgl2', installBrowser: () => false }),
+    /Executable doesn't exist/,
+  )
+  assert.equal(harness.seen.length, 1)
+})
+
+test('openViewerSession falls through to the next port when the retry hits a busy port', async () => {
+  const seen = []
+  delete process.env.SHADE_VIEWER_PORT
+  class BrowserSession {
+    constructor({ backend }) { this.backend = backend }
+    async setup() {
+      seen.push(process.env.SHADE_VIEWER_PORT ?? null)
+      if (seen.length === 1) {
+        throw new Error("browserType.launch: Executable doesn't exist at /nonexistent/chromium-9999/chrome")
+      }
+      if (seen.length === 2) {
+        const err = new Error('listen EADDRINUSE: address problem 127.0.0.1')
+        err.code = 'EADDRINUSE'
+        throw err
+      }
+      this.page = {}
+    }
+    async teardown() { this.toreDown = true }
+  }
+  const installs = []
+  const session = await openViewerSession({
+    harness: { BrowserSession },
+    backend: 'webgl2',
+    installBrowser: async () => { installs.push(true); return true },
+  })
+  assert.equal(session.backend, 'webgl2')
+  assert.deepEqual(seen, [null, null, '43117'])
+  assert.equal(installs.length, 1)
+  delete process.env.SHADE_VIEWER_PORT
+})
+
+test('openBrowserSession passes its options through and installs once', async () => {
+  const built = []
+  class BrowserSession {
+    constructor(options) { this.options = options; this.attempt = built.length }
+    async setup() {
+      built.push(this.options)
+      if (built.length === 1) {
+        throw new Error("browserType.launch: Executable doesn't exist at /nonexistent/chromium-9999/chrome")
+      }
+      this.page = {}
+    }
+    async teardown() { this.toreDown = true }
+  }
+  const installs = []
+  const session = await openBrowserSession({
+    harness: { BrowserSession },
+    options: { backend: 'webgpu', blankPage: true },
+    installBrowser: async () => { installs.push(true); return true },
+  })
+  assert.deepEqual(session.options, { backend: 'webgpu', blankPage: true })
+  assert.equal(built.length, 2)
+  assert.equal(installs.length, 1)
+})
+
+test('openBrowserSession keeps the setup failure when the install fails', async () => {
+  class BrowserSession {
+    constructor() {}
+    async setup() {
+      throw new Error("browserType.launch: Executable doesn't exist at /nonexistent/chromium-9999/chrome")
+    }
+    async teardown() { this.toreDown = true }
+  }
+  await assert.rejects(
+    () => openBrowserSession({ harness: { BrowserSession }, installBrowser: () => false }),
+    /Executable doesn't exist/,
+  )
 })
