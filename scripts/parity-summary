@@ -696,8 +696,6 @@ def run_batch(root, cases, universe, work, authority=None):
     p = first.protocol
     manifest = work / "manifest.tsv"
     manifest.write_text("".join(f"{case.name}\t{case.dsl}\n" for case in cases))
-    render_manifest = work / "render.tsv"
-    render_manifest.write_text("".join(f"{case.dsl}\t{cand / (case.name + '.png')}\n" for case in cases))
     commands = []
 
     def run(argv, label, budget=None):
@@ -744,7 +742,6 @@ def run_batch(root, cases, universe, work, authority=None):
         unity_flags += ["-nmMesh", p.mesh]
     if run([os.environ.get("NODE", "node"), root / "parity/batch-golden.mjs", manifest, gold, *flags], "golden"):
         return records("fail", "reference renderer failed")
-    unity_log = work / "unity.log"
     gi_cache = work / "gi-cache"
     gi_cache.mkdir()
     # A fresh project import takes minutes inside one engine command, and the
@@ -761,15 +758,25 @@ def run_batch(root, cases, universe, work, authority=None):
             break
     else:
         return records("fail", "Unity import failed")
-    if run([os.environ["UNITY"], "-batchmode", "-quit", "-projectPath", os.environ["UNITY_PROJECT"],
-            "-logFile", unity_log, "-giCustomCacheLocation", gi_cache.resolve(),
-            "-executeMethod", "Noisemaker.Hlsl.Editor.NMParityRunner.RenderDslBatchFromCommandLine",
-            "-nmManifest", render_manifest, *unity_flags], "unity-process"):
-        return records("fail", "Unity renderer failed")
-    text = unity_log.read_text() if unity_log.is_file() else ""
+    # A render command that covers every case also holds the editor open for
+    # every case's shader work, and the runner caps each engine command's
+    # duration. Render one case per command so each command stays short.
+    texts = []
+    for index, case in enumerate(cases):
+        label = "unity-process" if index == 0 else f"unity-process-{index}"
+        case_manifest = work / f"{label}.tsv"
+        case_manifest.write_text(f"{case.dsl}\t{cand / (case.name + '.png')}\n")
+        if run([os.environ["UNITY"], "-batchmode", "-quit", "-projectPath", os.environ["UNITY_PROJECT"],
+                "-logFile", work / f"{label}.log", "-giCustomCacheLocation", gi_cache.resolve(),
+                "-executeMethod", "Noisemaker.Hlsl.Editor.NMParityRunner.RenderDslBatchFromCommandLine",
+                "-nmManifest", case_manifest, *unity_flags], label):
+            return records("fail", "Unity renderer failed")
+        case_log = work / f"{label}.log"
+        texts.append(case_log.read_text() if case_log.is_file() else "")
+    text = "".join(texts)
     if "[NMParity] Project color space is not Linear;" in text:
         return records("fail", "Unity did not use the required Linear color space")
-    if f"[NMParity] dsl batch done: {len(cases)} ok, 0 fail" not in text:
+    if any("[NMParity] dsl batch done: 1 ok, 0 fail" not in case_text for case_text in texts):
         return records("fail", "Unity did not confirm the requested render count")
     if p.mesh and not re.search(r"NMParity. mesh0 loaded from " + re.escape(p.mesh) + r": [1-9][0-9]* vertices", text):
         return records("fail", "Unity did not load the declared mesh")
