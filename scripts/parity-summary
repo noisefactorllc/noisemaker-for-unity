@@ -21,8 +21,9 @@ from urllib.parse import urljoin, urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 FIELDS = ("expected", "executed", "exact", "strict", "near", "defer", "skip", "fail", "missing")
-IMPORT_ATTEMPTS = 6
-IMPORT_BUDGET_DEFAULT = 100.0
+IMPORT_ATTEMPTS = 8
+IMPORT_BUDGET_DEFAULT = 45.0
+IMPORT_PHASE_BUDGET = 300.0
 REFERENCE_REPO = "https://github.com/noisefactorllc/noisemaker.git"
 UNITY_GLOBS = {
     "darwin": ["/Applications/Unity/Hub/Editor/*/Unity.app/Contents/MacOS/Unity"],
@@ -749,14 +750,23 @@ def run_batch(root, cases, universe, work, authority=None):
     # whole check. Budget every import command under that cap instead: kill
     # the editor at the budget, bank the built Library, and re-import. A
     # bounded number of import commands let one slow import finish while
-    # every command stays short and self-terminated.
+    # every command stays short and self-terminated. The import phase also
+    # stops at a total elapsed budget, so a slow import keeps the batch
+    # inside the check window.
+    imported = False
+    import_started = time.time()
     for import_attempt in range(1, IMPORT_ATTEMPTS + 1):
-        label = "unity-import" if import_attempt == 1 else f"unity-import-{import_attempt}"
-        if not run([os.environ["UNITY"], "-batchmode", "-nographics", "-quit", "-projectPath", os.environ["UNITY_PROJECT"],
-                    "-logFile", work / f"{label}.log", "-giCustomCacheLocation", gi_cache.resolve()], label,
-                   budget=float(os.environ.get("NM_PARITY_IMPORT_BUDGET", IMPORT_BUDGET_DEFAULT))):
+        remaining = float(os.environ.get("NM_PARITY_IMPORT_PHASE_BUDGET", IMPORT_PHASE_BUDGET)) \
+            - (time.time() - import_started)
+        if remaining <= 0:
             break
-    else:
+        label = "unity-import" if import_attempt == 1 else f"unity-import-{import_attempt}"
+        if run([os.environ["UNITY"], "-batchmode", "-nographics", "-quit", "-projectPath", os.environ["UNITY_PROJECT"],
+                "-logFile", work / f"{label}.log", "-giCustomCacheLocation", gi_cache.resolve()], label,
+               budget=min(float(os.environ.get("NM_PARITY_IMPORT_BUDGET", IMPORT_BUDGET_DEFAULT)), remaining)) == 0:
+            imported = True
+            break
+    if not imported:
         return records("fail", "Unity import failed")
     # A render command that covers every case also holds the editor open for
     # every case's shader work, and the runner caps each engine command's

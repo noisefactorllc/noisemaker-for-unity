@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -251,6 +252,26 @@ class ParitySummaryTests(unittest.TestCase):
             self.assertEqual(len(imports), self.summary.IMPORT_ATTEMPTS)
             self.assertTrue(all(command["exit_code"] == 1 for command in imports))
             self.assertFalse((work / "batch/unity.log").is_file())
+
+    def test_import_phase_stops_at_its_total_time_budget(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            cases, env = self.render_fixture(work)
+            tuned = {**env, "NM_PARITY_IMPORT_BUDGET": "1", "NM_PARITY_IMPORT_PHASE_BUDGET": "2.5",
+                     "NM_TEST_IMPORT_SLOW_FAIL": "1"}
+            started = time.time()
+            with patch.dict(os.environ, tuned):
+                records = self.summary.run_batch(ROOT, cases, cases, work / "batch")
+            elapsed = time.time() - started
+            counts = self.summary.count_results(records)
+            self.assertEqual(counts["fail"], 3)
+            self.assertEqual(counts["executed"], 0)
+            commands = json.loads((work / "batch/commands.json").read_text())
+            imports = [command for command in commands
+                       if "-quit" in command["argv"] and "-nmManifest" not in command["argv"]]
+            self.assertLessEqual(len(imports), 4)
+            self.assertLessEqual(sum(command["seconds"] for command in imports), 4)
+            self.assertLess(elapsed, 6)
 
     def test_gamma_runtime_warning_cannot_produce_a_pass(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -778,6 +799,10 @@ if '-quit' in args and '-nmManifest' not in args and '-projectPath' in args:
     n = int(counter.read_text()) if counter.exists() else 0
     counter.write_text(str(n + 1))
     hang = int(os.environ.get('NM_TEST_IMPORT_HANG', '0'))
+    if os.environ.get('NM_TEST_IMPORT_SLOW_FAIL', '0') == '1':
+        import time
+        time.sleep(5)
+        sys.exit(1)
     if n < int(os.environ.get('NM_TEST_IMPORT_FAILS', '0')):
         sys.exit(1)
     if n == hang:
