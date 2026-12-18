@@ -16,13 +16,16 @@ import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 
 const MISSING_BROWSER = /Executable doesn't exist|Looks like Playwright was just installed/
+const INSTALL_TIMEOUT_MS = 60000
 
-function installReferenceBrowser(env) {
+export function installReferenceBrowser(env) {
   const root = env.NM_REFERENCE_ROOT
   if (!root) return false
   const cli = join(root, 'node_modules', 'playwright', 'cli.js')
   if (!existsSync(cli)) return false
-  const result = spawnSync(process.execPath, [cli, 'install', 'chromium'], { env, stdio: 'inherit' })
+  const timeout = Number(env.NM_REFERENCE_INSTALL_TIMEOUT_MS) || INSTALL_TIMEOUT_MS
+  const result = spawnSync(process.execPath, [cli, 'install', 'chromium'],
+    { env, stdio: 'inherit', timeout, killSignal: 'SIGKILL' })
   return result.status === 0
 }
 

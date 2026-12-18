@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { openBrowserSession, openViewerSession } from '../viewer-port.mjs'
+import { openBrowserSession, openViewerSession, installReferenceBrowser } from '../viewer-port.mjs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 // Negative control for the viewer-port fallback: a held or blocked port makes
 // the harness's listen fail (EADDRINUSE when another process holds the port,
@@ -160,4 +163,21 @@ test('openBrowserSession keeps the setup failure when the install fails', async 
     () => openBrowserSession({ harness: { BrowserSession }, installBrowser: () => false }),
     /Executable doesn't exist/,
   )
+})
+
+test('installReferenceBrowser stops a stalled install and reports failure', () => {
+  const root = join(tmpdir(), `nm-install-stall-${process.pid}`)
+  mkdirSync(join(root, 'node_modules', 'playwright'), { recursive: true })
+  writeFileSync(join(root, 'node_modules', 'playwright', 'cli.js'), 'setInterval(() => {}, 1000)\n')
+  try {
+    const started = Date.now()
+    const ok = installReferenceBrowser({
+      NM_REFERENCE_ROOT: root,
+      NM_REFERENCE_INSTALL_TIMEOUT_MS: '200',
+    })
+    assert.equal(ok, false)
+    assert.ok(Date.now() - started < 10000, 'install did not stop at its deadline')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
