@@ -594,9 +594,21 @@ float4 nm_shadeParticle(PBRDepositVaryings i)
     return lerp(nm_blurSample(i.spriteUV, i.color), blurred, smoothstep(0.0, 0.5, i.blurRadius));
 }
 
+// nm_roundMantissa — round each channel to a fixed mantissa so both backends
+// feed the blend unit identical texels; the GPU's own fragment rounding differs
+// by a few low bits. GLSL uintBitsToFloat/floatBitsToUint -> HLSL asfloat/asuint.
+float4 nm_roundMantissa(float4 color)
+{
+    return float4(
+        asfloat((asuint(color.x) + 0x400u) & 0xFFFFF800u),
+        asfloat((asuint(color.y) + 0x400u) & 0xFFFFF800u),
+        asfloat((asuint(color.z) + 0x400u) & 0xFFFFF800u),
+        asfloat((asuint(color.w) + 0x400u) & 0xFFFFF800u));
+}
+
 float4 frag_deposit(PBRDepositVaryings i) : SV_Target
 {
-    return nm_shadeParticle(i);
+    return nm_roundMantissa(nm_shadeParticle(i));
 }
 
 // =============================================================================

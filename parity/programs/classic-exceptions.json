@@ -7,7 +7,7 @@
    "max_exceeded_pixels": 31,
    "max_exceeded_channels": 93,
    "mechanism": "Complex-plane escape boundary iteration threshold tie (transcendental float32 precision).",
-   "authority": "70f83c893c80ce800b952e168acddff8469688fe",
+   "authority": "8ba21378b0a064c88a7b2805abf661c8190b13dd",
    "protocol": {
     "size": 256,
     "time": 0.25,
