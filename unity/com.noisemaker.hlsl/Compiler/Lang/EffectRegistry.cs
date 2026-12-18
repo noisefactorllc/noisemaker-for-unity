@@ -45,6 +45,7 @@ namespace Noisemaker.Hlsl.Compiler
         public string EnumPath { get; set; }   // enum prefix (takes precedence form)
         public OrderedMap<string, double> Choices { get; set; } // inline named choices, null if none
         public string DefaultFrom { get; set; } // fallback param (by DSL name)
+        public bool InheritsSeed { get; set; } // global opts into the program seed (definition inheritsSeed)
     }
 
     public sealed class OpSpec
@@ -329,7 +330,8 @@ namespace Noisemaker.Hlsl.Compiler
                         Enum = enumPath,
                         EnumPath = enumPath,
                         Choices = choices,
-                        DefaultFrom = Str(g, "defaultFrom")
+                        DefaultFrom = Str(g, "defaultFrom"),
+                        InheritsSeed = Bool(g, "inheritsSeed")
                     };
                     double? mn = Num(g, "min");
                     double? mx = Num(g, "max");

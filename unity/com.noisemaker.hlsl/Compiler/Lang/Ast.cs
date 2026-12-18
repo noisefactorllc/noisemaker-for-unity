@@ -98,6 +98,15 @@ namespace Noisemaker.Hlsl.Compiler
         public int? LocCol { get; set; }
     }
 
+    // `seed <uint32>` program directive (reference/01 SeedDirective, parser.js
+    // parseSeedDirective). The program seed that unseeded effect seeds inherit.
+    public sealed class SeedDirective
+    {
+        public double Value { get; set; }
+        public int? LocLine { get; set; }
+        public int? LocCol { get; set; }
+    }
+
     public sealed class ProgramNode : Node
     {
         public override NodeKind Kind { get { return NodeKind.Program; } }
@@ -109,6 +118,7 @@ namespace Noisemaker.Hlsl.Compiler
         public NamespaceMeta Namespace { get; set; }               // always present
         public ShadersDirective Shaders { get; set; }              // optional `shaders <version>` pragma
         public MigrationDirective Migration { get; set; }
+        public SeedDirective Seed { get; set; }                    // optional `seed <uint32>` directive
     }
 
     // ---- Statements (reference/01 §6.2) --------------------------------------
@@ -182,6 +192,13 @@ namespace Noisemaker.Hlsl.Compiler
         // null when the call used positional args; an ordered map when keyword args.
         public OrderedKwargs Kwargs { get; set; }
         public NamespaceOverride Namespace { get; set; }   // from `from(...)`; else null
+        // Let marks (validator.js declareVar/markLetElements): an element written in a
+        // let is counted once, at the let, and every use draws under the let's key.
+        public string LetKey { get; set; }        // `let:<name>` (or `#k`), null outside a let
+        public string LetScope { get; set; }      // the key scope the let is written in
+        public string LetOccurrence { get; set; } // the occurrence name counted at the let
+        public string LetName { get; set; }       // the key name the let gives this element
+        public bool LetCounted { get; set; }      // counted at a let, not at a use
     }
 
     // Insertion-ordered kwargs (JS object key order is parity-significant: it drives

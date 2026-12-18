@@ -80,6 +80,25 @@ namespace Noisemaker.Hlsl.Compiler
         private readonly Dictionary<StepArgs, ElementIdRecord> _elementIdRecords = new Dictionary<StepArgs, ElementIdRecord>();
         private readonly HashSet<int> _letIdUses = new HashSet<int>();
         private int _letIdOrigins;
+        // Program seed directive (reference validator.js programSeed/hasSeedDirective).
+        private double _programSeed;
+        private bool _hasSeedDirective;
+        // Occurrence names: the elements of each effect name, counted in source order
+        // across the program (validator.js occurrenceCounts / nextOccurrence).
+        private readonly Dictionary<string, int> _occurrenceCounts = new Dictionary<string, int>();
+        // Key names in the program body: the authored ids written anywhere in it, the
+        // ids already claimed, and the other key names given so far (namingBody).
+        private HashSet<string> _authoredKeyIds = new HashSet<string>();
+        private readonly HashSet<string> _claimedKeyIds = new HashSet<string>();
+        private readonly HashSet<string> _givenKeyNames = new HashSet<string>();
+        // Let element marks (validator.js declareVar): each let's key, counted once,
+        // and the names it gives its elements.
+        private readonly Dictionary<string, int> _letDeclarations = new Dictionary<string, int>();
+        private readonly Dictionary<string, HashSet<string>> _letNames = new Dictionary<string, HashSet<string>>();
+        // The keys of the effect values enclosing the element being compiled: an
+        // element passed as a surface argument draws under its value's key.
+        private readonly List<string> _valueKeys = new List<string>();
+        private string _currentElementKey;
 
         private Validator(EffectRegistry reg) { _reg = reg; }
 
@@ -96,6 +115,10 @@ namespace Noisemaker.Hlsl.Compiler
             _searchOrder = ast.Namespace != null ? ast.Namespace.SearchOrder : null;
             if (_searchOrder == null || _searchOrder.Count == 0)
                 throw new Exception("Missing required 'search' directive. Every program must start with 'search <namespace>, ...' to specify namespace search order.");
+
+            _hasSeedDirective = ast.Seed != null;
+            _programSeed = ast.Seed != null ? ast.Seed.Value : 0.0;
+            _authoredKeyIds = CollectAuthoredIds(ast.Plans, ast.Vars);
 
             // Statements compile in order (upstream validator.js plan loop). Each one
             // sees the lets written before it, and the latest assignment of a name
@@ -135,7 +158,8 @@ namespace Noisemaker.Hlsl.Compiler
                 Render = render,
                 SearchNamespaces = new List<string>(_searchOrder),
                 Shaders = shadersValue,
-                Camera = camera
+                Camera = camera,
+                ProgramSeed = _hasSeedDirective ? (double?)_programSeed : null
             };
         }
 
@@ -237,6 +261,243 @@ namespace Noisemaker.Hlsl.Compiler
             }
         }
 
+        // --- element key naming (validator.js namingBody / keyNameFor) --------
+
+        // The authored `_id:` string literals written anywhere in the program body.
+        private HashSet<string> CollectAuthoredIds(List<Node> plans, List<VarAssignNode> vars)
+        {
+            var ids = new HashSet<string>();
+            if (plans != null) foreach (Node plan in plans) CollectAuthoredIds(plan, ids);
+            if (vars != null) foreach (VarAssignNode v in vars) CollectAuthoredIds(v != null ? v.Expr : null, ids);
+            return ids;
+        }
+
+        private void CollectAuthoredIds(Node node, HashSet<string> ids)
+        {
+            if (node == null) return;
+            switch (node)
+            {
+                case ChainStatementNode cs:
+                    foreach (Node n in cs.Chain) CollectAuthoredIds(n, ids);
+                    break;
+                case ChainNode ch:
+                    foreach (Node n in ch.Chain) CollectAuthoredIds(n, ids);
+                    break;
+                case CallNode c:
+                    if (c.Kwargs != null && c.Kwargs.Has("_id")) AddAuthoredId(c.Kwargs.Get("_id"), ids);
+                    foreach (Node a in c.Args) CollectAuthoredIds(a, ids);
+                    if (c.Kwargs != null) foreach (string k in c.Kwargs.Keys) CollectAuthoredIds(c.Kwargs.Get(k), ids);
+                    break;
+                case ReadNode rd:
+                    AddAuthoredId(rd.ElementId, ids);
+                    CollectAuthoredIds(rd.Surface, ids);
+                    break;
+                case Read3DNode r3:
+                    AddAuthoredId(r3.ElementId, ids);
+                    CollectAuthoredIds(r3.Tex3d, ids);
+                    CollectAuthoredIds(r3.Geo, ids);
+                    break;
+                case WriteNode wn:
+                    AddAuthoredId(wn.ElementId, ids);
+                    CollectAuthoredIds(wn.Surface, ids);
+                    break;
+                case Write3DNode w3:
+                    AddAuthoredId(w3.ElementId, ids);
+                    CollectAuthoredIds(w3.Tex3d, ids);
+                    CollectAuthoredIds(w3.Geo, ids);
+                    break;
+                case SubchainNode sub:
+                    foreach (Node n in sub.Body) CollectAuthoredIds(n, ids);
+                    break;
+                case VarAssignNode va:
+                    CollectAuthoredIds(va.Expr, ids);
+                    break;
+            }
+        }
+
+        private static void AddAuthoredId(Node idNode, HashSet<string> ids)
+        {
+            if (idNode is StringNode sn && !string.IsNullOrEmpty(sn.Value) && ElementIdRe.IsMatch(sn.Value))
+                ids.Add(sn.Value);
+        }
+
+        private string NextOccurrence(string effectName)
+        {
+            int n = (_occurrenceCounts.TryGetValue(effectName, out int prior) ? prior : 0) + 1;
+            _occurrenceCounts[effectName] = n;
+            return effectName + "_" + n.ToString(CultureInfo.InvariantCulture);
+        }
+
+        // Join key segments with '/', leaving out empty ones (draws.js joinKey).
+        private static string JoinKey(params string[] segments)
+        {
+            var parts = new List<string>();
+            foreach (string segment in segments)
+                if (!string.IsNullOrEmpty(segment)) parts.Add(segment);
+            return string.Join("/", parts);
+        }
+
+        // A let's key segment: `let:<name>`, and `#<k>` from its second declaration
+        // in one scope (validator.js letKeyOf).
+        private string LetKeyOf(string name)
+        {
+            string scopeKey = "|" + name + "|effect";
+            int k = (_letDeclarations.TryGetValue(scopeKey, out int prior) ? prior : 0) + 1;
+            _letDeclarations[scopeKey] = k;
+            return k == 1 ? "let:" + name : "let:" + name + "#" + k.ToString(CultureInfo.InvariantCulture);
+        }
+
+        // The calls of a let's chain, or the call itself.
+        private static IEnumerable<CallNode> ChainCalls(Node node)
+        {
+            if (node is ChainNode chain)
+            {
+                foreach (Node entry in chain.Chain)
+                    if (entry is CallNode c && c.Name != null) yield return c;
+            }
+            else if (node is CallNode call && call.Name != null)
+            {
+                yield return call;
+            }
+        }
+
+        // The effect values a call passes to its surface parameters (validator.js
+        // effectValuesOf/isEffectValue): chains or calls that are not surface refs.
+        private IEnumerable<Node> EffectValuesOf(CallNode call)
+        {
+            string opName;
+            OpSpec spec = FindSpec(call, out opName);
+            if (spec == null) yield break;
+            OrderedKwargs kw = call.Kwargs;
+            for (int i = 0; i < spec.Args.Count; i++)
+            {
+                ParamDef def = spec.Args[i];
+                if (def.Type != "surface") continue;
+                Node node = (kw != null && kw.Has(def.Name)) ? kw.Get(def.Name)
+                    : (i < call.Args.Count ? call.Args[i] : null);
+                if (node == null) continue;
+                Node head = node is ChainNode ch && ch.Chain.Count > 0 ? ch.Chain[0] : node;
+                if (!(head is CallNode hc) || hc.Name == null) continue;
+                if (CallToSurface(node) != null) continue;
+                yield return node;
+            }
+        }
+
+        private OpSpec FindSpec(CallNode call, out string opName)
+        {
+            List<string> searchOrder = call.Namespace != null && call.Namespace.SearchOrder != null
+                ? call.Namespace.SearchOrder : _searchOrder;
+            var candidates = new List<string>();
+            if (call.Namespace != null && call.Namespace.Resolved != null)
+                candidates.Add(call.Namespace.Resolved + "." + call.Name);
+            if (searchOrder != null) foreach (string ns in searchOrder) candidates.Add(ns + "." + call.Name);
+            foreach (string cand in candidates)
+            {
+                OpSpec spec = _reg.GetOp(cand);
+                if (spec != null) { opName = cand; return spec; }
+            }
+            opName = null;
+            return null;
+        }
+
+        // Count and mark the elements written in a let, once, at its declaration
+        // (validator.js markLetElements / markLetValue).
+        private void MarkLetElements(Node expr, string name)
+        {
+            string letKey = LetKeyOf(name);
+            var own = new List<CallNode>();
+            foreach (CallNode c in ChainCalls(expr))
+            {
+                if (c.LetKey == null)
+                {
+                    c.LetKey = letKey;
+                    c.LetScope = "";
+                    c.LetOccurrence = NextOccurrence(c.Name);
+                    own.Add(c);
+                }
+                foreach (Node value in EffectValuesOf(c)) MarkLetValue(value);
+            }
+            NameLetElements(own, letKey);
+        }
+
+        private void MarkLetValue(Node node)
+        {
+            foreach (CallNode c in ChainCalls(node))
+            {
+                if (!c.LetCounted && c.LetKey == null)
+                {
+                    c.LetCounted = true;
+                    NextOccurrence(c.Name);
+                }
+                foreach (Node value in EffectValuesOf(c)) MarkLetValue(value);
+            }
+        }
+
+        private void NameLetElements(List<CallNode> own, string letKey)
+        {
+            var names = new HashSet<string>();
+            foreach (CallNode c in own)
+            {
+                if (c.Kwargs != null && c.Kwargs.Has("_id") &&
+                    c.Kwargs.Get("_id") is StringNode id && !string.IsNullOrEmpty(id.Value) &&
+                    ElementIdRe.IsMatch(id.Value) && !names.Contains(id.Value))
+                {
+                    c.LetName = id.Value;
+                    names.Add(id.Value);
+                }
+            }
+            foreach (CallNode c in own)
+            {
+                if (c.LetName != null) continue;
+                string name = c.LetOccurrence;
+                while (names.Contains(name)) name += "'";
+                if (name != c.LetOccurrence)
+                    PushDiag("S014", c, "'" + c.LetOccurrence + "' is another element's _id: in this let, so this element draws as '" + name + "'");
+                c.LetName = name;
+                names.Add(name);
+            }
+            _letNames[letKey] = names;
+        }
+
+        // The key name of a let's element: the name the let gave it, or an `_id:`
+        // written where the let is called if no earlier element claimed it
+        // (validator.js letKeyName).
+        private string LetKeyName(CallNode call, Node idNode)
+        {
+            string own = call.LetName;
+            if (idNode is StringNode sn && !string.IsNullOrEmpty(sn.Value) &&
+                ElementIdRe.IsMatch(sn.Value) && !sn.LetIdOrigin.HasValue &&
+                !_claimedKeyIds.Contains(sn.Value))
+            {
+                _claimedKeyIds.Add(sn.Value);
+                HashSet<string> names;
+                string name = sn.Value;
+                if (call.LetKey != null && _letNames.TryGetValue(call.LetKey, out names))
+                    while (names.Contains(name)) name += "'";
+                return name;
+            }
+            return own;
+        }
+
+        // An element's key name: its `_id:` if this is the first element of the body
+        // to claim it, otherwise its occurrence name, with `'` added while that name
+        // is an authored id or already given (validator.js keyNameFor).
+        private string KeyNameFor(string occurrence, Node idNode, Node at)
+        {
+            if (idNode is StringNode sn && !string.IsNullOrEmpty(sn.Value) &&
+                ElementIdRe.IsMatch(sn.Value) && !_claimedKeyIds.Contains(sn.Value))
+            {
+                _claimedKeyIds.Add(sn.Value);
+                return sn.Value;
+            }
+            string name = occurrence;
+            while (_authoredKeyIds.Contains(name) || _givenKeyNames.Contains(name)) name += "'";
+            _givenKeyNames.Add(name);
+            if (name != occurrence)
+                PushDiag("S014", at, "'" + occurrence + "' is another element's _id:, so this element draws as '" + name + "'");
+            return name;
+        }
+
         // --- diagnostics ----------------------------------------------------
 
         private void PushDiag(string code, Node node, string message = null)
@@ -309,6 +570,12 @@ namespace Noisemaker.Hlsl.Compiler
                 PushDiag("S003", ie);
                 return;
             }
+            // An effect chain or call held by a let counts its elements once, here,
+            // and every use draws under the let's key (validator.js declareVar).
+            if ((expr is ChainNode || expr is CallNode) &&
+                !(expr is CallNode vecCall && (vecCall.Name == "vec2" || vecCall.Name == "vec3" || vecCall.Name == "vec4")))
+                MarkLetElements(expr, v.Name);
+
             if (expr is ChainNode cn && cn.Chain.Count == 1)
             {
                 _symbols[v.Name] = cn.Chain[0];
@@ -516,7 +783,20 @@ namespace Noisemaker.Hlsl.Compiler
                 c.Kwargs = new OrderedKwargs();
                 foreach (string k in call.Kwargs.Keys) c.Kwargs.Set(k, Clone(call.Kwargs.Get(k)));
             }
+            CopyLetMarks(call, c);
             return c;
+        }
+
+        // The marks survive clone/substitute, so every use of a let carries them
+        // (validator.js LET_MARKS / copyLetMarks).
+        private static void CopyLetMarks(CallNode from, CallNode to)
+        {
+            if (from == null || to == null) return;
+            if (from.LetKey != null) to.LetKey = from.LetKey;
+            if (from.LetScope != null) to.LetScope = from.LetScope;
+            if (from.LetOccurrence != null) to.LetOccurrence = from.LetOccurrence;
+            if (from.LetName != null) to.LetName = from.LetName;
+            if (from.LetCounted) to.LetCounted = true;
         }
 
         // recursive variable inlining (reference/02 §2.10).
@@ -597,6 +877,7 @@ namespace Noisemaker.Hlsl.Compiler
                             mapped.Kwargs = new OrderedKwargs();
                             foreach (string k in call.Kwargs.Keys) mapped.Kwargs.Set(k, Substitute(call.Kwargs.Get(k), resolving));
                         }
+                        CopyLetMarks(call, mapped);
                         c.Chain.Add(ResolveCall(mapped));
                     }
                     else c.Chain.Add(e);
@@ -612,6 +893,7 @@ namespace Noisemaker.Hlsl.Compiler
                     mapped.Kwargs = new OrderedKwargs();
                     foreach (string k in cn.Kwargs.Keys) mapped.Kwargs.Set(k, Substitute(cn.Kwargs.Get(k), resolving));
                 }
+                CopyLetMarks(cn, mapped);
                 return ResolveCall(mapped);
             }
             return node;
@@ -655,6 +937,8 @@ namespace Noisemaker.Hlsl.Compiler
                     }
                     var merged = new CallNode { Name = vc.Name, Args = mergedArgs, Kwargs = mergedKw };
                     merged.Namespace = call.Namespace ?? vc.Namespace;
+                    CopyLetMarks(vc, merged);
+                    CopyLetMarks(call, merged);
                     return merged;
                 }
             }
@@ -957,6 +1241,31 @@ namespace Noisemaker.Hlsl.Compiler
                     continue;
                 }
 
+                // Element identity for seeded draws (validator.js occurrenceOf /
+                // nextOccurrence / keyNameFor / letKeyName): an element written in a
+                // let draws under the let's key with the name the let gave it; an
+                // element passed as a surface value draws under that value's key.
+                Node elementIdNode = call.Kwargs != null && call.Kwargs.Has("_id") ? call.Kwargs.Get("_id") : null;
+                bool heldByLet = call.LetKey != null || call.LetCounted;
+                string elementKey;
+                if (heldByLet)
+                {
+                    string keyName = LetKeyName(call, elementIdNode);
+                    if (call.LetKey != null)
+                        elementKey = JoinKey(call.LetScope, call.LetKey, opName + "@" + keyName);
+                    else
+                        elementKey = _valueKeys.Count > 0
+                            ? JoinKey(_valueKeys[_valueKeys.Count - 1], "e:" + opName)
+                            : opName + "@" + keyName;
+                }
+                else
+                {
+                    string keyName = KeyNameFor(NextOccurrence(call.Name), elementIdNode, original);
+                    elementKey = _valueKeys.Count > 0
+                        ? JoinKey(_valueKeys[_valueKeys.Count - 1], "e:" + opName)
+                        : opName + "@" + keyName;
+                }
+
                 bool isStarter = _reg.IsStarterOp(opName);
                 bool starterlessRoot = current == null;
                 bool allowPassthroughRoot = allowStarterless && SurfacePassthroughCalls.Contains(opName);
@@ -975,7 +1284,8 @@ namespace Noisemaker.Hlsl.Compiler
                 // surface-arg subchains (mixer inputs) still see the ENCLOSING
                 // statement's write target — critical for `prev` inside a mixer input
                 // (reference/02 §5.3 / §6.1). Thread it through explicitly.
-                ResolveArgs(chain, spec, call, opName, original, args, writeName, authoredInputs);
+                ResolveArgs(chain, spec, call, opName, original, args, writeName, authoredInputs,
+                    elementKey, _programSeed, _hasSeedDirective);
 
                 int idx = _tempIndex++;
                 var step = new Step
@@ -1007,11 +1317,14 @@ namespace Noisemaker.Hlsl.Compiler
 
         // --- argument resolution (reference/02 §6) --------------------------
 
-        private void ResolveArgs(List<Step> chain, OpSpec spec, CallNode call, string opName, Node original, StepArgs args, string writeName, List<string> authoredInputs = null)
+        private void ResolveArgs(List<Step> chain, OpSpec spec, CallNode call, string opName, Node original, StepArgs args, string writeName, List<string> authoredInputs = null,
+            string elementKey = null, double callSeed = 0.0, bool inheritsSeed = false)
         {
             OrderedKwargs kw = call.Kwargs;
             var seen = new HashSet<string>();
             List<ParamDef> specArgs = spec.Args;
+            string savedElementKey = _currentElementKey;
+            _currentElementKey = elementKey;
 
             // Resolve deprecated param aliases in-place with new-name-wins (canvas.js parity).
             if (kw != null && spec.ParamAliases.Count > 0)
@@ -1104,6 +1417,28 @@ namespace Noisemaker.Hlsl.Compiler
                 }
             }
 
+            // Effect seeds the program did not set inherit from the scope's seed:
+            // a draw over the parameter's whole-number range (validator.js
+            // inheritable loop). Only a `seed` directive (or a `_seed:` scope,
+            // not modelled here) makes an element inherit.
+            if (inheritsSeed && elementKey != null)
+            {
+                for (int i = 0; i < specArgs.Count; i++)
+                {
+                    ParamDef def = specArgs[i];
+                    if (def.Name != "seed" && !def.InheritsSeed) continue;
+                    if (!def.HasMin || !def.HasMax) continue;
+                    if (double.IsNaN(def.Min) || double.IsInfinity(def.Min) ||
+                        double.IsNaN(def.Max) || double.IsInfinity(def.Max)) continue;
+                    Node rawNode = (kw != null && kw.Has(def.Name)) ? kw.Get(def.Name)
+                        : (i < call.Args.Count ? call.Args[i] : null);
+                    if (rawNode != null) continue; // an authored value wins
+                    string key = elementKey + "/" + def.Name + "/inherit";
+                    uint draw = SeededDraw.DrawU32((uint)callSeed, key);
+                    args.Set(def.Name, ArgValue.Of(SeededDraw.RandIntFrom(draw, def.Min, def.Max)));
+                }
+            }
+
             // _id meta-arg (2.x element identity)
             if (kw != null && kw.Has("_id"))
             {
@@ -1122,6 +1457,7 @@ namespace Noisemaker.Hlsl.Compiler
                 foreach (string key in kw.Keys)
                     if (!seen.Contains(key))
                         PushDiag("S001", kw.Get(key), "Unknown argument '" + key + "' for " + call.Name + "()");
+            _currentElementKey = savedElementKey;
         }
 
         // 6.1 surface
@@ -1145,13 +1481,23 @@ namespace Noisemaker.Hlsl.Compiler
             if (inline != null) surf = inline;
             else if (node is ChainNode chn)
             {
-                int? idx = ProcessChain(chain, chn.Chain, null, true, writeName);
-                if (idx.HasValue) surf = new SurfaceRef { Kind = "temp", Index = idx.Value, HasIndex = true };
+                _valueKeys.Add(JoinKey(_currentElementKey, def.Name));
+                try
+                {
+                    int? idx = ProcessChain(chain, chn.Chain, null, true, writeName);
+                    if (idx.HasValue) surf = new SurfaceRef { Kind = "temp", Index = idx.Value, HasIndex = true };
+                }
+                finally { _valueKeys.RemoveAt(_valueKeys.Count - 1); }
             }
             else if (node is CallNode cnode)
             {
-                int? idx = ProcessChain(chain, new List<Node> { cnode }, null, true, writeName);
-                if (idx.HasValue) surf = new SurfaceRef { Kind = "temp", Index = idx.Value, HasIndex = true };
+                _valueKeys.Add(JoinKey(_currentElementKey, def.Name));
+                try
+                {
+                    int? idx = ProcessChain(chain, new List<Node> { cnode }, null, true, writeName);
+                    if (idx.HasValue) surf = new SurfaceRef { Kind = "temp", Index = idx.Value, HasIndex = true };
+                }
+                finally { _valueKeys.RemoveAt(_valueKeys.Count - 1); }
             }
             else if (starter.HasValue) { PushDiag("S005", starter.Value.call); invalidStarterChain = true; }
             else surf = ToSurface(node);

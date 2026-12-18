@@ -61,6 +61,7 @@ namespace CompilerContractTests
             TestVec2Vec4CallArgs();
             TestStatefulInstanceState();
             TestProgramCameraCompiler();
+            TestProgramSeedDirective();
             TestContracts2x();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
@@ -3039,6 +3040,148 @@ namespace CompilerContractTests
                     Check(false, "vec2/vec4 case compiled: " + item.source + " (" + ex.Message + ")");
                 }
             }
+        }
+
+        // GAP-060: the program `seed <uint32>` directive, and the derived seeds the
+        // reference compiler gives `seed` and `inheritsSeed: true` parameters
+        // (parser.js parseSeedDirective, validator.js programSeed/inheritable).
+        private static void TestProgramSeedDirective()
+        {
+            try
+            {
+                string effectsDir = Path.Combine(Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects");
+                if (!Directory.Exists(effectsDir))
+                {
+                    effectsDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "unity", "com.noisemaker.hlsl", "Effects"));
+                }
+                var reg = EffectRegistry.LoadFromDirectory(effectsDir);
+
+                // Parser: a top-level `seed` directive, not a call statement.
+                ProgramNode parsed = Parser.Parse(
+                    Lexer.Lex("search synth, points, render\nseed 1234\nnoise().write(o0)\nrender(o0)\n"), reg);
+                Check(parsed.Seed != null && parsed.Seed.Value == 1234.0, "seed directive parses to 1234");
+
+                // `seed(` is a call, not a directive.
+                ProgramNode seedCall = Parser.Parse(
+                    Lexer.Lex("search synth\nseed(1).write(o0)\nrender(o0)\n"), reg);
+                Check(seedCall.Seed == null && seedCall.Plans.Count == 1, "seed( is a call, not a directive");
+
+                ProgramNode callSeed = Parser.Parse(
+                    Lexer.Lex("search synth, points, render\nnoise().write(o0)\nrender(o0)\n"), reg);
+                Check(callSeed.Seed == null, "a program without a seed directive has no program seed");
+
+                ExpectDslError("search synth\nseed 1\nseed 2\nnoise().write(o0)\nrender(o0)\n",
+                    "Only one seed directive is allowed per program", "duplicate seed directive");
+                ExpectDslError("search synth\nnoise().write(o0)\nseed 1\nrender(o0)\n",
+                    "'seed' directive must appear before other statements", "seed directive after a statement");
+                ExpectDslError("seed 1\nsearch synth\nnoise().write(o0)\nrender(o0)\n",
+                    "'seed' directive must follow the search directive", "seed directive before search");
+                ExpectDslError("search synth\nseed 1.5\nnoise().write(o0)\nrender(o0)\n",
+                    "The seed must be a whole number from 0 to 4294967295", "fractional seed");
+                ExpectDslError("search synth\nseed 4294967296\nnoise().write(o0)\nrender(o0)\n",
+                    "The seed must be a whole number from 0 to 4294967295", "seed above uint32");
+
+                // EffectRegistry loads inheritsSeed from the effect definition.
+                OpSpec lifeSpec = reg.GetOp("points.life");
+                ParamDef lifeMatrixSeed = null;
+                if (lifeSpec != null) foreach (ParamDef def in lifeSpec.Args) if (def.Name == "matrixSeed") lifeMatrixSeed = def;
+                Check(lifeMatrixSeed != null && lifeMatrixSeed.InheritsSeed, "points.life matrixSeed loads inheritsSeed");
+                OpSpec noiseSpec = reg.GetOp("synth.noise");
+                ParamDef noiseSeedDef = null;
+                if (noiseSpec != null) foreach (ParamDef def in noiseSpec.Args) if (def.Name == "seed") noiseSeedDef = def;
+                Check(noiseSeedDef != null && !noiseSeedDef.InheritsSeed, "synth.noise seed keeps inheritsSeed false");
+
+                // Acceptance: the reference oracle's derived seeds.
+                string source = "search synth, points, render\nseed 1234\nnoise().pointsEmit().life().pointsRender().write(o0)\nrender(o0)\n";
+                RenderGraph graph = DslCompiler.Compile(source, reg);
+                double? noiseSeed = null, lifeSeed = null, lifeMatrixSeedValue = null;
+                foreach (Pass pass in graph.Passes)
+                {
+                    UniformValue value;
+                    if (pass.Func == "noise" && pass.Uniforms.TryGetValue("seed", out value)) noiseSeed = value.Number;
+                    if (pass.Func == "life")
+                    {
+                        if (pass.Uniforms.TryGetValue("seed", out value)) lifeSeed = value.Number;
+                        if (pass.Uniforms.TryGetValue("matrixSeed", out value)) lifeMatrixSeedValue = value.Number;
+                    }
+                }
+                Check(noiseSeed.HasValue && noiseSeed.Value == 84.0, "program seed 1234 derives noise seed 84 (got " + noiseSeed + ")");
+                Check(lifeSeed.HasValue && lifeSeed.Value == 81.0, "program seed 1234 derives life seed 81 (got " + lifeSeed + ")");
+                Check(lifeMatrixSeedValue.HasValue && lifeMatrixSeedValue.Value == 935.0, "program seed 1234 derives life matrixSeed 935 (got " + lifeMatrixSeedValue + ")");
+
+                // An authored value wins over the derived seed.
+                string authored = "search synth, points, render\nseed 1234\nnoise(seed: 7).pointsEmit().life(matrixSeed: 5).pointsRender().write(o0)\nrender(o0)\n";
+                RenderGraph authoredGraph = DslCompiler.Compile(authored, reg);
+                double? authoredNoiseSeed = null, authoredMatrixSeed = null;
+                foreach (Pass pass in authoredGraph.Passes)
+                {
+                    UniformValue value;
+                    if (pass.Func == "noise" && pass.Uniforms.TryGetValue("seed", out value)) authoredNoiseSeed = value.Number;
+                    if (pass.Func == "life" && pass.Uniforms.TryGetValue("matrixSeed", out value)) authoredMatrixSeed = value.Number;
+                }
+                Check(authoredNoiseSeed.HasValue && authoredNoiseSeed.Value == 7.0, "authored noise seed 7 is preserved (got " + authoredNoiseSeed + ")");
+                Check(authoredMatrixSeed.HasValue && authoredMatrixSeed.Value == 5.0, "authored life matrixSeed 5 is preserved (got " + authoredMatrixSeed + ")");
+
+                // Without a directive the definition defaults stay.
+                string plain = "search synth, points, render\nnoise().pointsEmit().life().pointsRender().write(o0)\nrender(o0)\n";
+                RenderGraph plainGraph = DslCompiler.Compile(plain, reg);
+                double? plainNoiseSeed = null, plainMatrixSeed = null;
+                foreach (Pass pass in plainGraph.Passes)
+                {
+                    UniformValue value;
+                    if (pass.Func == "noise" && pass.Uniforms.TryGetValue("seed", out value)) plainNoiseSeed = value.Number;
+                    if (pass.Func == "life" && pass.Uniforms.TryGetValue("matrixSeed", out value)) plainMatrixSeed = value.Number;
+                }
+                Check(plainNoiseSeed.HasValue && plainNoiseSeed.Value == 1.0, "no directive keeps noise seed default 1 (got " + plainNoiseSeed + ")");
+                Check(plainMatrixSeed.HasValue && plainMatrixSeed.Value == 42.0, "no directive keeps life matrixSeed default 42 (got " + plainMatrixSeed + ")");
+
+                // A let's element draws under the let's key (reference 31).
+                string letSource = "search synth, points, render\nseed 1234\nlet n = noise()\nn().pointsEmit().life().pointsRender().write(o0)\nrender(o0)\n";
+                RenderGraph letGraph = DslCompiler.Compile(letSource, reg);
+                double? letNoiseSeed = null, letMatrixSeed = null;
+                foreach (Pass pass in letGraph.Passes)
+                {
+                    UniformValue value;
+                    if (pass.Func == "noise" && pass.Uniforms.TryGetValue("seed", out value)) letNoiseSeed = value.Number;
+                    if (pass.Func == "life" && pass.Uniforms.TryGetValue("matrixSeed", out value)) letMatrixSeed = value.Number;
+                }
+                Check(letNoiseSeed.HasValue && letNoiseSeed.Value == 31.0, "a let's noise draws seed 31 (got " + letNoiseSeed + ")");
+                Check(letMatrixSeed.HasValue && letMatrixSeed.Value == 935.0, "a let does not move life matrixSeed 935 (got " + letMatrixSeed + ")");
+
+                // An element passed as a surface value draws under that value's key
+                // (reference 85 for the inline noise; the starter keeps 84).
+                string valueSource = "search synth, mixer, render\nseed 1234\nnoise().channelCombine(rTex: noise(), gTex: read(o1), bTex: read(o2)).write(o0)\nrender(o0)\n";
+                RenderGraph valueGraph = DslCompiler.Compile(valueSource, reg);
+                var valueSeeds = new List<double>();
+                foreach (Pass pass in valueGraph.Passes)
+                {
+                    UniformValue value;
+                    if (pass.Func == "noise" && pass.Uniforms.TryGetValue("seed", out value)) valueSeeds.Add(value.Number);
+                }
+                valueSeeds.Sort();
+                Check(valueSeeds.Count == 2 && valueSeeds[0] == 84.0 && valueSeeds[1] == 85.0,
+                    "a surface value's noise draws seed 85 beside the starter's 84 (got " + string.Join(",", valueSeeds) + ")");
+
+                // The draw primitives match the reference fixtures.
+                Check(SeededDraw.Mix32(0u) == 1684164658u, "SeededDraw.Mix32(0)");
+                Check(SeededDraw.Fnv1a32("synth.noise@noise_1/seed/inherit") == 1077248961u,
+                    "SeededDraw.Fnv1a32(seed key)");
+                Check(SeededDraw.DrawU32(1234u, "points.life@life_1/matrixSeed/inherit") == 61464337u,
+                    "SeededDraw.DrawU32(life matrixSeed key)");
+            }
+            catch (Exception ex)
+            {
+                Check(false, "TestProgramSeedDirective: " + ex.Message);
+            }
+        }
+
+        private static void ExpectDslError(string source, string expectedMessage, string label)
+        {
+            string message = null;
+            try { Parser.Parse(Lexer.Lex(source), new EffectRegistry()); }
+            catch (DslSyntaxError error) { message = error.Message; }
+            Check(message != null && message.StartsWith(expectedMessage, StringComparison.Ordinal),
+                label + " (got: " + (message ?? "no error") + ")");
         }
 
         private static void TestContracts2x()

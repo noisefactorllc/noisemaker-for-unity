@@ -89,6 +89,7 @@ namespace Noisemaker.Hlsl.Compiler
                 { "P008", new Entry("Unknown subchain argument key", DiagnosticSeverity.Warning, "parser") },
                 { "P009", new Entry("Duplicate subchain argument key", DiagnosticSeverity.Warning, "parser") },
                 { "P010", new Entry("Missing ',' between subchain arguments", DiagnosticSeverity.Warning, "parser") },
+                { "P011", new Entry("Invalid seed directive", DiagnosticSeverity.Error, "parser") },
                 { "P014", new Entry("Invalid shaders directive", DiagnosticSeverity.Error, "parser") },
                 { "S001", new Entry("Unknown identifier", DiagnosticSeverity.Error, "semantic") },
                 { "S002", new Entry("Argument out of range", DiagnosticSeverity.Warning, "semantic") },
@@ -101,6 +102,7 @@ namespace Noisemaker.Hlsl.Compiler
                 { "S009", new Entry("Too many positional arguments", DiagnosticSeverity.Error, "semantic") },
                 { "S010", new Entry("Duplicate _id", DiagnosticSeverity.Warning, "semantic") },
                 { "S011", new Entry("_id in reused let value", DiagnosticSeverity.Error, "semantic") },
+                { "S014", new Entry("Key name taken by an _id", DiagnosticSeverity.Warning, "semantic") },
                 { "S016", new Entry("Invalid integer parameter", DiagnosticSeverity.Error, "semantic") },
                 { "R001", new Entry("Runtime error", DiagnosticSeverity.Error, "runtime") },
             };

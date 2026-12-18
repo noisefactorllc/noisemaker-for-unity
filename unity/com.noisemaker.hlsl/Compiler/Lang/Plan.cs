@@ -109,6 +109,7 @@ namespace Noisemaker.Hlsl.Compiler
         public string Render { get; set; }            // ast.render.name ?? null
         public List<string> SearchNamespaces { get; set; } = new List<string>();
         public string Shaders { get; set; }           // optional `shaders <version>` pragma value
+        public double? ProgramSeed { get; set; }      // `seed <uint32>` value, null when absent
         internal ProgramCameraSpec Camera { get; set; }
     }
 }

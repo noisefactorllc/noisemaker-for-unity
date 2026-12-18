@@ -39,6 +39,7 @@ namespace Noisemaker.Hlsl.Compiler
         private readonly NamespaceMeta _programNamespace = new NamespaceMeta();
         private ShadersDirective _programShaders;
         private MigrationDirective _programMigration;
+        private SeedDirective _programSeed;
         private static readonly Regex ShadersVersionRe = new Regex(@"^(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*)){0,2}$", RegexOptions.Compiled);
         private static readonly Regex Shaders1xRe = new Regex(@"^1(?:\.(0|[1-9][0-9]*)){0,2}$", RegexOptions.Compiled);
 
@@ -168,6 +169,11 @@ namespace Noisemaker.Hlsl.Compiler
                     ParseSearchDirective();
                     continue;
                 }
+                if (IsSeedDirectiveStart())
+                {
+                    ParseSeedDirective(plans, vars, render);
+                    continue;
+                }
                 if (IsShadersDirectiveStart())
                 {
                     ParseShadersDirective(plans, vars, render);
@@ -219,7 +225,8 @@ namespace Noisemaker.Hlsl.Compiler
                 Vars = vars.Count > 0 ? vars : null,
                 TrailingComments = trailingComments.Count > 0 ? trailingComments : null,
                 Shaders = _programShaders,
-                Migration = _programMigration
+                Migration = _programMigration,
+                Seed = _programSeed
             };
 
             // namespace meta (deep copy, reference/01 §6.1).
@@ -235,6 +242,37 @@ namespace Noisemaker.Hlsl.Compiler
                 };
             program.Namespace = meta;
             return program;
+        }
+
+        // `seed` begins the seed directive only where a statement could not begin:
+        // a call (`seed(`) or a chain (`seed.`) is not a directive (parser.js
+        // isSeedDirectiveStart).
+        private bool IsSeedDirectiveStart()
+        {
+            Token t = Peek();
+            if (t.Type != TokenType.IDENT || t.Lexeme != "seed") return false;
+            Token nxt = TokenAt(_current + 1);
+            return nxt != null && nxt.Type != TokenType.LPAREN && nxt.Type != TokenType.DOT;
+        }
+
+        // Parse the seed directive: seed <uint32> (parser.js parseSeedDirective).
+        private void ParseSeedDirective(List<Node> plans, List<VarAssignNode> vars, OutputRefNode render)
+        {
+            Token t = Advance(); // consume 'seed'
+            if (_programSeed != null)
+                throw ParserErrorAt("P011", "Only one seed directive is allowed per program", t);
+            if (plans.Count > 0 || vars.Count > 0 || render != null)
+                throw ParserErrorAt("P011", "'seed' directive must appear before other statements", t);
+            if (_programSearchOrder == null)
+                throw ParserErrorAt("P011", "'seed' directive must follow the search directive", t);
+            Token valueToken = Peek();
+            if (valueToken.Type != TokenType.NUMBER || !Regex.IsMatch(valueToken.Lexeme, "^[0-9]+$") ||
+                !double.TryParse(valueToken.Lexeme, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out double value) ||
+                value > 4294967295.0)
+                throw ParserErrorAt("P011", "The seed must be a whole number from 0 to 4294967295", valueToken);
+            Advance();
+            _programSeed = new SeedDirective { Value = value, LocLine = t.Line, LocCol = t.Col };
+            while (Peek().Type == TokenType.SEMICOLON) Advance();
         }
 
         private bool IsMigrationDirectiveStart()
