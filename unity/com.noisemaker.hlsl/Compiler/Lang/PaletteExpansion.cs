@@ -91,10 +91,15 @@ namespace Noisemaker.Hlsl.Compiler
             new PaletteEntry(V(.68,.79,.57), V(1,1,1), V(.56,.35,.14), V(.73,.9,.99), 3),                               // 55 vintagePhoto
         };
 
+        private static bool IsWholePaletteIndex(double index)
+        {
+            return !double.IsNaN(index) && !double.IsInfinity(index) && System.Math.Floor(index) == index;
+        }
+
         // Returns the five expanded uniforms (insertion-ordered) or null when out of range.
         public static List<KeyValuePair<string, double[]>> ExpandVectors(double index)
         {
-            if (index % 1.0 != 0.0) return null;
+            if (!IsWholePaletteIndex(index)) return null;
             int idx = (int)index;
             if (idx <= 0 || idx > 55) return null;
             PaletteEntry e = Palettes[idx - 1];
@@ -109,7 +114,7 @@ namespace Noisemaker.Hlsl.Compiler
 
         public static int? ExpandMode(double index)
         {
-            if (index % 1.0 != 0.0) return null;
+            if (!IsWholePaletteIndex(index)) return null;
             int idx = (int)index;
             if (idx <= 0 || idx > 55) return null;
             return Palettes[idx - 1].Mode;

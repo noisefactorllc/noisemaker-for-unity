@@ -717,6 +717,25 @@ namespace CompilerContractTests
                 .Passes[0].Uniforms["amount"].Object;
             CheckApprox(Automation.Evaluate(rawAudio, 0, null, null, audio, 1000),
                 0, 0, "selected raw audio reports unavailable capture");
+
+            var inventoryAudio = new AudioState();
+            inventoryAudio.RegisterDevice("inv-a", "Duplex", 2);
+            inventoryAudio.RegisterDevice("inv-b", "Duplex", 2);
+            inventoryAudio.SetChannelValues("inv-a", 2, mid: 0.25);
+            inventoryAudio.SetChannelValues("inv-b", 2, mid: 0.75);
+            JsonValue duplexAudio = CompileProbe(
+                "automationProbe(amount: audio(band: audioBand.mid, channel: 2, " +
+                "name: \"Duplex\")).write(o0)")
+                .Passes[0].Uniforms["amount"].Object;
+            inventoryAudio.SetDeviceInventory(new[]
+            {
+                new AudioDeviceInfo { Id = "inv-a", Name = "Duplex" },
+            });
+            CheckApprox(Automation.Evaluate(duplexAudio, 0, null, null, inventoryAudio, 1000),
+                0.25, 1e-9, "inventory resolves an ambiguous device name");
+            inventoryAudio.SetDeviceInventory(null);
+            CheckApprox(Automation.Evaluate(duplexAudio, 0, null, null, inventoryAudio, 1000),
+                0, 0, "cleared inventory drops device name resolution");
         }
 
         private static void TestAutomatedRepeatCount()
@@ -2810,9 +2829,6 @@ namespace CompilerContractTests
             return "{\"_a\":\"phys_0\",\"_b\":\"phys_0\"}";
         }
 
-        // noisemaker@cf95f49c (shaders/tests/test_stateful_instances.js): a global_
-        // texture that only one effect of a chain names, and that the effect writes,
-        // is private state. Each further instance of the effect in the chain gets its
         // noisemaker 334113d31f + fc2d5c0b6d (#543): a division-by-zero result
         // must emit S002 and fall back to the parameter default instead of
         // leaking Infinity or NaN into step.args.
@@ -2938,11 +2954,14 @@ namespace CompilerContractTests
             Check(PaletteExpansion.ExpandMode(double.PositiveInfinity) == null, "infinite palette index has no mode");
         }
 
+        // noisemaker@cf95f49c (shaders/tests/test_stateful_instances.js): a global_
+        // texture that only one effect of a chain names, and that the effect writes,
+        // is private state. Each further instance of the effect in the chain gets its
+        // own state texture and sizing param; the first instance keeps the chain-scoped
+        // IDs. Textures that different effects share, and read-only external buffers,
+        // keep the chain scope.
         private static void TestStatefulInstanceState()
         {
-            // own state texture and sizing param; the first instance keeps the chain-scoped
-            // IDs. Textures that different effects share, and read-only external buffers,
-            // keep the chain scope.
             try
             {
                 string effectsDir = Path.Combine(Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects");
