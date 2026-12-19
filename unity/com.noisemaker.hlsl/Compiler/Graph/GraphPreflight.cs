@@ -103,8 +103,7 @@ namespace Noisemaker.Hlsl.Compiler
         /// <summary>
         /// Predict the applyMrtFormatBudget() demotions for this graph: per
         /// multi-attachment pass, trailing rgba32f attachments demoted to
-        /// rgba16f until the pass fits budget. A demotion carries into later
-        /// passes that write the same texture. Appends to <paramref name="changes"/>;
+        /// rgba16f until the pass fits budget. Appends to <paramref name="changes"/>;
         /// never mutates the graph.
         /// </summary>
         public static void PredictMrtDemotions(RenderGraph graph, int budget,
