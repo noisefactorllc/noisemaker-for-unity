@@ -62,6 +62,7 @@ namespace Noisemaker.Hlsl.Compiler
             // Bounds-safe char fetch (JS src[k] returns undefined past end; here a NUL
             // sentinel that never matches any real test).
             char At(int k) { return (k >= 0 && k < n) ? src[k] : '\0'; }
+            bool IsIdentTail(int k) { char c = At(k); return IsLetter(c) || c == '_'; }
 
             DslSyntaxError Fail(string code, string message, int start, int end)
             {
@@ -142,20 +143,23 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     int j = i + 1;
                     while (j < n && IsDigit(src[j])) j++;
-                    string lexeme = src.Substring(i, j - i);
-                    TokenType t = ch == 'o' ? TokenType.OUTPUT_REF : TokenType.SOURCE_REF;
-                    bool isMemberSegment = tokens.Count > 0 && tokens[tokens.Count - 1].Type == TokenType.DOT;
-                    if (t == TokenType.OUTPUT_REF && !isMemberSegment
-                        && !(lexeme.Length == 2 && lexeme[1] >= '0' && lexeme[1] <= '7'))
+                    if (!IsIdentTail(j))
                     {
-                        throw Fail("L004",
-                            $"Output surface reference '{lexeme}' is out of range; expected o0-o7 at line {startLine} col {startCol}",
-                            i, j);
+                        string lexeme = src.Substring(i, j - i);
+                        TokenType t = ch == 'o' ? TokenType.OUTPUT_REF : TokenType.SOURCE_REF;
+                        bool isMemberSegment = tokens.Count > 0 && tokens[tokens.Count - 1].Type == TokenType.DOT;
+                        if (t == TokenType.OUTPUT_REF && !isMemberSegment
+                            && !(lexeme.Length == 2 && lexeme[1] >= '0' && lexeme[1] <= '7'))
+                        {
+                            throw Fail("L004",
+                                $"Output surface reference '{lexeme}' is out of range; expected o0-o7 at line {startLine} col {startCol}",
+                                i, j);
+                        }
+                        tokens.Add(new Token(t, lexeme, startLine, startCol));
+                        col += j - i;
+                        i = j;
+                        continue;
                     }
-                    tokens.Add(new Token(t, lexeme, startLine, startCol));
-                    col += j - i;
-                    i = j;
-                    continue;
                 }
 
                 // 5. vol reference (vol + digit) — tested BEFORE vel (rule 8)
@@ -163,10 +167,13 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     int j = i + 3;
                     while (j < n && IsDigit(src[j])) j++;
-                    tokens.Add(new Token(TokenType.VOL_REF, src.Substring(i, j - i), startLine, startCol));
-                    col += j - i;
-                    i = j;
-                    continue;
+                    if (!IsIdentTail(j))
+                    {
+                        tokens.Add(new Token(TokenType.VOL_REF, src.Substring(i, j - i), startLine, startCol));
+                        col += j - i;
+                        i = j;
+                        continue;
+                    }
                 }
 
                 // 6. geo reference (geo + digit)
@@ -174,10 +181,13 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     int j = i + 3;
                     while (j < n && IsDigit(src[j])) j++;
-                    tokens.Add(new Token(TokenType.GEO_REF, src.Substring(i, j - i), startLine, startCol));
-                    col += j - i;
-                    i = j;
-                    continue;
+                    if (!IsIdentTail(j))
+                    {
+                        tokens.Add(new Token(TokenType.GEO_REF, src.Substring(i, j - i), startLine, startCol));
+                        col += j - i;
+                        i = j;
+                        continue;
+                    }
                 }
 
                 // 7. xyz reference (xyz + digit)
@@ -185,10 +195,13 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     int j = i + 3;
                     while (j < n && IsDigit(src[j])) j++;
-                    tokens.Add(new Token(TokenType.XYZ_REF, src.Substring(i, j - i), startLine, startCol));
-                    col += j - i;
-                    i = j;
-                    continue;
+                    if (!IsIdentTail(j))
+                    {
+                        tokens.Add(new Token(TokenType.XYZ_REF, src.Substring(i, j - i), startLine, startCol));
+                        col += j - i;
+                        i = j;
+                        continue;
+                    }
                 }
 
                 // 8. vel reference (vel + digit) — v disambiguated from vol by 3rd char
@@ -196,10 +209,13 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     int j = i + 3;
                     while (j < n && IsDigit(src[j])) j++;
-                    tokens.Add(new Token(TokenType.VEL_REF, src.Substring(i, j - i), startLine, startCol));
-                    col += j - i;
-                    i = j;
-                    continue;
+                    if (!IsIdentTail(j))
+                    {
+                        tokens.Add(new Token(TokenType.VEL_REF, src.Substring(i, j - i), startLine, startCol));
+                        col += j - i;
+                        i = j;
+                        continue;
+                    }
                 }
 
                 // 9. rgba reference (rgba + digit)
@@ -207,10 +223,13 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     int j = i + 4;
                     while (j < n && IsDigit(src[j])) j++;
-                    tokens.Add(new Token(TokenType.RGBA_REF, src.Substring(i, j - i), startLine, startCol));
-                    col += j - i;
-                    i = j;
-                    continue;
+                    if (!IsIdentTail(j))
+                    {
+                        tokens.Add(new Token(TokenType.RGBA_REF, src.Substring(i, j - i), startLine, startCol));
+                        col += j - i;
+                        i = j;
+                        continue;
+                    }
                 }
 
                 // 10. mesh reference (mesh + digit)
@@ -218,10 +237,13 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     int j = i + 4;
                     while (j < n && IsDigit(src[j])) j++;
-                    tokens.Add(new Token(TokenType.MESH_REF, src.Substring(i, j - i), startLine, startCol));
-                    col += j - i;
-                    i = j;
-                    continue;
+                    if (!IsIdentTail(j))
+                    {
+                        tokens.Add(new Token(TokenType.MESH_REF, src.Substring(i, j - i), startLine, startCol));
+                        col += j - i;
+                        i = j;
+                        continue;
+                    }
                 }
 
                 // 11. hex color literal (#); only emit for length 4/7/9

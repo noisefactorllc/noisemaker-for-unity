@@ -214,8 +214,8 @@ float3 blend_colors(float3 color1_in, float3 color2_in)
         float3 c = step((float3)cut, lerp(color1, color2, 0.5));
         color2 = lerp(color1, color2, c);
         color = lerp(color1, color2, mixAmt * 0.01);
-    } else {
-        // psychedelic 2 (blendMode == 15)
+    } else if (blendMode == 15) {
+        // psychedelic 2
         // WGSL: smoothstep(color1, vec3<f32>(cut), color2)
         // HLSL smoothstep(edge0, edge1, x) — same argument order as WGSL.
         float3 c1 = smoothstep(color1, (float3)cut, color2);

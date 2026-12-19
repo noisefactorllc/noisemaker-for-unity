@@ -67,6 +67,9 @@ namespace CompilerContractTests
             TestGap006TexturePoolability();
             TestGap016GraphPreflight();
             TestVec2Vec4CallArgs();
+            TestNonFiniteArgs();
+            TestSurfaceRefIdentifierBoundary();
+            TestPaletteIntegerIndex();
             TestStatefulInstanceState();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
@@ -2810,11 +2813,136 @@ namespace CompilerContractTests
         // noisemaker@cf95f49c (shaders/tests/test_stateful_instances.js): a global_
         // texture that only one effect of a chain names, and that the effect writes,
         // is private state. Each further instance of the effect in the chain gets its
-        // own state texture and sizing param; the first instance keeps the chain-scoped
-        // IDs. Textures that different effects share, and read-only external buffers,
-        // keep the chain scope.
+        // noisemaker 334113d31f + fc2d5c0b6d (#543): a division-by-zero result
+        // must emit S002 and fall back to the parameter default instead of
+        // leaking Infinity or NaN into step.args.
+        private static void TestNonFiniteArgs()
+        {
+            var reg = new EffectRegistry();
+            reg.Register(JsonValue.Parse(
+                "{\"name\":\"Finite Probe\",\"namespace\":\"synth\",\"func\":\"finiteProbe\",\"starter\":false," +
+                "\"globals\":{" +
+                "\"f\":{\"type\":\"float\",\"default\":1,\"uniform\":\"f\"}," +
+                "\"fb\":{\"type\":\"float\",\"default\":1,\"min\":0,\"max\":10,\"uniform\":\"fb\"}," +
+                "\"i\":{\"type\":\"int\",\"default\":1,\"min\":0,\"max\":10,\"uniform\":\"i\"}," +
+                "\"v2\":{\"type\":\"vec2\",\"default\":[0,0],\"uniform\":\"v2\"}," +
+                "\"v3\":{\"type\":\"vec3\",\"default\":[0,0,0],\"uniform\":\"v3\"}," +
+                "\"v4\":{\"type\":\"vec4\",\"default\":[0,0,0,1],\"uniform\":\"v4\"}," +
+                "\"col\":{\"type\":\"color\",\"default\":[1,1,1],\"uniform\":\"col\"}}," +
+                "\"passes\":[]}"));
+
+            (string call, string key, double[] expected)[] cases =
+            {
+                ("finiteProbe(f: 1 / 0)", "f", new[] { 1.0 }),
+                ("finiteProbe(f: -1 / 0)", "f", new[] { 1.0 }),
+                ("finiteProbe(f: 0 / 0)", "f", new[] { 1.0 }),
+                ("finiteProbe(fb: 0 / 0)", "fb", new[] { 1.0 }),
+                ("finiteProbe(fb: 1 / 0)", "fb", new[] { 1.0 }),
+                ("finiteProbe(i: 1 / 0)", "i", new[] { 1.0 }),
+                ("finiteProbe(i: 0 / 0)", "i", new[] { 1.0 }),
+                ("finiteProbe(v2: vec2(1 / 0, 0 / 0))", "v2", new[] { 0.0, 0.0 }),
+                ("finiteProbe(v3: vec3(1 / 0, 0 / 0, 1))", "v3", new[] { 0.0, 0.0, 0.0 }),
+                ("finiteProbe(v4: vec4(1 / 0, 0 / 0, 1, 1))", "v4", new[] { 0.0, 0.0, 0.0, 1.0 }),
+                ("finiteProbe(col: [1 / 0, 0 / 0, 0])", "col", new[] { 1.0, 1.0, 1.0 }),
+                ("finiteProbe(col: vec3(1 / 0, 0 / 0, 0))", "col", new[] { 1.0, 1.0, 1.0 }),
+                ("finiteProbe(col: vec4(1 / 0, 0 / 0, 0, 1))", "col", new[] { 1.0, 1.0, 1.0 })
+            };
+
+            foreach (var item in cases)
+            {
+                string source = "search synth\n" + item.call + ".write(o0)";
+                try
+                {
+                    var result = Validator.Validate(Parser.Parse(Lexer.Lex(source), reg), reg);
+                    Check(result.Diagnostics.Count >= 1, "non-finite " + item.call + " reports a diagnostic");
+                    foreach (var diagnostic in result.Diagnostics)
+                    {
+                        Check(diagnostic.Code == "S002", "non-finite " + item.call + " diagnostic is S002");
+                        Check(diagnostic.Message.Contains("requires a finite number"),
+                            "non-finite " + item.call + " message states the finite requirement: " + diagnostic.Message);
+                        Check(!diagnostic.Message.Contains("clamped to"),
+                            "non-finite " + item.call + " never reports a clamp: " + diagnostic.Message);
+                    }
+                    Step step = null;
+                    foreach (var s in result.Plans[0].Chain)
+                        if (s.Op == "synth.finiteProbe") step = s;
+                    Check(step != null, "non-finite " + item.call + " step present");
+                    if (step != null)
+                    {
+                        ArgValue arg = step.Args.Get(item.key);
+                        Check(arg != null, "non-finite " + item.call + " '" + item.key + "' resolves");
+                        if (arg != null)
+                        {
+                            Check(arg.Kind == (item.expected.Length == 1 ? ArgKind.Number : ArgKind.NumberArray),
+                                "non-finite " + item.call + " '" + item.key + "' kind");
+                            if (item.expected.Length == 1)
+                                Check(arg.Number == item.expected[0], "non-finite " + item.call + " falls back to the default");
+                            else
+                            {
+                                bool equal = arg.NumberArray.Count == item.expected.Length;
+                                for (int i = 0; equal && i < item.expected.Length; i++)
+                                    equal = arg.NumberArray[i] == item.expected[i];
+                                Check(equal, "non-finite " + item.call + " falls back to the copied default array");
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Check(false, "non-finite case compiled: " + item.call + " (" + ex.Message + ")");
+                }
+            }
+        }
+
+        // noisemaker 059a2157a9 (#529): a name that merely starts with a surface
+        // reference prefix lexes as one identifier, and a bare reference still
+        // lexes as a reference.
+        private static void TestSurfaceRefIdentifierBoundary()
+        {
+            foreach (string name in new[] { "o0abc", "o0_abc", "s1x", "vol0v", "geo2x", "xyz3a", "vel4b", "rgba5c", "mesh6d" })
+            {
+                List<Token> tokens = Lexer.Lex(name);
+                bool one = tokens.Count == 2 && tokens[0].Type == TokenType.IDENT && tokens[0].Lexeme == name
+                    && tokens[1].Type == TokenType.EOF;
+                Check(one, "identifier boundary: '" + name + "' lexes as one IDENT");
+            }
+            (string lexeme, TokenType type)[] refs =
+            {
+                ("o0", TokenType.OUTPUT_REF), ("o7", TokenType.OUTPUT_REF), ("s1", TokenType.SOURCE_REF),
+                ("vol0", TokenType.VOL_REF), ("geo2", TokenType.GEO_REF), ("xyz3", TokenType.XYZ_REF),
+                ("vel4", TokenType.VEL_REF), ("rgba5", TokenType.RGBA_REF), ("mesh6", TokenType.MESH_REF)
+            };
+            foreach (var item in refs)
+            {
+                List<Token> tokens = Lexer.Lex(item.lexeme);
+                bool one = tokens.Count == 2 && tokens[0].Type == item.type && tokens[0].Lexeme == item.lexeme
+                    && tokens[1].Type == TokenType.EOF;
+                Check(one, "bare reference: '" + item.lexeme + "' keeps its reference token");
+            }
+            bool threw = false;
+            try { Lexer.Lex("o8"); }
+            catch (DslSyntaxError error) { threw = error.Diagnostic != null && error.Diagnostic.Code == "L004"; }
+            Check(threw, "out-of-range output reference still reports L004");
+        }
+
+        // noisemaker 9ab97ecd71 (#546): only a 1-based integer index expands.
+        private static void TestPaletteIntegerIndex()
+        {
+            Check(PaletteExpansion.ExpandVectors(1) != null, "palette index 1 expands");
+            Check(PaletteExpansion.ExpandMode(55) == 3, "palette index 55 expands to its mode");
+            Check(PaletteExpansion.ExpandVectors(3.5) == null, "fractional palette index does not expand");
+            Check(PaletteExpansion.ExpandMode(3.5) == null, "fractional palette index has no mode");
+            Check(PaletteExpansion.ExpandVectors(double.NaN) == null, "NaN palette index does not expand");
+            Check(PaletteExpansion.ExpandMode(double.NaN) == null, "NaN palette index has no mode");
+            Check(PaletteExpansion.ExpandVectors(double.PositiveInfinity) == null, "infinite palette index does not expand");
+            Check(PaletteExpansion.ExpandMode(double.PositiveInfinity) == null, "infinite palette index has no mode");
+        }
+
         private static void TestStatefulInstanceState()
         {
+            // own state texture and sizing param; the first instance keeps the chain-scoped
+            // IDs. Textures that different effects share, and read-only external buffers,
+            // keep the chain scope.
             try
             {
                 string effectsDir = Path.Combine(Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects");

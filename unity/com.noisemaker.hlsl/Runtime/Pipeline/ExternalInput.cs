@@ -485,8 +485,12 @@ namespace Noisemaker.Hlsl
 
         public void SetDeviceInventory(IEnumerable<AudioDeviceInfo> devices)
         {
+            if (devices == null)
+            {
+                _deviceInventory = null;
+                return;
+            }
             _deviceInventory = new Dictionary<string, string>();
-            if (devices == null) return;
             foreach (var device in devices)
             {
                 if (device == null || !device.Connected || string.IsNullOrEmpty(device.Id) || string.IsNullOrEmpty(device.Name)) continue;

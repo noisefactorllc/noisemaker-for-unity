@@ -94,6 +94,7 @@ namespace Noisemaker.Hlsl.Compiler
         // Returns the five expanded uniforms (insertion-ordered) or null when out of range.
         public static List<KeyValuePair<string, double[]>> ExpandVectors(double index)
         {
+            if (index % 1.0 != 0.0) return null;
             int idx = (int)index;
             if (idx <= 0 || idx > 55) return null;
             PaletteEntry e = Palettes[idx - 1];
@@ -108,6 +109,7 @@ namespace Noisemaker.Hlsl.Compiler
 
         public static int? ExpandMode(double index)
         {
+            if (index % 1.0 != 0.0) return null;
             int idx = (int)index;
             if (idx <= 0 || idx > 55) return null;
             return Palettes[idx - 1].Mode;
