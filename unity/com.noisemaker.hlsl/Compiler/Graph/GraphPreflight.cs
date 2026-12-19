@@ -103,7 +103,8 @@ namespace Noisemaker.Hlsl.Compiler
         /// <summary>
         /// Predict the applyMrtFormatBudget() demotions for this graph: per
         /// multi-attachment pass, trailing rgba32f attachments demoted to
-        /// rgba16f until the pass fits budget. Appends to <paramref name="changes"/>;
+        /// rgba16f until the pass fits budget. A demotion carries into later
+        /// passes that write the same texture. Appends to <paramref name="changes"/>;
         /// never mutates the graph.
         /// </summary>
         public static void PredictMrtDemotions(RenderGraph graph, int budget,
@@ -113,6 +114,7 @@ namespace Noisemaker.Hlsl.Compiler
                 graph.Passes == null || graph.Textures == null)
                 return;
 
+            var effectiveFormats = new Dictionary<string, string>();
             foreach (Pass pass in graph.Passes)
             {
                 if (pass == null) continue;
@@ -129,25 +131,34 @@ namespace Noisemaker.Hlsl.Compiler
                     graph.Textures.TryGetValue(texId, out spec);
                     texIds[i] = texId;
                     specs[i] = spec;
-                    total += MrtFormatBytes(spec != null ? spec.Format : null);
+                    string format;
+                    if (!effectiveFormats.TryGetValue(texId, out format))
+                        format = spec != null ? spec.Format : null;
+                    total += MrtFormatBytes(format);
                 }
                 if (total <= budget) continue;
 
                 for (int i = count - 1; i >= 0 && total > budget; i--)
                 {
                     TextureSpec spec = specs[i];
-                    if (spec == null ||
-                        (spec.Format != "rgba32f" && spec.Format != "rgba32float"))
+                    if (spec == null)
+                        continue;
+                    string texId = texIds[i];
+                    string currentFormat;
+                    if (!effectiveFormats.TryGetValue(texId, out currentFormat))
+                        currentFormat = spec.Format;
+                    if (currentFormat != "rgba32f" && currentFormat != "rgba32float")
                         continue;
                     changes.Add(new GraphPreflightFormatChange
                     {
-                        Texture = texIds[i],
+                        Texture = texId,
                         Pass = pass.Id,
-                        From = spec.Format,
+                        From = currentFormat,
                         To = "rgba16f",
                         Budget = budget,
                         Total = total
                     });
+                    effectiveFormats[texId] = "rgba16f";
                     total -= 8;
                 }
             }

@@ -3257,6 +3257,34 @@ namespace CompilerContractTests
             Check(GraphPreflight.Preflight(PoolGraph(mrtPasses, mrtTextures, "{}"),
                 0, 0).FormatChanges.Count == 0, "GAP-016 absent budget predicts nothing");
 
+            // A texture written by two passes carries its earlier demotion into
+            // the later pass (upstream preflight keeps effectiveFormats and the
+            // runtime mutates spec.format in place): pass p1 counts the shared
+            // _a at rgba16f and never demotes _c on a stale rgba32f total.
+            const string sharedPasses = "[{\"id\":\"p0\",\"passType\":\"effect\"," +
+                "\"progName\":\"probe\",\"program\":\"probe\",\"inputs\":{}," +
+                "\"outputs\":{\"fragColor\":\"_a\",\"color1\":\"_b\"}}," +
+                "{\"id\":\"p1\",\"passType\":\"effect\",\"progName\":\"probe\"," +
+                "\"program\":\"probe\",\"inputs\":{}," +
+                "\"outputs\":{\"fragColor\":\"_b\",\"color1\":\"_c\"}}]";
+            const string sharedTextures = "{\"_a\":{\"width\":32,\"height\":32," +
+                "\"format\":\"rgba32f\"},\"_b\":{\"width\":32,\"height\":32," +
+                "\"format\":\"rgba32f\"},\"_c\":{\"width\":32,\"height\":32," +
+                "\"format\":\"rgba32f\"}}";
+            var shared = GraphPreflight.Preflight(
+                PoolGraph(sharedPasses, sharedTextures, "{}"), 0, 24);
+            Check(shared.FormatChanges.Count == 1 &&
+                shared.FormatChanges[0].Texture == "_b" &&
+                shared.FormatChanges[0].Pass == "p0", "GAP-016 shared texture demoted once");
+            var sharedTight = GraphPreflight.Preflight(
+                PoolGraph(sharedPasses, sharedTextures, "{}"), 0, 16);
+            Check(sharedTight.FormatChanges.Count == 3 &&
+                sharedTight.FormatChanges[0].Texture == "_b" &&
+                sharedTight.FormatChanges[1].Texture == "_a" &&
+                sharedTight.FormatChanges[2].Texture == "_c" &&
+                sharedTight.FormatChanges[2].Total == 24,
+                "GAP-016 shared demotion carries into later pass");
+
             // Single-attachment pass: never demoted.
             Check(GraphPreflight.Preflight(PoolGraph(
                 "[{\"id\":\"p0\",\"passType\":\"effect\",\"progName\":\"probe\"," +
