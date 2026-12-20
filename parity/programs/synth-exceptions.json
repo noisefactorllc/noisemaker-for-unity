@@ -8,7 +8,7 @@
    "max_exceeded_pixels": 127,
    "max_exceeded_channels": 381,
    "mechanism": "Iterative root-basin boundary classification is chaotic under cross-backend floating-point rounding at basin fractal boundaries.",
-   "authority": "fcfc866b7f579c88e0ff36611d2b07583ad5f761",
+   "authority": "c6e427f0867f4df52ae6789255c0946d9e82151d",
    "protocol": {
     "size": 256,
     "time": 0.25,

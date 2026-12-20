@@ -7,7 +7,7 @@
    "max_exceeded_pixels": 11,
    "max_exceeded_channels": 27,
    "mechanism": "Sparse bilinear displacement UV tie at Voronoi cell boundary pixels.",
-   "authority": "fcfc866b7f579c88e0ff36611d2b07583ad5f761",
+   "authority": "c6e427f0867f4df52ae6789255c0946d9e82151d",
    "protocol": {
     "size": 256,
     "time": 0.25,
