@@ -64,6 +64,7 @@ namespace CompilerContractTests
             TestProgramSeedDirective();
             TestBareOscKindPositional();
             TestOscNoise2d();
+            TestLetDoesNotShadowAutomationEnums();
             TestContracts2x();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
@@ -3979,6 +3980,116 @@ namespace CompilerContractTests
             JsonValue modOsc = modGraph.Passes[0].Uniforms["speed"].Object;
             CheckApprox(Automation.Evaluate(modOsc, 0.45, null, null, null, 1000),
                 0.60198210165933830, 1e-12, "compiled saw speed-modulated by noise2d");
+        }
+
+        private static void TestLetDoesNotShadowAutomationEnums()
+        {
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+
+            var cases = new (string name, string src, string kind, string field, double expected, string extraField, double? extraExpected, double? nestedOscType)[]
+            {
+                ("let sine does not shadow bare osc()",
+                    "search synth\nlet sine = 3\nnoise(speed: osc()).write(o0)\nrender(o0)\n",
+                    "Oscillator", "oscType", 0, null, null, null),
+                ("let sine does not shadow positional osc(sine)",
+                    "search synth\nlet sine = 3\nnoise(speed: osc(sine)).write(o0)\nrender(o0)\n",
+                    "Oscillator", "oscType", 0, null, null, null),
+                ("let sine does not shadow osc(type: sine, speed: sine)",
+                    "search synth\nlet sine = 3\nnoise(speed: osc(type: sine, speed: sine)).write(o0)\nrender(o0)\n",
+                    "Oscillator", "oscType", 0, "speed", 3, null),
+                ("let sine does not shadow osc(oscKind.sine)",
+                    "search synth\nlet sine = 3\nnoise(speed: osc(oscKind.sine)).write(o0)\nrender(o0)\n",
+                    "Oscillator", "oscType", 0, null, null, null),
+                ("let oscKind does not shadow osc() or osc(oscKind.sine)",
+                    "search synth\nlet oscKind = 3\nnoise(speed: osc(oscKind.sine)).write(o0)\nrender(o0)\n",
+                    "Oscillator", "oscType", 0, null, null, null),
+                ("let oscKind does not shadow bare osc()",
+                    "search synth\nlet oscKind = 3\nnoise(speed: osc()).write(o0)\nrender(o0)\n",
+                    "Oscillator", "oscType", 0, null, null, null),
+                ("let oscType does not shadow osc(type: oscType.linear)",
+                    "search synth\nlet oscType = 3\nnoise(speed: osc(type: oscType.linear)).write(o0)\nrender(o0)\n",
+                    "Oscillator", "oscType", 1, null, null, null),
+                ("let sine does not shadow osc(sine) stored in another let",
+                    "search synth\nlet sine = 3\nlet x = osc(sine)\nnoise(speed: x).write(o0)\nrender(o0)\n",
+                    "Oscillator", "oscType", 0, null, null, null),
+                ("let sine does not shadow nested osc(sine) inside speed:",
+                    "search synth\nlet sine = 3\nnoise(speed: osc(type: saw, speed: osc(sine))).write(o0)\nrender(o0)\n",
+                    "Oscillator", "oscType", 2, null, null, 0),
+                ("let low does not shadow audio(low, min: low)",
+                    "search synth\nlet low = 0.5\nnoise(speed: audio(low, min: low)).write(o0)\nrender(o0)\n",
+                    "Audio", "band", 0, "min", 0.5, null),
+                ("let audioBand does not shadow audio(audioBand.low)",
+                    "search synth\nlet audioBand = 1\nnoise(speed: audio(audioBand.low)).write(o0)\nrender(o0)\n",
+                    "Audio", "band", 0, null, null, null),
+                ("let velocity does not shadow default midi(1)",
+                    "search synth\nlet velocity = 1\nnoise(speed: midi(1)).write(o0)\nrender(o0)\n",
+                    "Midi", "mode", 4, null, null, null),
+                ("let velocity does not shadow midi(velocity, velocity, sensitivity: velocity)",
+                    "search synth\nlet velocity = 2\nnoise(speed: midi(velocity, velocity, sensitivity: velocity)).write(o0)\nrender(o0)\n",
+                    "Midi", "mode", 4, "channel", 2, null),
+                ("let midiMode does not shadow midi(1, midiMode.velocity)",
+                    "search synth\nlet midiMode = 1\nnoise(speed: midi(1, midiMode.velocity)).write(o0)\nrender(o0)\n",
+                    "Midi", "mode", 4, null, null, null),
+                ("let lower does not shadow midi(zone: lower)",
+                    "search synth\nlet lower = 1\nnoise(speed: midi(zone: lower)).write(o0)\nrender(o0)\n",
+                    "Midi", "zone", 0, null, null, null),
+                ("let midiZone does not shadow midi(zone: midiZone.lower)",
+                    "search synth\nlet midiZone = 1\nnoise(speed: midi(zone: midiZone.lower)).write(o0)\nrender(o0)\n",
+                    "Midi", "zone", 0, null, null, null),
+                ("read-before-let does not fire S003 on osc(sine)",
+                    "search synth\nnoise(speed: osc(sine)).write(o0)\nlet sine = 3\nrender(o0)\n",
+                    "Oscillator", "oscType", 0, null, null, null),
+                ("read-before-let does not fire S003 on audio(low)",
+                    "search synth\nnoise(speed: audio(low)).write(o0)\nlet low = 1\nrender(o0)\n",
+                    "Audio", "band", 0, null, null, null),
+                ("read-before-let does not fire S003 on midi(1, velocity)",
+                    "search synth\nnoise(speed: midi(1, velocity)).write(o0)\nlet velocity = 1\nrender(o0)\n",
+                    "Midi", "mode", 4, null, null, null),
+                ("non-enum let variable k still substitutes into osc(type: k)",
+                    "search synth\nlet k = 2\nnoise(speed: osc(type: k)).write(o0)\nrender(o0)\n",
+                    "Oscillator", "oscType", 2, null, null, null),
+                ("non-enum let member k still substitutes into osc(type: k)",
+                    "search synth\nlet k = oscKind.saw\nnoise(speed: osc(type: k)).write(o0)\nrender(o0)\n",
+                    "Oscillator", "oscType", 2, null, null, null),
+            };
+
+            foreach (var c in cases)
+            {
+                var validated = Validator.Validate(Parser.Parse(Lexer.Lex(c.src), reg), reg);
+                Check(validated.Diagnostics.Count == 0,
+                    c.name + " validates with zero diagnostics (got " +
+                    (validated.Diagnostics.Count > 0 ? validated.Diagnostics[0].Code + ":" + validated.Diagnostics[0].Message : "0") + ")");
+                if (validated.Diagnostics.Count > 0) continue;
+                RenderGraph graph = DslCompiler.Compile(c.src, reg);
+                JsonValue speedObj = graph.Passes[0].Uniforms["speed"].Object;
+                Check(speedObj != null && speedObj.Get("type")?.AsString == c.kind,
+                    c.name + " produces " + c.kind);
+                if (speedObj != null)
+                {
+                    JsonValue fieldVal = speedObj.Get(c.field);
+                    Check(fieldVal != null && fieldVal.Kind == JsonKind.Number && Math.Abs(fieldVal.AsNumber - c.expected) <= 1e-12,
+                        c.name + " " + c.field + " expected " + c.expected + " got " +
+                        (fieldVal != null && fieldVal.Kind == JsonKind.Number ? fieldVal.AsNumber.ToString() : "non-number"));
+                    if (c.extraField != null && c.extraExpected.HasValue)
+                        CheckApprox(speedObj.Get(c.extraField).AsNumber, c.extraExpected.Value, 1e-12, c.name + " " + c.extraField);
+                    if (c.nestedOscType.HasValue)
+                        CheckApprox(speedObj.Get("speed").Get("oscType").AsNumber, c.nestedOscType.Value, 1e-12, c.name + " nested speed oscType");
+                }
+            }
+
+            // Read-before-let still emits S003 on non-enum fields and non-enum variables in enum slots.
+            foreach (var bad in new[]
+            {
+                ("read-before-let S003 on osc(type: sine, speed: sine)",
+                    "search synth\nnoise(speed: osc(type: sine, speed: sine)).write(o0)\nlet sine = 3\nrender(o0)\n"),
+                ("read-before-let S003 on non-enum osc(type: k)",
+                    "search synth\nnoise(speed: osc(type: k)).write(o0)\nlet k = 2\nrender(o0)\n"),
+            })
+            {
+                var validated = Validator.Validate(Parser.Parse(Lexer.Lex(bad.Item2), reg), reg);
+                Check(validated.Diagnostics.Exists(d => d.Code == "S003"), bad.Item1);
+            }
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)

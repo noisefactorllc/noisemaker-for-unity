@@ -624,6 +624,41 @@ namespace Noisemaker.Hlsl.Compiler
                 }
                 return;
             }
+            if (node is OscillatorNode osc)
+            {
+                if (!IsStdEnumChoice(osc.OscType, "oscKind")) ReportReadsBeforeLet(osc.OscType);
+                ReportReadsBeforeLet(osc.Min);
+                ReportReadsBeforeLet(osc.Max);
+                ReportReadsBeforeLet(osc.Speed);
+                ReportReadsBeforeLet(osc.Offset);
+                ReportReadsBeforeLet(osc.Seed);
+                return;
+            }
+            if (node is MidiNode midi)
+            {
+                ReportReadsBeforeLet(midi.Channel);
+                if (!IsStdEnumChoice(midi.Mode, "midiMode")) ReportReadsBeforeLet(midi.Mode);
+                ReportReadsBeforeLet(midi.Min);
+                ReportReadsBeforeLet(midi.Max);
+                ReportReadsBeforeLet(midi.Sensitivity);
+                ReportReadsBeforeLet(midi.Name);
+                ReportReadsBeforeLet(midi.Id);
+                ReportReadsBeforeLet(midi.Cc);
+                ReportReadsBeforeLet(midi.Nrpn);
+                if (!IsStdEnumChoice(midi.Zone, "midiZone")) ReportReadsBeforeLet(midi.Zone);
+                ReportReadsBeforeLet(midi.Members);
+                return;
+            }
+            if (node is AudioNode audio)
+            {
+                if (!IsStdEnumChoice(audio.Band, "audioBand")) ReportReadsBeforeLet(audio.Band);
+                ReportReadsBeforeLet(audio.Min);
+                ReportReadsBeforeLet(audio.Max);
+                ReportReadsBeforeLet(audio.Channel);
+                ReportReadsBeforeLet(audio.Name);
+                ReportReadsBeforeLet(audio.Id);
+                return;
+            }
             foreach (Node child in ChildNodes(node)) ReportReadsBeforeLet(child);
         }
 
@@ -680,6 +715,31 @@ namespace Noisemaker.Hlsl.Compiler
                 if (!node.Children.TryGet(path[i], out node)) return null;
             }
             return (node != null && node.HasValue) ? (double?)node.Value : null;
+        }
+
+        private static double? ResolveStdEnumNumber(string enumName, string memberName)
+        {
+            if (string.IsNullOrEmpty(enumName) || string.IsNullOrEmpty(memberName)) return null;
+            if (!Enums.Std.TryGet(enumName, out EnumNode head) || head == null || head.HasValue) return null;
+            if (!head.Children.TryGet(memberName, out EnumNode leaf) || leaf == null || !leaf.HasValue) return null;
+            return leaf.Value;
+        }
+
+        private static bool StdEnumHasValue(string enumName, double value)
+        {
+            if (string.IsNullOrEmpty(enumName)) return false;
+            if (!Enums.Std.TryGet(enumName, out EnumNode head) || head == null || head.HasValue) return false;
+            foreach (string key in head.Children.Keys)
+            {
+                if (head.Children.TryGet(key, out EnumNode leaf) && leaf != null && leaf.HasValue && leaf.Value == value)
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool IsStdEnumChoice(Node node, string enumName)
+        {
+            return node is IdentNode ident && ResolveStdEnumNumber(enumName, ident.Name).HasValue;
         }
 
         private bool IsOwnChoice(ParamDef def, string name)
@@ -829,7 +889,8 @@ namespace Noisemaker.Hlsl.Compiler
             }
             if (node is OscillatorNode osc)
             {
-                osc.OscType = Substitute(osc.OscType, resolving);
+                if (!IsStdEnumChoice(osc.OscType, "oscKind"))
+                    osc.OscType = Substitute(osc.OscType, resolving);
                 osc.Min = Substitute(osc.Min, resolving);
                 osc.Max = Substitute(osc.Max, resolving);
                 osc.Speed = Substitute(osc.Speed, resolving);
@@ -840,7 +901,8 @@ namespace Noisemaker.Hlsl.Compiler
             if (node is MidiNode midi)
             {
                 midi.Channel = Substitute(midi.Channel, resolving);
-                midi.Mode = Substitute(midi.Mode, resolving);
+                if (!IsStdEnumChoice(midi.Mode, "midiMode"))
+                    midi.Mode = Substitute(midi.Mode, resolving);
                 midi.Min = Substitute(midi.Min, resolving);
                 midi.Max = Substitute(midi.Max, resolving);
                 midi.Sensitivity = Substitute(midi.Sensitivity, resolving);
@@ -848,14 +910,16 @@ namespace Noisemaker.Hlsl.Compiler
                 midi.Id = Substitute(midi.Id, resolving);
                 midi.Cc = Substitute(midi.Cc, resolving);
                 midi.Nrpn = Substitute(midi.Nrpn, resolving);
-                midi.Zone = Substitute(midi.Zone, resolving);
+                if (!IsStdEnumChoice(midi.Zone, "midiZone"))
+                    midi.Zone = Substitute(midi.Zone, resolving);
                 midi.Members = Substitute(midi.Members, resolving);
 
                 return midi;
             }
             if (node is AudioNode audio)
             {
-                audio.Band = Substitute(audio.Band, resolving);
+                if (!IsStdEnumChoice(audio.Band, "audioBand"))
+                    audio.Band = Substitute(audio.Band, resolving);
                 audio.Min = Substitute(audio.Min, resolving);
                 audio.Max = Substitute(audio.Max, resolving);
                 audio.Channel = Substitute(audio.Channel, resolving);
@@ -1941,9 +2005,20 @@ namespace Noisemaker.Hlsl.Compiler
         {
             double? resolved = null;
             if (node is NumberNode number) resolved = number.Value;
-            else if (node is MemberNode member) resolved = ResolveEnumNumber(member.Path);
+            else if (node is MemberNode member)
+            {
+                if (member.Path != null && member.Path.Count == 2)
+                {
+                    if (member.Path[0] == enumName)
+                        resolved = ResolveStdEnumNumber(enumName, member.Path[1]);
+                    else if (ResolveStdEnumNumber(member.Path[0], member.Path[1]) is double stdVal &&
+                        StdEnumHasValue(enumName, stdVal))
+                        resolved = stdVal;
+                }
+                if (!resolved.HasValue) resolved = ResolveEnumNumber(member.Path);
+            }
             else if (node is IdentNode ident)
-                resolved = ResolveEnumNumber(new List<string> { enumName, ident.Name });
+                resolved = ResolveStdEnumNumber(enumName, ident.Name);
 
             if (resolved.HasValue && resolved.Value >= min && resolved.Value <= max &&
                 resolved.Value == Math.Floor(resolved.Value))
