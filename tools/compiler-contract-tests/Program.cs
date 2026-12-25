@@ -65,6 +65,7 @@ namespace CompilerContractTests
             TestBareOscKindPositional();
             TestOscNoise2d();
             TestLetDoesNotShadowAutomationEnums();
+            TestLetChainBindingsWithoutS006();
             TestContracts2x();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
@@ -4183,6 +4184,86 @@ namespace CompilerContractTests
             {
                 var validated = Validator.Validate(Parser.Parse(Lexer.Lex(bad.Item2), reg), reg);
                 Check(validated.Diagnostics.Exists(d => d.Code == "S003"), bad.Item1);
+            }
+        }
+
+        private static void TestLetChainBindingsWithoutS006()
+        {
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+
+            // Unused and used generator+effect chains in let bindings compile without bogus S006,
+            // and keep seeded draw keys (seed 5 -> noise seed 57) matching the pinned authority.
+            var okCases = new (string name, string src, int expectedNoisePasses, double? expectedSeed)[]
+            {
+                ("unused let generator+effect chain",
+                    "search synth, filter\nlet v = noise().blur()\nsolid().write(o0)\nrender(o0)\n",
+                    0, null),
+                ("used let chain in named surface arg",
+                    "search synth, filter, mixer\nseed 5\nlet v = noise().blur()\nsolid().blendMode(blendTex: v).write(o0)\nrender(o0)\n",
+                    1, 57),
+                ("used let chain in positional surface arg",
+                    "search synth, filter, mixer\nseed 5\nlet v = noise().blur()\nsolid().blendMode(v).write(o0)\nrender(o0)\n",
+                    1, 57),
+                ("used let chain twice keeps identical let-scoped seed",
+                    "search synth, filter, mixer\nseed 5\nlet v = noise().blur()\nsolid().blendMode(blendTex: v).write(o1)\nsolid().blendMode(blendTex: v).write(o0)\nrender(o0)\n",
+                    2, 57),
+                ("multi-step let chain noise().invert().blur()",
+                    "search synth, filter, mixer\nseed 5\nlet v = noise().invert().blur()\nsolid().blendMode(blendTex: v).write(o0)\nrender(o0)\n",
+                    1, 57),
+                ("aliased let chain keeps original let-scoped seed",
+                    "search synth, filter, mixer\nseed 5\nlet v = noise().blur()\nlet w = v\nsolid().blendMode(blendTex: w).write(o0)\nrender(o0)\n",
+                    1, 57),
+                ("let chain calling earlier partial a().blur()",
+                    "search synth, filter, mixer\nseed 5\nlet a = noise()\nlet b = a().blur()\nsolid().blendMode(blendTex: b).write(o0)\nrender(o0)\n",
+                    1, null),
+                ("let chain with _id used once compiles",
+                    "search synth, filter, mixer\nlet v = noise(_id: \"n\").blur()\nsolid().blendMode(blendTex: v).write(o0)\nrender(o0)\n",
+                    1, 1),
+            };
+
+            foreach (var c in okCases)
+            {
+                var validated = Validator.Validate(Parser.Parse(Lexer.Lex(c.src), reg), reg);
+                Check(validated.Diagnostics.Count == 0,
+                    c.name + " validates without diagnostics (got " +
+                    (validated.Diagnostics.Count > 0 ? validated.Diagnostics[0].Code + ":" + validated.Diagnostics[0].Message : "0") + ")");
+                if (validated.Diagnostics.Count > 0) continue;
+
+                RenderGraph graph = DslCompiler.Compile(c.src, reg);
+                var noisePasses = graph.Passes.FindAll(p => p.EffectKey == "synth.noise");
+                Check(noisePasses.Count == c.expectedNoisePasses,
+                    c.name + " noise pass count expected " + c.expectedNoisePasses + " got " + noisePasses.Count);
+                if (c.expectedSeed.HasValue)
+                {
+                    foreach (Pass np in noisePasses)
+                    {
+                        Check(np.Uniforms.TryGetValue("seed", out UniformValue uv)
+                            && Math.Abs(uv.Number - c.expectedSeed.Value) <= 1e-12,
+                            c.name + " noise seed expected " + c.expectedSeed.Value + " got " +
+                            (np.Uniforms.ContainsKey("seed") ? np.Uniforms["seed"].Number.ToString() : "missing"));
+                    }
+                }
+            }
+
+            // Reusing a let chain that carries _id still raises S011.
+            var reuseId = Validator.Validate(Parser.Parse(Lexer.Lex(
+                "search synth, filter, mixer\nlet v = noise(_id: \"n\").blur()\nsolid().blendMode(blendTex: v).write(o1)\nsolid().blendMode(blendTex: v).write(o0)\nrender(o0)\n"), reg), reg);
+            Check(reuseId.Diagnostics.Exists(d => d.Code == "S011"),
+                "reused let chain with _id still emits S011");
+
+            // Top-level starter chains missing write() still emit S006 (and S001).
+            foreach (var bad in new[]
+            {
+                ("top-level generator+effect chain missing write() emits S006",
+                    "search synth, filter\nnoise().blur()\nrender(o0)\n"),
+                ("top-level single generator missing write() emits S006",
+                    "search synth\nnoise()\nrender(o0)\n"),
+            })
+            {
+                var validated = Validator.Validate(Parser.Parse(Lexer.Lex(bad.Item2), reg), reg);
+                Check(validated.Diagnostics.Exists(d => d.Code == "S006"), bad.Item1);
+                Check(validated.Diagnostics.Exists(d => d.Code == "S001"), bad.Item1 + " (plus S001)");
             }
         }
 

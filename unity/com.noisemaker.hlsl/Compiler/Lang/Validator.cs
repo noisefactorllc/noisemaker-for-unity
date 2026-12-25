@@ -578,11 +578,6 @@ namespace Noisemaker.Hlsl.Compiler
             Node cloned = Clone(v.Expr);
             MarkLetIds(cloned);
             Node expr = Substitute(cloned, new List<string> { v.Name });
-            if (expr != null && IsStarterChain(expr))
-            {
-                Node head = FirstChainCall(expr);
-                if (head != null) PushDiag("S006", head);
-            }
             if (expr == null || (expr is IdentNode idn && (idn.Name == "null" || idn.Name == "undefined")))
             {
                 PushDiag("S004", v);
