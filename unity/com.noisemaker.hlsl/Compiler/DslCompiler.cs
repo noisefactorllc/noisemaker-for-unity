@@ -320,8 +320,118 @@ namespace Noisemaker.Hlsl.Compiler
             }
             sb.Append('}');
 
+            if (g.Camera != null)
+            {
+                sb.Append(','); WriteKey(sb, "camera"); WriteCamera(sb, g.Camera);
+            }
+
             sb.Append('}');
             return sb.ToString();
+        }
+
+        private static void WriteCamera(StringBuilder sb, ProgramCameraSpec cam)
+        {
+            sb.Append('{');
+            WriteString(sb, "source", "statement"); sb.Append(',');
+            WriteKey(sb, "fields"); sb.Append('{');
+            for (int f = 0; f < CameraFieldNames.Length; f++)
+            {
+                if (f > 0) sb.Append(',');
+                string name = CameraFieldNames[f];
+                WriteKey(sb, name);
+                cam.Bindings.TryGetValue(name, out JsonValue[] bindings);
+                if (name == "pos" || name == "target" || name == "up")
+                {
+                    double[] vec = name == "pos" ? cam.Pos : name == "target" ? cam.Target : cam.Up;
+                    sb.Append('[');
+                    for (int i = 0; i < 3; i++)
+                    {
+                        if (i > 0) sb.Append(',');
+                        if (bindings != null && i < bindings.Length && bindings[i] != null)
+                            WriteCameraAutomationValue(sb, bindings[i]);
+                        else
+                            sb.Append(JsNum(vec != null && i < vec.Length ? vec[i] : 0.0));
+                    }
+                    sb.Append(']');
+                }
+                else if (bindings != null && bindings.Length > 0 && bindings[0] != null)
+                {
+                    WriteCameraAutomationValue(sb, bindings[0]);
+                }
+                else
+                {
+                    double scalar = name == "fov" ? cam.Fov
+                        : name == "height" ? cam.Height
+                        : name == "near" ? cam.Near
+                        : cam.Far;
+                    sb.Append(JsNum(scalar));
+                }
+            }
+            sb.Append('}'); sb.Append(',');
+            WriteKey(sb, "bound"); sb.Append('[');
+            bool firstBound = true;
+            foreach (string name in CameraFieldNames)
+            {
+                if (!HasCameraBinding(cam, name)) continue;
+                if (!firstBound) sb.Append(',');
+                firstBound = false;
+                WriteJsonString(sb, name);
+            }
+            sb.Append("]}");
+        }
+
+        private static bool HasCameraBinding(ProgramCameraSpec cam, string name)
+        {
+            if (!cam.Bindings.TryGetValue(name, out JsonValue[] arr) || arr == null) return false;
+            for (int i = 0; i < arr.Length; i++)
+                if (arr[i] != null) return true;
+            return false;
+        }
+
+        private static void WriteCameraAutomationValue(StringBuilder sb, JsonValue value)
+        {
+            if (value == null || value.Kind == JsonKind.Null)
+            {
+                sb.Append("null");
+                return;
+            }
+            switch (value.Kind)
+            {
+                case JsonKind.Bool:
+                    sb.Append(value.AsBool ? "true" : "false");
+                    break;
+                case JsonKind.Number:
+                    sb.Append(JsNum(value.AsNumber));
+                    break;
+                case JsonKind.String:
+                    WriteJsonString(sb, value.AsString);
+                    break;
+                case JsonKind.Array:
+                    sb.Append('[');
+                    for (int i = 0; i < value.AsArray.Count; i++)
+                    {
+                        if (i > 0) sb.Append(',');
+                        WriteCameraAutomationValue(sb, value.AsArray[i]);
+                    }
+                    sb.Append(']');
+                    break;
+                case JsonKind.Object:
+                    sb.Append('{');
+                    bool first = true;
+                    foreach (var kv in value.AsObject)
+                    {
+                        if (kv.Key == "_ast" || kv.Key == "_varRef") continue;
+                        if (kv.Key == "_invalid" && kv.Value != null &&
+                            kv.Value.Kind == JsonKind.Bool && !kv.Value.AsBool)
+                            continue;
+                        if (!first) sb.Append(',');
+                        first = false;
+                        WriteKey(sb, kv.Key);
+                        WriteCameraAutomationValue(sb, kv.Value);
+                    }
+                    sb.Append('}');
+                    break;
+            }
         }
 
         private static void WritePass(StringBuilder sb, Pass p)
@@ -452,6 +562,17 @@ namespace Noisemaker.Hlsl.Compiler
                     if (!firstField) sb.Append(','); firstField = false;
                     WriteKey(sb, "skipIf"); WriteConditionList(sb, p.Conditions.SkipIf);
                 }
+                sb.Append('}');
+            }
+            if (p.ViewportX != null || p.ViewportY != null ||
+                p.ViewportWidth != null || p.ViewportHeight != null)
+            {
+                sb.Append(','); WriteKey(sb, "viewport"); sb.Append('{');
+                bool firstVp = true;
+                if (p.ViewportX != null) { WriteKey(sb, "x"); WriteDim(sb, p.ViewportX); firstVp = false; }
+                if (p.ViewportY != null) { if (!firstVp) sb.Append(','); WriteKey(sb, "y"); WriteDim(sb, p.ViewportY); firstVp = false; }
+                if (p.ViewportWidth != null) { if (!firstVp) sb.Append(','); WriteKey(sb, "width"); WriteDim(sb, p.ViewportWidth); firstVp = false; }
+                if (p.ViewportHeight != null) { if (!firstVp) sb.Append(','); WriteKey(sb, "height"); WriteDim(sb, p.ViewportHeight); }
                 sb.Append('}');
             }
             // Always emit (null when absent) to match the reference normalized graph,

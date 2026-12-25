@@ -25,7 +25,15 @@ loader never has to re-derive them from program-id string encodings.
   // programs: optional, raw reference program specs (glsl/wgsl/uniformLayout/defines).
   // The HLSL loader does NOT need shader source from here — it resolves a Unity
   // Shader by (namespace, func) and pass name. Kept for traceability / golden diff.
-  "programs": { "node_0_noise": { "uniformLayout": { /*...*/ }, "defines": {} } }
+  "programs": { "node_0_noise": { "uniformLayout": { /*...*/ }, "defines": {} } },
+
+  // camera: optional, emitted when the program declares a camera(...) statement.
+  // Each field is a literal number / 3-number array or an Oscillator/Midi/Audio descriptor.
+  "camera": {
+    "source": "statement",
+    "fields": { "pos": [0, 0, 5], "target": [0, 0, 0], "up": [0, 1, 0], "fov": 60, "height": 2, "near": 0.1, "far": 1000 },
+    "bound": []
+  }
 }
 ```
 
@@ -56,6 +64,7 @@ loader never has to re-derive them from program-id string encodings.
   "blend": true,                   // additive deposit -> Blend One One
   "repeat": "iterations",          // int or uniform-name: run pass N times/frame
   "clear": null,
+  "viewport": { "width": { "param": "volumeSize_chain_0", "default": 64 }, "height": { "param": "volumeSize_chain_0", "power": 2, "default": 4096 } },
 
   // --- metadata ---
   "effectKey": "noise",
@@ -89,15 +98,17 @@ and no content preservation (no shipped effect definition authors these yet).
 
 Pass fields: `expand()` copies `name`, `type`, `clear`,
 `viewport`, and `samplerTypes` verbatim onto every expanded pass. Of these,
-only `clear` is part of the normalized graph — emitted after `repeat` (before
-`conditions`/metadata) exactly when authored, including an explicit `null`;
-`name`/`type`/`viewport`/`samplerTypes` stay runtime-model-only so unchanged
-graphs remain byte-stable with the oracle (`normalizePass` carries only
-`clear`). The viewport grammar accepts `x`/`y` offsets (default 0) and
-`w`/`h` (read as `spec.w ?? spec.width`, `spec.h ?? spec.height`) with the
-same `Dim` forms as texture sizes; the runtime resolves the box per draw from
-the pass uniforms (the analog of the reference's per-frame `viewportResolved`
-cache) and a fully numeric box passes through unchanged. `name`/`type` remain
+`clear` and `viewport` are part of the normalized graph — `clear` is emitted
+after `repeat` (before `conditions`) whenever authored (including an explicit
+`null`), and `viewport` is emitted after `conditions` (before `effectKey`) in
+canonical `x`/`y`/`width`/`height` order whenever any component is present,
+with param/screenDivide dims scoped through `scopedParams`; `name`/`type`/
+`samplerTypes` stay runtime-model-only. The viewport grammar accepts `x`/`y`
+offsets (default 0) and `w`/`h` (read as `spec.w ?? spec.width`,
+`spec.h ?? spec.height`) with the same `Dim` forms as texture sizes; the
+runtime resolves the box per draw from the pass uniforms (the analog of the
+reference's per-frame `viewportResolved` cache) and a fully numeric box passes
+through unchanged. `name`/`type` remain
 queryable labels with no backend consumer (shader-kind dispatch stays
 source-derived); `clear` drives the render-target clear (the Unity analog of
 the reference WebGPU loadOp); `samplerTypes` selects per-binding samplers in

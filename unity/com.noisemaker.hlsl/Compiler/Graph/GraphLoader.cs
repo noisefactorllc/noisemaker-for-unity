@@ -69,7 +69,91 @@ namespace Noisemaker.Hlsl.Compiler.Graph
                     g.Programs.Add(kv.Key, ParseProgram(kv.Value));
             }
 
+            // camera: optional ProgramCameraSpec ({ source?, fields: { ... }, bound? })
+            JsonValue camera = root.Get("camera");
+            if (camera != null && camera.Kind != JsonKind.Null)
+                g.Camera = ParseCamera(camera);
+
             return g;
+        }
+
+        private static ProgramCameraSpec ParseCamera(JsonValue camera)
+        {
+            if (camera.Kind != JsonKind.Object)
+                throw new FormatException("camera must be a JSON object");
+
+            if (camera.Has("source"))
+            {
+                JsonValue src = camera.Get("source");
+                if (src != null && src.Kind != JsonKind.Null && src.Kind != JsonKind.String)
+                    throw new FormatException("camera.source must be a string");
+            }
+            if (camera.Has("bound"))
+            {
+                JsonValue bound = camera.Get("bound");
+                if (bound != null && bound.Kind != JsonKind.Null && bound.Kind != JsonKind.Array)
+                    throw new FormatException("camera.bound must be an array");
+            }
+
+            JsonValue fields = camera.Get("fields");
+            if (fields == null || fields.Kind != JsonKind.Object)
+                throw new FormatException("camera.fields must be a JSON object");
+
+            var spec = new ProgramCameraSpec();
+            ParseCameraVec3(fields, "pos", spec.Pos, spec);
+            ParseCameraVec3(fields, "target", spec.Target, spec);
+            ParseCameraVec3(fields, "up", spec.Up, spec);
+            spec.Fov = ParseCameraScalar(fields, "fov", spec.Fov, spec);
+            spec.Height = ParseCameraScalar(fields, "height", spec.Height, spec);
+            spec.Near = ParseCameraScalar(fields, "near", spec.Near, spec);
+            spec.Far = ParseCameraScalar(fields, "far", spec.Far, spec);
+            return spec;
+        }
+
+        private static void ParseCameraVec3(JsonValue fields, string name, double[] target, ProgramCameraSpec spec)
+        {
+            if (!fields.Has(name)) return;
+            JsonValue v = fields.Get(name);
+            if (v == null || v.Kind != JsonKind.Array || v.AsArray.Count != 3)
+                throw new FormatException("camera.fields." + name + " must be a 3-element array");
+
+            JsonValue[] bindings = null;
+            for (int i = 0; i < 3; i++)
+            {
+                JsonValue elem = v.AsArray[i];
+                if (elem.Kind == JsonKind.Number && double.IsFinite(elem.AsNumber))
+                    target[i] = elem.AsNumber;
+                else if (IsAutomationDescriptor(elem))
+                {
+                    bindings ??= new JsonValue[3];
+                    bindings[i] = elem;
+                }
+                else
+                    throw new FormatException("camera.fields." + name + "[" + i + "] must be a finite number or animation descriptor");
+            }
+            if (bindings != null) spec.Bindings[name] = bindings;
+        }
+
+        private static double ParseCameraScalar(JsonValue fields, string name, double fallback, ProgramCameraSpec spec)
+        {
+            if (!fields.Has(name)) return fallback;
+            JsonValue v = fields.Get(name);
+            if (v != null && v.Kind == JsonKind.Number && double.IsFinite(v.AsNumber))
+                return v.AsNumber;
+            if (IsAutomationDescriptor(v))
+            {
+                spec.Bindings[name] = new[] { v };
+                return fallback;
+            }
+            throw new FormatException("camera.fields." + name + " must be a finite number or animation descriptor");
+        }
+
+        private static bool IsAutomationDescriptor(JsonValue v)
+        {
+            if (v == null || v.Kind != JsonKind.Object) return false;
+            JsonValue t = v.Get("type");
+            if (t == null || t.Kind != JsonKind.String) return false;
+            return t.AsString == "Oscillator" || t.AsString == "Midi" || t.AsString == "Audio";
         }
 
         // ---- Pass ----------------------------------------------------------

@@ -255,6 +255,34 @@ function definesForPass (pass, programs) {
   return out
 }
 
+function scopeViewportDim (dim, scopedParams) {
+  if (dim === null || dim === undefined) return dim
+  if (typeof dim === 'object' && !Array.isArray(dim)) {
+    if (typeof dim.param === 'string' && scopedParams && Object.hasOwn(scopedParams, dim.param)) {
+      return { ...dim, param: scopedParams[dim.param] }
+    }
+    if (typeof dim.screenDivide === 'string' && scopedParams && Object.hasOwn(scopedParams, dim.screenDivide)) {
+      return { ...dim, screenDivide: scopedParams[dim.screenDivide] }
+    }
+    return { ...dim }
+  }
+  return dim
+}
+
+function normalizeViewport (viewport, scopedParams) {
+  if (!viewport || typeof viewport !== 'object' || Array.isArray(viewport)) return undefined
+  const vx = viewport.x
+  const vy = viewport.y
+  const vw = viewport.w ?? viewport.width
+  const vh = viewport.h ?? viewport.height
+  const out = {}
+  if (vx !== undefined && vx !== null) out.x = scopeViewportDim(vx, scopedParams)
+  if (vy !== undefined && vy !== null) out.y = scopeViewportDim(vy, scopedParams)
+  if (vw !== undefined && vw !== null) out.width = scopeViewportDim(vw, scopedParams)
+  if (vh !== undefined && vh !== null) out.height = scopeViewportDim(vh, scopedParams)
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
 function normalizePass (pass, programs, defineMap) {
   const isBlit = pass.type === 'blit' || pass.program === 'blit' ||
     (pass.effectFunc === 'blit')
@@ -301,6 +329,10 @@ function normalizePass (pass, programs, defineMap) {
   // pass object, and shouldSkipPass actually gates on it. This exporter is the
   // GOLDEN oracle, so it must carry the reference's own conditions through exactly.
   if (!isBlit && pass.conditions !== undefined) out.conditions = pass.conditions
+  if (!isBlit && pass.viewport !== undefined && pass.viewport !== null) {
+    const viewport = normalizeViewport(pass.viewport, pass.scopedParams)
+    if (viewport) out.viewport = viewport
+  }
 
   // Metadata.
   out.effectKey = pass.effectKey ?? null
@@ -328,7 +360,7 @@ function normalizePrograms (programs) {
 
 export function normalizeGraph (graph, defineMap) {
   const programs = graph.programs || {}
-  return {
+  const out = {
     id: graph.id,
     source: graph.source,
     renderSurface: graph.renderSurface ?? null,
@@ -337,6 +369,10 @@ export function normalizeGraph (graph, defineMap) {
     textures: mapToObject(graph.textures),
     programs: normalizePrograms(programs)
   }
+  if (graph.camera && graph.camera.source !== 'default') {
+    out.camera = graph.camera
+  }
+  return out
 }
 
 export async function exportGraph (dsl) {

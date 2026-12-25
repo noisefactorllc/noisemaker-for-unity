@@ -2308,15 +2308,20 @@ namespace CompilerContractTests
                 "GAP-005 viewport w beats width/height aliases");
             Check(p.ViewportHeight != null && p.ViewportHeight.Kind == DimKind.Number && p.ViewportHeight.Number == 128,
                 "GAP-005 viewport height alias resolves");
-            // Normalized graph: export-graph normalizePass carries clear (when present)
-            // but not name/type/viewport/samplerTypes — the C# writer must match.
+            // Normalized graph: export-graph normalizePass carries clear and viewport
+            // (when present) but not name/type/samplerTypes — the C# writer must match.
             string json = DslCompiler.ToNormalizedJson(g);
             Check(json.Contains("\"clear\":false"), "GAP-005 normalized graph emits authored clear");
             Check(json.IndexOf("\"clear\":false") < json.IndexOf("\"effectKey\""),
                 "GAP-005 clear emitted before the metadata block (oracle key order)");
-            Check(!json.Contains("\"samplerTypes\"") && !json.Contains("\"viewport\"") &&
+            Check(json.Contains("\"viewport\":{\"x\":16,\"y\":32,\"width\":64,\"height\":128}"),
+                "GAP-057 normalized graph emits authored viewport in canonical x/y/width/height order");
+            Check(json.IndexOf("\"viewport\":") > json.IndexOf("\"clear\":false") &&
+                  json.IndexOf("\"viewport\":") < json.IndexOf("\"effectKey\""),
+                "GAP-057 viewport emitted after clear/conditions and before effectKey");
+            Check(!json.Contains("\"samplerTypes\"") &&
                   !json.Contains("\"declaredType\"") && !json.Contains("\"passName\""),
-                "GAP-005 normalized graph stays schema-stable for labels/viewport/samplerTypes");
+                "GAP-005 normalized graph stays schema-stable for labels/samplerTypes");
 
             // Authored `clear: null` round-trips as a present-but-null key.
             reg.Register(JsonValue.Parse(
@@ -3660,6 +3665,185 @@ namespace CompilerContractTests
                 foreach (string v in p.Outputs.Values)
                     if (v != null && v.StartsWith("global_flow_base_color_", StringComparison.Ordinal)) flowBase1x.Add(v);
             Check(flowBase1x.Count == 1, "shaders 1 preserves legacy particle-pipeline sharing of global_flow_base_color");
+
+            // 13. GAP-057: program camera and pass.viewport normalized JSON & GraphLoader round-trip.
+            {
+                // Absent camera: omitted from normalized JSON and loads as null.
+                RenderGraph noCamLive = DslCompiler.Compile("search synth\nnoise().write(o0)\nrender(o0)\n", baseBundledReg);
+                string noCamJson = DslCompiler.ToNormalizedJson(noCamLive);
+                Check(noCamLive.Camera == null, "GAP-057 absent camera compiles to null");
+                Check(!noCamJson.Contains("\"camera\":"), "GAP-057 absent camera omitted from normalized JSON");
+                RenderGraph noCamLoaded = GraphLoader.FromJson(noCamJson);
+                Check(noCamLoaded.Camera == null, "GAP-057 absent camera loads as null");
+
+                // Bare camera(): source statement with defaults, round-trips cleanly.
+                RenderGraph bareCamLive = DslCompiler.Compile("search synth\ncamera()\nnoise().write(o0)\nrender(o0)\n", baseBundledReg);
+                string bareCamJson = DslCompiler.ToNormalizedJson(bareCamLive);
+                Check(bareCamJson.Contains("\"camera\":{\"source\":\"statement\","), "GAP-057 bare camera() serialized with source=statement");
+                RenderGraph bareCamLoaded = GraphLoader.FromJson(bareCamJson);
+                Check(bareCamLoaded.Camera != null && bareCamLoaded.Camera.Pos[2] == 5.0 && bareCamLoaded.Camera.Fov == 60.0 && bareCamLoaded.Camera.Bound.Count == 0,
+                    "GAP-057 bare camera() round-trips defaults");
+                Check(DslCompiler.ToNormalizedJson(bareCamLoaded) == bareCamJson, "GAP-057 bare camera() re-serialization is byte-identical");
+
+                // Literal camera(...): all 7 fields round-trip identically.
+                RenderGraph litCamLive = DslCompiler.Compile(
+                    "search synth\ncamera(pos: [1, 2, 3], target: [-1, 0.5, 0], up: [0, 0, 1], fov: 35, height: 4.5, near: 0.25, far: 250)\nnoise().write(o0)\nrender(o0)\n",
+                    baseBundledReg);
+                string litCamJson = DslCompiler.ToNormalizedJson(litCamLive);
+                RenderGraph litCamLoaded = GraphLoader.FromJson(litCamJson);
+                Check(litCamLoaded.Camera != null, "GAP-057 literal camera loaded");
+                Check(litCamLoaded.Camera.Pos[0] == 1 && litCamLoaded.Camera.Pos[1] == 2 && litCamLoaded.Camera.Pos[2] == 3,
+                    "GAP-057 literal camera pos round-trips");
+                Check(litCamLoaded.Camera.Target[0] == -1 && litCamLoaded.Camera.Target[1] == 0.5 && litCamLoaded.Camera.Target[2] == 0,
+                    "GAP-057 literal camera target round-trips");
+                Check(litCamLoaded.Camera.Up[0] == 0 && litCamLoaded.Camera.Up[1] == 0 && litCamLoaded.Camera.Up[2] == 1,
+                    "GAP-057 literal camera up round-trips");
+                Check(litCamLoaded.Camera.Fov == 35 && litCamLoaded.Camera.Height == 4.5 &&
+                      litCamLoaded.Camera.Near == 0.25 && litCamLoaded.Camera.Far == 250,
+                    "GAP-057 literal camera scalar fields round-trip");
+                Check(litCamLoaded.Camera.Bound.Count == 0, "GAP-057 literal camera has empty bound list");
+                Check(DslCompiler.ToNormalizedJson(litCamLoaded) == litCamJson, "GAP-057 literal camera re-serialization is byte-identical");
+
+                // Bound camera(...): osc(), midi(), audio() scalar and per-component vec3 bindings.
+                RenderGraph boundCamLive = DslCompiler.Compile(
+                    "search synth\n" +
+                    "camera(pos: [osc(type: saw, min: 0.2, max: 0.8, speed: 2, offset: 0.25, seed: 3), 1, 5], " +
+                    "fov: midi(2, mode: cc, cc: 7, min: 0.1, max: 0.9, sensitivity: 1.5, name: \"k\", id: \"i\"), " +
+                    "height: audio(low, min: 0.2, max: 0.7, channel: 2, name: \"a\", id: \"b\"))\n" +
+                    "noise().write(o0)\nrender(o0)\n",
+                    baseBundledReg);
+                string boundCamJson = DslCompiler.ToNormalizedJson(boundCamLive);
+                int camIdx = boundCamJson.IndexOf("\"camera\":", StringComparison.Ordinal);
+                Check(camIdx > 0, "GAP-057 bound camera emitted in normalized JSON");
+                string camSlice = boundCamJson.Substring(camIdx);
+                Check(!camSlice.Contains("\"_ast\"") && !camSlice.Contains("\"_varRef\"") && !camSlice.Contains("\"_invalid\""),
+                    "GAP-057 camera JSON strips internal _ast/_varRef/_invalid:false metadata");
+                Check(camSlice.Contains("\"bound\":[\"pos\",\"fov\",\"height\"]"),
+                    "GAP-057 bound camera emits canonical bound field list");
+                RenderGraph boundCamLoaded = GraphLoader.FromJson(boundCamJson);
+                Check(boundCamLoaded.Camera != null, "GAP-057 bound camera loads");
+                Check(boundCamLoaded.Camera.Pos[1] == 1 && boundCamLoaded.Camera.Pos[2] == 5,
+                    "GAP-057 mixed vec3 camera preserves literal components");
+                Check(boundCamLoaded.Camera.Bindings.ContainsKey("pos") &&
+                      boundCamLoaded.Camera.Bindings["pos"][0] != null &&
+                      boundCamLoaded.Camera.Bindings["pos"][0].Get("type").AsString == "Oscillator" &&
+                      boundCamLoaded.Camera.Bindings["pos"][1] == null &&
+                      boundCamLoaded.Camera.Bindings["pos"][2] == null,
+                    "GAP-057 mixed vec3 camera restores per-component oscillator binding");
+                Check(boundCamLoaded.Camera.Bindings.ContainsKey("fov") &&
+                      boundCamLoaded.Camera.Bindings["fov"][0].Get("type").AsString == "Midi" &&
+                      boundCamLoaded.Camera.Bindings["fov"][0].Get("cc").AsNumber == 7 &&
+                      boundCamLoaded.Camera.Bindings["fov"][0].Get("name").AsString == "k",
+                    "GAP-057 scalar camera restores midi binding");
+                Check(boundCamLoaded.Camera.Bindings.ContainsKey("height") &&
+                      boundCamLoaded.Camera.Bindings["height"][0].Get("type").AsString == "Audio" &&
+                      boundCamLoaded.Camera.Bindings["height"][0].Get("channel").AsNumber == 2 &&
+                      boundCamLoaded.Camera.Bindings["height"][0].Get("id").AsString == "b",
+                    "GAP-057 scalar camera restores audio binding");
+                var camPosRange = new UniformSpec { Min = -100, Max = 100 };
+                var camFovRange = new UniformSpec { Min = 1, Max = 179 };
+                var camHeightRange = new UniformSpec { Min = 0.01, Max = 100 };
+                var midiState = new MidiState();
+                midiState.HandleMessage(new byte[] { 0xb1, 7, 64 }, "i", "k");
+                var audioState = new AudioState();
+                audioState.RegisterDevice("b", "a", 2);
+                audioState.SetChannelValues("b", 2, low: 0.6, mid: 0.3, high: 0.2, vol: 0.4);
+                CheckApprox(
+                    Automation.Evaluate(boundCamLoaded.Camera.Bindings["pos"][0], 0.35, camPosRange, midiState, audioState),
+                    Automation.Evaluate(boundCamLive.Camera.Bindings["pos"][0], 0.35, camPosRange, midiState, audioState),
+                    1e-12, "GAP-057 loaded oscillator camera binding evaluates identically to live");
+                CheckApprox(
+                    Automation.Evaluate(boundCamLoaded.Camera.Bindings["fov"][0], 0.35, camFovRange, midiState, audioState),
+                    Automation.Evaluate(boundCamLive.Camera.Bindings["fov"][0], 0.35, camFovRange, midiState, audioState),
+                    1e-12, "GAP-057 loaded midi camera binding evaluates identically to live");
+                CheckApprox(
+                    Automation.Evaluate(boundCamLoaded.Camera.Bindings["height"][0], 0.35, camHeightRange, midiState, audioState),
+                    Automation.Evaluate(boundCamLive.Camera.Bindings["height"][0], 0.35, camHeightRange, midiState, audioState),
+                    1e-12, "GAP-057 loaded audio camera binding evaluates identically to live");
+                Check(DslCompiler.ToNormalizedJson(boundCamLoaded) == boundCamJson,
+                    "GAP-057 bound camera re-serialization is byte-identical");
+
+                // Malformed camera JSON fails closed with FormatException.
+                foreach (var badCam in new[]
+                {
+                    ("non-object camera", "{\"id\":\"x\",\"passes\":[],\"allocations\":{},\"textures\":{},\"camera\":123}"),
+                    ("missing camera.fields", "{\"id\":\"x\",\"passes\":[],\"allocations\":{},\"textures\":{},\"camera\":{\"source\":\"statement\"}}"),
+                    ("non-object camera.fields", "{\"id\":\"x\",\"passes\":[],\"allocations\":{},\"textures\":{},\"camera\":{\"fields\":[]}}"),
+                    ("wrong-length camera.fields.pos", "{\"id\":\"x\",\"passes\":[],\"allocations\":{},\"textures\":{},\"camera\":{\"fields\":{\"pos\":[0,1]}}}"),
+                    ("non-descriptor object in camera.fields.fov", "{\"id\":\"x\",\"passes\":[],\"allocations\":{},\"textures\":{},\"camera\":{\"fields\":{\"fov\":{\"type\":\"Bogus\"}}}}"),
+                    ("string in camera.fields.pos", "{\"id\":\"x\",\"passes\":[],\"allocations\":{},\"textures\":{},\"camera\":{\"fields\":{\"pos\":[\"bad\",0,5]}}}"),
+                    ("non-string camera.source", "{\"id\":\"x\",\"passes\":[],\"allocations\":{},\"textures\":{},\"camera\":{\"source\":42,\"fields\":{}}}"),
+                    ("non-array camera.bound", "{\"id\":\"x\",\"passes\":[],\"allocations\":{},\"textures\":{},\"camera\":{\"fields\":{},\"bound\":\"pos\"}}")
+                })
+                {
+                    bool threwBadCam = false;
+                    try { GraphLoader.FromJson(badCam.Item2); }
+                    catch (FormatException) { threwBadCam = true; }
+                    Check(threwBadCam, "GAP-057 GraphLoader rejects " + badCam.Item1);
+                }
+
+                // synth3d / filter3d pass.viewport round-trip (chain scope + _id_ scope + TexturePoolability).
+                RenderGraph volChainLive = DslCompiler.Compile(
+                    "search synth3d, filter3d, render\nnoise3d(volumeSize: x32).palette3d().render3d().write(o0)\nrender(o0)\n",
+                    baseBundledReg);
+                string volChainJson = DslCompiler.ToNormalizedJson(volChainLive);
+                Check(volChainJson.Contains("\"viewport\":{\"width\":{\"param\":\"volumeSize_chain_0\",\"default\":64},\"height\":{\"param\":\"volumeSize_chain_0\",\"power\":2,\"default\":4096}}"),
+                    "GAP-057 synth3d/filter3d normalized JSON emits scoped pass.viewport");
+                RenderGraph volChainLoaded = GraphLoader.FromJson(volChainJson);
+                Check(volChainLoaded.Passes.Count == volChainLive.Passes.Count, "GAP-057 volume chain pass count matches");
+                for (int i = 0; i < volChainLive.Passes.Count; i++)
+                {
+                    Pass lp = volChainLive.Passes[i];
+                    Pass jp = volChainLoaded.Passes[i];
+                    Check((lp.ViewportWidth == null) == (jp.ViewportWidth == null), "GAP-057 volume pass " + i + " viewport width presence matches");
+                    Check((lp.ViewportHeight == null) == (jp.ViewportHeight == null), "GAP-057 volume pass " + i + " viewport height presence matches");
+                    if (lp.ViewportWidth != null)
+                        Check(lp.ViewportWidth.Param == jp.ViewportWidth.Param && lp.ViewportWidth.DefaultValue == jp.ViewportWidth.DefaultValue,
+                            "GAP-057 volume pass " + i + " viewport width dim matches");
+                    if (lp.ViewportHeight != null)
+                        Check(lp.ViewportHeight.Param == jp.ViewportHeight.Param && lp.ViewportHeight.Power == jp.ViewportHeight.Power && lp.ViewportHeight.DefaultValue == jp.ViewportHeight.DefaultValue,
+                            "GAP-057 volume pass " + i + " viewport height dim matches");
+                }
+                Check(DslCompiler.ToNormalizedJson(volChainLoaded) == volChainJson, "GAP-057 volume chain re-serialization is byte-identical");
+                var livePool = TexturePoolability.ComputePoolable(volChainLive);
+                var loadedPool = TexturePoolability.ComputePoolable(volChainLoaded);
+                Check(livePool.SetEquals(loadedPool), "GAP-057 TexturePoolability matches between live and GraphLoader for volume chain");
+
+                // _id_-keyed volumeSize handoff round-trips viewport param too.
+                RenderGraph volIdLive = DslCompiler.Compile(
+                    "search synth3d, filter3d, render\nnoise3d(_id: \"v\", volumeSize: x32).write3d(vol0, none)\nread3d(vol0, none).palette3d().render3d().write(o0)\nrender(o0)\n",
+                    baseBundledReg);
+                string volIdJson = DslCompiler.ToNormalizedJson(volIdLive);
+                Check(volIdJson.Contains("\"param\":\"volumeSize_id_v@synth3d.noise3d\""),
+                    "GAP-057 _id_ volume viewport emits volumeSize_id_v@synth3d.noise3d");
+                RenderGraph volIdLoaded = GraphLoader.FromJson(volIdJson);
+                Check(DslCompiler.ToNormalizedJson(volIdLoaded) == volIdJson, "GAP-057 _id_ volume chain re-serialization is byte-identical");
+                Check(TexturePoolability.ComputePoolable(volIdLive).SetEquals(TexturePoolability.ComputePoolable(volIdLoaded)),
+                    "GAP-057 TexturePoolability matches for _id_ volume chain");
+
+                // Non-clearing viewport pass refuses pooling identically before and after ToNormalizedJson -> FromJson.
+                var vpPoolGraph = new RenderGraph { Id = "vp-pool", RenderSurface = "o0" };
+                var vpPass1 = new Pass { Id = "p0", PassType = PassType.Effect, Namespace = "synth", Func = "solid", ProgName = "solid", Program = "p0", ViewportX = Dim.FromNumber(0), ViewportY = Dim.FromNumber(0), ViewportWidth = Dim.FromPercent(50), ViewportHeight = Dim.FromScreenDivide("div", 2) };
+                vpPass1.Outputs.Add("color", "a");
+                var vpPass2 = new Pass { Id = "p1", PassType = PassType.Effect, Namespace = "synth", Func = "solid", ProgName = "solid", Program = "p1" };
+                vpPass2.Inputs.Add("inputTex", "a");
+                vpPass2.Outputs.Add("color", "b");
+                vpPoolGraph.Passes.Add(vpPass1);
+                vpPoolGraph.Passes.Add(vpPass2);
+                vpPoolGraph.Textures.Add("a", new TextureSpec { Width = Dim.FromScreen(), Height = Dim.FromScreen(), Format = "rgba16f" });
+                vpPoolGraph.Textures.Add("b", new TextureSpec { Width = Dim.FromScreen(), Height = Dim.FromScreen(), Format = "rgba16f" });
+                vpPoolGraph.Allocations.Add("a", "phys_0");
+                vpPoolGraph.Allocations.Add("b", "phys_0");
+                RenderGraph vpPoolLoaded = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(vpPoolGraph));
+                Check(TexturePoolability.HasViewport(vpPoolLoaded.Passes[0]), "GAP-057 loaded viewport pass detected by TexturePoolability.HasViewport");
+                Check(vpPoolLoaded.Passes[0].ViewportWidth.Kind == DimKind.Percent && vpPoolLoaded.Passes[0].ViewportWidth.Percent == 50,
+                    "GAP-057 percent viewport dim round-trips");
+                Check(vpPoolLoaded.Passes[0].ViewportHeight.Kind == DimKind.ScreenDivide && vpPoolLoaded.Passes[0].ViewportHeight.ScreenDivide == "div",
+                    "GAP-057 screenDivide viewport dim round-trips");
+                Check(TexturePoolability.ComputePoolable(vpPoolGraph).Count == 0 &&
+                      TexturePoolability.ComputePoolable(vpPoolLoaded).Count == 0,
+                    "GAP-057 non-clearing viewport pass refuses pooling identically after round-trip");
+            }
             }
         }
 

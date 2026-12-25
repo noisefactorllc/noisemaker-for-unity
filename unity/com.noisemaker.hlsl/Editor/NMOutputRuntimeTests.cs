@@ -171,6 +171,7 @@ namespace Noisemaker.Hlsl.Editor
                 _suiteClock = System.Diagnostics.Stopwatch.StartNew();
                 _testsPassed = 0;
                 RunTest(nameof(TestVerticalProgramCameraView), TestVerticalProgramCameraView);
+                RunTest(nameof(TestPrecompiledGraphCameraAndVolumeParity), TestPrecompiledGraphCameraAndVolumeParity);
                 RunTest(nameof(TestParticleTrailSimulationClock), TestParticleTrailSimulationClock);
                 RunTest(nameof(TestConditionalSimulationWriter), TestConditionalSimulationWriter);
                 RunTest(nameof(TestResourcePlanResolvedTextures), TestResourcePlanResolvedTextures);
@@ -238,6 +239,103 @@ namespace Noisemaker.Hlsl.Editor
             {
                 pipeline.Dispose();
             }
+        }
+
+        private static void TestPrecompiledGraphCameraAndVolumeParity()
+        {
+            PreloadPackageShaders();
+            string effectsDir = System.IO.Path.GetFullPath("Packages/com.noisemaker.hlsl/Effects");
+            var registry = LoadEffectRegistry();
+
+            ulong RenderWithRenderer(string dsl, string graphJson, float normalizedTime, out int nonzeroAlpha, out RenderGraph loadedGraph)
+            {
+                var go = new GameObject("NM precompiled graph parity test");
+                go.SetActive(false);
+                try
+                {
+                    var renderer = go.AddComponent<NMRenderer>();
+                    renderer.Dsl = dsl;
+                    renderer.GraphJson = graphJson != null ? TextAssetFromJson(graphJson) : null;
+                    renderer.EffectsDirectory = dsl != null ? effectsDir : null;
+                    renderer.RenderWidth = renderer.RenderHeight = 64;
+                    renderer.Animate = false;
+                    go.SetActive(true);
+                    renderer.Rebuild();
+                    Check(renderer.Pipeline != null && renderer.Graph != null, "renderer failed to build pipeline");
+                    loadedGraph = renderer.Graph;
+                    renderer.RenderFrame(normalizedTime);
+                    return TextureFingerprint(renderer.Output, out nonzeroAlpha);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(go);
+                }
+            }
+
+            // 1. Non-default literal camera(...) program: NMRenderer.GraphJson matches NMRenderer.Dsl
+            // pixel-identically and differs from the same program with DefaultCamera.
+            const string cameraDsl =
+                "search synth, synth3d, render\n" +
+                "camera(pos: [0, 0, 2], target: [0, 0, 0], up: [0, 1, 0], fov: 35, height: 2)\n" +
+                "heightmap3d(heightTex: testPattern(pattern: gradient), colorTex: testPattern(pattern: colorBars), " +
+                "volumeSize: x32, heightScale: 0.6, baseHeight: 0.1)" +
+                ".renderLandscape3d(filtering: isosurface, viewMode: perspective, " +
+                "rotation: vec3(35.523383, 28.64789, 0), translation: vec3(0, 0.3, 0), zoom: 0.8, " +
+                "lightDirection: vec3(-0.4, 0.85, 0.6)).write(o0)\n" +
+                "render(o0)";
+            const string defaultCameraDsl =
+                "search synth, synth3d, render\n" +
+                "heightmap3d(heightTex: testPattern(pattern: gradient), colorTex: testPattern(pattern: colorBars), " +
+                "volumeSize: x32, heightScale: 0.6, baseHeight: 0.1)" +
+                ".renderLandscape3d(filtering: isosurface, viewMode: perspective, " +
+                "rotation: vec3(35.523383, 28.64789, 0), translation: vec3(0, 0.3, 0), zoom: 0.8, " +
+                "lightDirection: vec3(-0.4, 0.85, 0.6)).write(o0)\n" +
+                "render(o0)";
+            RenderGraph liveCameraGraph = Noisemaker.Hlsl.Compiler.DslCompiler.Compile(cameraDsl, registry);
+            string cameraGraphJson = Noisemaker.Hlsl.Compiler.DslCompiler.ToNormalizedJson(liveCameraGraph);
+
+            ulong dslCamFp = RenderWithRenderer(cameraDsl, null, 0.25f, out int dslCamAlpha, out _);
+            ulong jsonCamFp = RenderWithRenderer(null, cameraGraphJson, 0.25f, out int jsonCamAlpha, out RenderGraph jsonCamGraph);
+            ulong defaultCamFp = RenderWithRenderer(defaultCameraDsl, null, 0.25f, out _, out _);
+            Check(dslCamAlpha > 0 && jsonCamAlpha == dslCamAlpha, "camera program rendered empty output");
+            Check(jsonCamGraph.Camera != null && jsonCamGraph.Camera.Fov == 35.0 && jsonCamGraph.Camera.Pos[2] == 2.0,
+                "NMRenderer.GraphJson did not populate RenderGraph.Camera");
+            Check(jsonCamFp == dslCamFp, "NMRenderer.GraphJson output diverged from NMRenderer.Dsl for camera(...) program");
+            Check(jsonCamFp != defaultCamFp, "camera(...) test scene did not distinguish declared camera from DefaultCamera");
+
+            // 2. Animated bound camera(...) program: NMRenderer.GraphJson matches NMRenderer.Dsl across frames.
+            const string boundCameraDsl =
+                "search synth, synth3d, render\n" +
+                "camera(pos: [osc(min: 0.49, max: 0.51, speed: 1), 0, 2], fov: 45)\n" +
+                "heightmap3d(heightTex: testPattern(pattern: gradient), colorTex: testPattern(pattern: colorBars), " +
+                "volumeSize: x32, heightScale: 0.6, baseHeight: 0.1)" +
+                ".renderLandscape3d(filtering: isosurface, viewMode: perspective, " +
+                "rotation: vec3(35.523383, 28.64789, 0), translation: vec3(0, 0.3, 0), zoom: 0.8, " +
+                "lightDirection: vec3(-0.4, 0.85, 0.6)).write(o0)\n" +
+                "render(o0)";
+            string boundCameraJson = Noisemaker.Hlsl.Compiler.DslCompiler.ToNormalizedJson(
+                Noisemaker.Hlsl.Compiler.DslCompiler.Compile(boundCameraDsl, registry));
+            ulong dslBoundFp = RenderWithRenderer(boundCameraDsl, null, 0.25f, out int dslBoundAlpha, out _);
+            ulong jsonBoundFp = RenderWithRenderer(null, boundCameraJson, 0.25f, out int jsonBoundAlpha, out RenderGraph jsonBoundGraph);
+            Check(dslBoundAlpha > 0 && jsonBoundAlpha == dslBoundAlpha, "bound camera program rendered empty output");
+            Check(jsonBoundGraph.Camera != null && jsonBoundGraph.Camera.Bindings.ContainsKey("pos"),
+                "NMRenderer.GraphJson did not restore camera binding");
+            Check(jsonBoundFp == dslBoundFp, "NMRenderer.GraphJson diverged from NMRenderer.Dsl for bound camera(...)");
+
+            // 3. synth3d/noise3d().render3d() volume program: pass.viewport round-trips and matches live DSL.
+            const string volumeDsl =
+                "search synth3d, render\n" +
+                "noise3d(volumeSize: x32).render3d().write(o0)\n" +
+                "render(o0)";
+            RenderGraph liveVolumeGraph = Noisemaker.Hlsl.Compiler.DslCompiler.Compile(volumeDsl, registry);
+            string volumeGraphJson = Noisemaker.Hlsl.Compiler.DslCompiler.ToNormalizedJson(liveVolumeGraph);
+            ulong dslVolFp = RenderWithRenderer(volumeDsl, null, 0.25f, out int dslVolAlpha, out _);
+            ulong jsonVolFp = RenderWithRenderer(null, volumeGraphJson, 0.25f, out int jsonVolAlpha, out RenderGraph jsonVolGraph);
+            Check(dslVolAlpha > 0 && jsonVolAlpha == dslVolAlpha, "volume program rendered empty output");
+            Check(jsonVolGraph.Passes.Count > 0 && jsonVolGraph.Passes[0].ViewportWidth != null &&
+                  jsonVolGraph.Passes[0].ViewportHeight != null,
+                "NMRenderer.GraphJson did not restore synth3d pass.viewport");
+            Check(jsonVolFp == dslVolFp, "NMRenderer.GraphJson diverged from NMRenderer.Dsl for noise3d().render3d()");
         }
 
         private static void TestParticleTrailSimulationClock()

@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { normalizeGraph } from '../../tools/export-graph.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SCRIPT = join(__dirname, '..', '..', 'tools', 'export-graph.mjs')
@@ -163,4 +164,122 @@ test('export-graph forwards inheritsSeed and registers param and deprecated effe
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('normalizeGraph emits declared camera and omits default camera', () => {
+  const base = {
+    id: 'cam-test',
+    source: 'search synth\nnoise().write(o0)\nrender(o0)',
+    renderSurface: 'o0',
+    passes: [],
+    allocations: {},
+    textures: new Map(),
+    programs: {}
+  }
+
+  const withDefault = normalizeGraph({
+    ...base,
+    camera: {
+      source: 'default',
+      fields: { pos: [0, 0, 5], target: [0, 0, 0], up: [0, 1, 0], fov: 60, height: 2, near: 0.1, far: 1000 },
+      bound: []
+    }
+  })
+  assert.equal(Object.prototype.hasOwnProperty.call(withDefault, 'camera'), false)
+
+  const declaredCamera = {
+    source: 'statement',
+    fields: {
+      pos: [{ type: 'Oscillator', oscType: 0, min: 0, max: 1, speed: 1, offset: 0, seed: 1 }, 0, 2],
+      target: [0, 0, 0],
+      up: [0, 1, 0],
+      fov: { type: 'Midi', channel: 1, mode: 5, cc: 7, min: 0, max: 1, sensitivity: 1 },
+      height: { type: 'Audio', band: 0, min: 0, max: 1 },
+      near: 0.1,
+      far: 1000
+    },
+    bound: ['pos', 'fov', 'height']
+  }
+  const withDeclared = normalizeGraph({ ...base, camera: declaredCamera })
+  assert.deepEqual(withDeclared.camera, declaredCamera)
+})
+
+test('normalizeGraph emits scoped pass.viewport on effect passes and skips empty/blit viewports', () => {
+  const normalized = normalizeGraph({
+    id: 'vp-test',
+    source: 'search synth3d, render\nnoise3d().render3d().write(o0)\nrender(o0)',
+    renderSurface: 'o0',
+    passes: [
+      {
+        id: 'node_0_pass_0',
+        effectNamespace: 'synth3d',
+        effectFunc: 'noise3d',
+        program: 'node_0_precompute',
+        inputs: {},
+        outputs: { color: 'node_0_volumeCache' },
+        uniforms: { volumeSize: 32, volumeSize_chain_0: 32 },
+        uniformSpecs: {},
+        viewport: {
+          width: { param: 'volumeSize', default: 64 },
+          height: { param: 'volumeSize', power: 2, default: 4096 }
+        },
+        scopedParams: { volumeSize: 'volumeSize_chain_0' },
+        effectKey: 'synth3d.noise3d',
+        nodeId: 'node_0'
+      },
+      {
+        id: 'node_1_pass_0',
+        effectNamespace: 'filter',
+        effectFunc: 'custom',
+        program: 'node_1_main',
+        inputs: {},
+        outputs: { fragColor: 't1' },
+        uniforms: {},
+        uniformSpecs: {},
+        viewport: { x: 0, y: 8, w: { screenDivide: 'tile', default: 2 }, h: '50%' },
+        scopedParams: { tile: 'tile_chain_0' },
+        effectKey: 'filter.custom',
+        nodeId: 'node_1'
+      },
+      {
+        id: 'node_2_pass_0',
+        effectNamespace: 'filter',
+        effectFunc: 'emptyVp',
+        program: 'node_2_main',
+        inputs: {},
+        outputs: { fragColor: 't2' },
+        uniforms: {},
+        uniformSpecs: {},
+        viewport: { x: null },
+        effectKey: 'filter.emptyVp',
+        nodeId: 'node_2'
+      },
+      {
+        id: 'blit_0',
+        type: 'blit',
+        program: 'blit',
+        inputs: { src: 't2' },
+        outputs: { color: 'global_o0' },
+        viewport: { width: 16, height: 16 }
+      }
+    ],
+    allocations: {},
+    textures: new Map(),
+    programs: {}
+  })
+
+  assert.deepEqual(normalized.passes[0].viewport, {
+    width: { param: 'volumeSize_chain_0', default: 64 },
+    height: { param: 'volumeSize_chain_0', power: 2, default: 4096 }
+  })
+  const keys0 = Object.keys(normalized.passes[0])
+  assert.ok(keys0.indexOf('viewport') < keys0.indexOf('effectKey'), 'viewport precedes effectKey')
+  assert.deepEqual(normalized.passes[1].viewport, {
+    x: 0,
+    y: 8,
+    width: { screenDivide: 'tile_chain_0', default: 2 },
+    height: '50%'
+  })
+  assert.equal(Object.prototype.hasOwnProperty.call(normalized.passes[2], 'viewport'), false)
+  assert.equal(Object.prototype.hasOwnProperty.call(normalized.passes[3], 'viewport'), false)
 })
