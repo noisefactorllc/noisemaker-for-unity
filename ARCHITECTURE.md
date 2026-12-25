@@ -113,5 +113,10 @@ Two integration levels:
   repo's existing `scripts/image_regression.py` conventions).
 
 See `reference/` for the full re-implementer specs of every reference subsystem.
-**Status:** compiles + renders in Unity 6 (verified on `6000.3.16f1`); each piece is
-verified via the parity harness (12/12 parity programs pixel-identical, SSIM 1.0).
+
+**Status**
+
+The port has compiled and rendered in Unity 6 (`6000.3.16f1`). The engine-free
+tests compare compiler graphs. Whole-port rendered parity remains unverified
+for the [2.x source and pinned reference](unity/com.noisemaker.hlsl/README.md).
+The render harness grades each case against its own tolerances.
