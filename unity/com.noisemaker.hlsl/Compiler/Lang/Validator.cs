@@ -1800,7 +1800,7 @@ namespace Noisemaker.Hlsl.Compiler
                 var map = new OrderedMap<string, JsonValue>();
                 map.Add("type", JsonValue.Of("Oscillator"));
                 map.Add("oscType", JsonValue.Of(ResolveAutomationEnum(
-                    osc.OscType, "oscKind", 0, 0, 5, "osc", "type")));
+                    osc.OscType, "oscKind", 0, 0, 6, "osc", "type")));
                 map.Add("min", ResolveAutomationNumber(
                     osc.Min, "osc", "min", 0, true, true, true, depth));
                 map.Add("max", ResolveAutomationNumber(

@@ -1,7 +1,7 @@
 // Oscillators.cs — deterministic value-oscillator evaluation (reference/04 §11).
 //
-// Ports shaders/src/runtime/pipeline.js evaluateOscillator / oscNoise / noise2D /
-// hash21 BIT-FOR-BIT: double throughout, JS float `% 1` remainder with the explicit
+// Ports shaders/src/runtime/pipeline.js evaluateOscillator / oscNoise / oscNoise2d /
+// noise2D / hash21 BIT-FOR-BIT: double throughout, JS float `% 1` remainder with the explicit
 // negative sign-fix (`if (x < 0) x += 1`), magic constants 234.34 / 435.345 / 34.23,
 // noise-circle radius 2, TAU = 2π. The config is a resolved Oscillator JsonValue
 // (reference/02 §6.11): { oscType, min, max, speed, offset, seed }. The result is the
@@ -34,14 +34,26 @@ namespace Noisemaker.Hlsl
             double offset  = NumField(cfg, "offset", 0);
             double seed    = NumField(cfg, "seed", 1);
 
-            double t = normalizedTime * speed + offset;
-
-            double value = EvaluateWave((int)oscType, t, seed);
+            double safeTime = (!double.IsNaN(normalizedTime) && !double.IsInfinity(normalizedTime))
+                ? normalizedTime : 0.0;
+            int type = (int)oscType;
+            double value;
+            if (type == 6)
+            {
+                double noiseTime = (!double.IsNaN(safeTime + offset) && !double.IsInfinity(safeTime + offset))
+                    ? safeTime + offset : 0.0;
+                value = EvaluateWave(type, noiseTime, seed, speed);
+            }
+            else
+            {
+                double t = safeTime * speed + offset;
+                value = EvaluateWave(type, t, seed);
+            }
 
             return min + value * (max - min);
         }
 
-        internal static double EvaluateWave(int oscType, double t, double seed)
+        internal static double EvaluateWave(int oscType, double t, double seed, double speed = 1.0)
         {
             switch (oscType)
             {
@@ -51,6 +63,7 @@ namespace Noisemaker.Hlsl
                 case 3: return OscSawInv(t);
                 case 4: return OscSquare(t);
                 case 5: return OscNoise(t, seed);
+                case 6: return OscNoise2d(t, speed, seed);
                 default: return 0;
             }
         }
@@ -115,6 +128,22 @@ namespace Noisemaker.Hlsl
             double n1 = Noise2D(loopX + seed, loopY + seed, seed);
             double n2 = Noise2D(loopX + seed * 2.0, loopY + seed * 2.0, seed);
             return (n1 + n2) / 2.0;
+        }
+
+        private static double PeriodicValue(double x, double v) =>
+            (Math.Sin((x - v) * TAU) + 1.0) * 0.5;
+
+        // oscNoise2d(time, speed, seed): two-stage periodic noise (noise2d, kind 6),
+        // matching shaders/src/runtime/pipeline.js oscNoise2d. Speed is applied once,
+        // after the first periodic wrap, so `time` is normalizedTime + offset.
+        private static double OscNoise2d(double time, double speed, double seed)
+        {
+            double px = (Math.Abs(seed % 16.0) + 0.5) / 16.0;
+            double py = (Math.Abs(Math.Floor(seed / 16.0) % 16.0) + 0.5) / 16.0;
+            double timeNoise = Noise2D(px, py, seed + 12345.0);
+            double valueNoise = Noise2D(px, py, seed);
+            double scaledTime = PeriodicValue(time, timeNoise) * speed;
+            return PeriodicValue(scaledTime, valueNoise);
         }
 
         private static double NumField(JsonValue obj, string key, double fallback)

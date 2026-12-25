@@ -63,6 +63,7 @@ namespace CompilerContractTests
             TestProgramCameraCompiler();
             TestProgramSeedDirective();
             TestBareOscKindPositional();
+            TestOscNoise2d();
             TestContracts2x();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
@@ -3889,6 +3890,10 @@ namespace CompilerContractTests
                 ("osc(square, 0, 1)", 4, 0, 1, 1, 0, 1),
                 ("osc(noise, 0.1, 0.5, 2, 0.25, 7)", 5, 0.1, 0.5, 2, 0.25, 7),
                 ("osc(noise1d, 0, 1)", 5, 0, 1, 1, 0, 1),
+                ("osc(noise2d, 0, 1)", 6, 0, 1, 1, 0, 1),
+                ("osc(oscKind.noise2d, 0, 1)", 6, 0, 1, 1, 0, 1),
+                ("osc(type: noise2d, min: 0.2, max: 0.8, speed: 2, offset: 0.15, seed: 7)", 6, 0.2, 0.8, 2, 0.15, 7),
+                ("osc(type: 6, min: 0.2, max: 0.8, speed: 2, offset: 0.15, seed: 7)", 6, 0.2, 0.8, 2, 0.15, 7),
                 ("osc(oscKind.sine, 0, 1)", 0, 0, 1, 1, 0, 1),
                 ("osc(type: sine, min: 0.25, max: 0.75)", 0, 0.25, 0.75, 1, 0, 1),
                 ("osc()", 0, 0, 1, 1, 0, 1),
@@ -3913,6 +3918,67 @@ namespace CompilerContractTests
                     CheckApprox(speedObj.Get("seed").AsNumber, c.seed, 1e-12, c.expr + " seed");
                 }
             }
+        }
+
+        private static void TestOscNoise2d()
+        {
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+
+            // Out-of-range enum values above 6 or below 0 still emit S002 and fall back to sine (0).
+            foreach (string expr in new[] { "osc(type: 7)", "osc(type: -1)" })
+            {
+                string src = "search synth\nnoise(speed: " + expr + ").write(o0)\nrender(o0)\n";
+                var validated = Validator.Validate(Parser.Parse(Lexer.Lex(src), reg), reg);
+                Check(validated.Diagnostics.Exists(d => d.Code == "S002"),
+                    expr + " emits S002 out-of-range diagnostic");
+                RenderGraph graph = DslCompiler.Compile(src, reg);
+                JsonValue speedObj = graph.Passes[0].Uniforms["speed"].Object;
+                CheckApprox(speedObj.Get("oscType").AsNumber, 0, 1e-12, expr + " falls back to oscType 0");
+            }
+
+            // Reference vectors from pinned noisemaker 0bd35aa1 shaders/src/runtime/pipeline.js evaluateOscillator.
+            var simpleVectors = new (string label, string json, double t, double expected)[]
+            {
+                ("default_t0", "{\"type\":\"Oscillator\",\"oscType\":6,\"min\":0,\"max\":1,\"speed\":1,\"offset\":0,\"seed\":1}", 0.0, 0.50076647755848513),
+                ("default_t025", "{\"type\":\"Oscillator\",\"oscType\":6,\"min\":0,\"max\":1,\"speed\":1,\"offset\":0,\"seed\":1}", 0.25, 0.49981482401673011),
+                ("speed2_off015_seed7_t037", "{\"type\":\"Oscillator\",\"oscType\":6,\"min\":0.2,\"max\":0.8,\"speed\":2,\"offset\":0.15,\"seed\":7}", 0.37, 0.29507864732904232),
+                ("seed42_speed3_t061", "{\"type\":\"Oscillator\",\"oscType\":6,\"min\":0,\"max\":1,\"speed\":3,\"offset\":0.25,\"seed\":42}", 0.61, 0.80571383553417197),
+                ("seedNeg5_speedNeg2_t04", "{\"type\":\"Oscillator\",\"oscType\":6,\"min\":0.1,\"max\":0.9,\"speed\":-2,\"offset\":-0.3,\"seed\":-5}", 0.4, 0.65773593534169050),
+                ("speed0_t03", "{\"type\":\"Oscillator\",\"oscType\":6,\"min\":0.25,\"max\":0.75,\"speed\":0,\"offset\":0.1,\"seed\":19}", 0.3, 0.49604482044355858),
+            };
+            foreach (var v in simpleVectors)
+            {
+                JsonValue cfg = JsonValue.Parse(v.json);
+                CheckApprox(Oscillators.Evaluate(cfg, v.t), v.expected, 1e-12, "Oscillators.Evaluate noise2d " + v.label);
+                CheckApprox(Automation.Evaluate(cfg, v.t, null, null, null, 1000), v.expected, 1e-12, "Automation.Evaluate noise2d " + v.label);
+            }
+
+            // Integer speeds loop seamlessly between t=0 and t=1.
+            JsonValue loopCfg = JsonValue.Parse("{\"type\":\"Oscillator\",\"oscType\":6,\"min\":0.2,\"max\":0.8,\"speed\":2,\"offset\":0.15,\"seed\":7}");
+            CheckApprox(Oscillators.Evaluate(loopCfg, 0.0), Oscillators.Evaluate(loopCfg, 1.0), 1e-12, "Oscillators noise2d seamless loop");
+            CheckApprox(Automation.Evaluate(loopCfg, 0.0, null, null, null, 1000),
+                Automation.Evaluate(loopCfg, 1.0, null, null, null, 1000), 1e-12, "Automation noise2d seamless loop");
+
+            // End-to-end compiled noise2d with automated speed (resolves speed directly at time, does not integrate).
+            RenderGraph autoSpeedGraph = DslCompiler.Compile(
+                "search synth\n" +
+                "noise(speed: osc(type: noise2d, min: 0.1, max: 0.9, speed: osc(type: sine, min: 0.5, max: 0.75), offset: 0.2, seed: 13)).write(o0)\n" +
+                "render(o0)\n",
+                reg);
+            JsonValue autoSpeedOsc = autoSpeedGraph.Passes[0].Uniforms["speed"].Object;
+            CheckApprox(Automation.Evaluate(autoSpeedOsc, 0.35, null, null, null, 1000),
+                0.11487658851525513, 1e-12, "compiled noise2d with automated speed");
+
+            // End-to-end compiled saw whose speed is modulated by noise2d (quadrature integration over noise2d).
+            RenderGraph modGraph = DslCompiler.Compile(
+                "search synth\n" +
+                "noise(speed: osc(type: saw, speed: osc(type: noise2d, min: 0.5, max: 0.6, speed: 2, offset: 0.1, seed: 7))).write(o0)\n" +
+                "render(o0)\n",
+                reg);
+            JsonValue modOsc = modGraph.Passes[0].Uniforms["speed"].Object;
+            CheckApprox(Automation.Evaluate(modOsc, 0.45, null, null, null, 1000),
+                0.60198210165933830, 1e-12, "compiled saw speed-modulated by noise2d");
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)

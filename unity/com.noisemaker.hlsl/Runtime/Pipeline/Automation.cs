@@ -191,21 +191,34 @@ namespace Noisemaker.Hlsl
             MidiState midiState, AudioState audioState, double wallTimeMilliseconds,
             int depth, HashSet<JsonValue> stack)
         {
+            double safeTime = IsFinite(time) ? time : 0;
             int type = (int)(NumberField(config, "oscType") ?? 0);
-            double min = ResolveField(config.Get("min"), time, 0, 1, 0,
+            double min = ResolveField(config.Get("min"), safeTime, 0, 1, 0,
                 midiState, audioState, wallTimeMilliseconds, depth, stack);
-            double max = ResolveField(config.Get("max"), time, 0, 1, 1,
+            double max = ResolveField(config.Get("max"), safeTime, 0, 1, 1,
                 midiState, audioState, wallTimeMilliseconds, depth, stack);
-            double offset = ResolveField(config.Get("offset"), time, -1, 1, 0,
+            double offset = ResolveField(config.Get("offset"), safeTime, -1, 1, 0,
                 midiState, audioState, wallTimeMilliseconds, depth, stack);
-            double seed = ResolveField(config.Get("seed"), time, 1, 9999, 1,
+            double seed = ResolveField(config.Get("seed"), safeTime, 1, 9999, 1,
                 midiState, audioState, wallTimeMilliseconds, depth, stack);
             JsonValue speedField = config.Get("speed");
-            double phase = IsAutomation(speedField)
-                ? Integrate(speedField, time, -20, 20, midiState, audioState,
-                    wallTimeMilliseconds, depth, stack)
-                : time * (FiniteNumber(speedField) ?? 1);
-            double raw = Oscillators.EvaluateWave(type, phase + offset, seed);
+            double raw;
+            if (type == 6)
+            {
+                double speed = ResolveField(speedField, safeTime, -20, 20, 1,
+                    midiState, audioState, wallTimeMilliseconds, depth, stack);
+                double noiseTime = IsFinite(safeTime + offset) ? safeTime + offset : 0;
+                raw = Oscillators.EvaluateWave(type, noiseTime, seed, IsFinite(speed) ? speed : 1);
+            }
+            else
+            {
+                double phase = IsAutomation(speedField)
+                    ? Integrate(speedField, safeTime, -20, 20, midiState, audioState,
+                        wallTimeMilliseconds, depth, stack)
+                    : safeTime * (FiniteNumber(speedField) ?? 1);
+                double t = IsFinite(phase + offset) ? phase + offset : 0;
+                raw = Oscillators.EvaluateWave(type, t, seed);
+            }
             return min + raw * (max - min);
         }
 
