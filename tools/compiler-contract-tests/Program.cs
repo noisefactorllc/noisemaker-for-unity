@@ -62,6 +62,7 @@ namespace CompilerContractTests
             TestStatefulInstanceState();
             TestProgramCameraCompiler();
             TestProgramSeedDirective();
+            TestBareOscKindPositional();
             TestContracts2x();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
@@ -3844,6 +3845,73 @@ namespace CompilerContractTests
                       TexturePoolability.ComputePoolable(vpPoolLoaded).Count == 0,
                     "GAP-057 non-clearing viewport pass refuses pooling identically after round-trip");
             }
+            }
+        }
+
+        private static void TestBareOscKindPositional()
+        {
+            // All 8 stdEnums.oscKind identifiers parse as OscillatorNode in positional slot 0.
+            var parseCases = new (string expr, string kindName)[]
+            {
+                ("osc(sine)", "sine"),
+                ("osc(sine, 0, 1)", "sine"),
+                ("osc(tri, 0.1, 0.9)", "tri"),
+                ("osc(saw, 0.2, 0.8, 2)", "saw"),
+                ("osc(sawInv, 0, 1)", "sawInv"),
+                ("osc(square, 0, 1)", "square"),
+                ("osc(noise, 0.1, 0.5, 2, 0.25, 7)", "noise"),
+                ("osc(noise1d, 0, 1)", "noise1d"),
+                ("osc(noise2d, 0, 1)", "noise2d"),
+            };
+            foreach (var c in parseCases)
+            {
+                Node parsed = ParseExpression(c.expr);
+                Check(parsed is OscillatorNode osc && osc.OscType is IdentNode id && id.Name == c.kindName,
+                    "bare osc kind parses as OscillatorNode: " + c.expr);
+            }
+
+            // Unknown bare positional identifier and non-oscillator kwargs stay regular CallNode.
+            Check(ParseExpression("osc(bogus, 0, 1)") is CallNode bogusCall && bogusCall.Name == "osc",
+                "osc(bogus, 0, 1) stays CallNode");
+            Check(ParseExpression("osc(freq: 10)") is CallNode freqCall && freqCall.Name == "osc",
+                "osc(freq: 10) stays CallNode");
+
+            // Full compilation emits Oscillator uniforms matching 0bd35aa1 instead of static default 25.
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+            var compileCases = new (string expr, double oscType, double min, double max, double speed, double offset, double seed)[]
+            {
+                ("osc(sine)", 0, 0, 1, 1, 0, 1),
+                ("osc(sine, 0, 1)", 0, 0, 1, 1, 0, 1),
+                ("osc(tri, 0.1, 0.9)", 1, 0.1, 0.9, 1, 0, 1),
+                ("osc(saw, 0.2, 0.8, 2)", 2, 0.2, 0.8, 2, 0, 1),
+                ("osc(sawInv, 0, 1)", 3, 0, 1, 1, 0, 1),
+                ("osc(square, 0, 1)", 4, 0, 1, 1, 0, 1),
+                ("osc(noise, 0.1, 0.5, 2, 0.25, 7)", 5, 0.1, 0.5, 2, 0.25, 7),
+                ("osc(noise1d, 0, 1)", 5, 0, 1, 1, 0, 1),
+                ("osc(oscKind.sine, 0, 1)", 0, 0, 1, 1, 0, 1),
+                ("osc(type: sine, min: 0.25, max: 0.75)", 0, 0.25, 0.75, 1, 0, 1),
+                ("osc()", 0, 0, 1, 1, 0, 1),
+            };
+            foreach (var c in compileCases)
+            {
+                string src = "search synth\nnoise(speed: " + c.expr + ").write(o0)\nrender(o0)\n";
+                var validated = Validator.Validate(Parser.Parse(Lexer.Lex(src), reg), reg);
+                Check(validated.Diagnostics.Count == 0, "bare osc validates with zero diagnostics: " + c.expr);
+                RenderGraph graph = DslCompiler.Compile(src, reg);
+                UniformValue speedVal = graph.Passes[0].Uniforms["speed"];
+                JsonValue speedObj = speedVal != null ? speedVal.Object : null;
+                Check(speedObj != null && speedObj.Get("type")?.AsString == "Oscillator",
+                    "bare osc emits Oscillator uniform: " + c.expr);
+                if (speedObj != null)
+                {
+                    CheckApprox(speedObj.Get("oscType").AsNumber, c.oscType, 1e-12, c.expr + " oscType");
+                    CheckApprox(speedObj.Get("min").AsNumber, c.min, 1e-12, c.expr + " min");
+                    CheckApprox(speedObj.Get("max").AsNumber, c.max, 1e-12, c.expr + " max");
+                    CheckApprox(speedObj.Get("speed").AsNumber, c.speed, 1e-12, c.expr + " speed");
+                    CheckApprox(speedObj.Get("offset").AsNumber, c.offset, 1e-12, c.expr + " offset");
+                    CheckApprox(speedObj.Get("seed").AsNumber, c.seed, 1e-12, c.expr + " seed");
+                }
             }
         }
 

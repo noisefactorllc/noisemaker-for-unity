@@ -820,8 +820,9 @@ namespace Noisemaker.Hlsl.Compiler
             if (nameToken.Lexeme == "osc")
             {
                 bool hasTypeKwarg = kwargs != null && kwargs.Has("type");
-                bool firstArgIsOscKind = args.Count > 0 && args[0] is MemberNode m &&
-                                         m.Path.Count > 0 && m.Path[0] == "oscKind";
+                bool firstArgIsOscKind = args.Count > 0 && (
+                    (args[0] is MemberNode m && m.Path.Count > 0 && m.Path[0] == "oscKind") ||
+                    (args[0] is IdentNode id && OscKindNames.Contains(id.Name)));
                 bool isBareOsc = args.Count == 0 && (kwargs == null || kwargs.Count == 0);
                 bool hasOnlyOscKwargs = kwargs != null && kwargs.Count > 0 && AllOscKwargs(kwargs);
                 if (hasTypeKwarg || firstArgIsOscKind || isBareOsc || hasOnlyOscKwargs)
@@ -866,6 +867,9 @@ namespace Noisemaker.Hlsl.Compiler
 
         private static readonly HashSet<string> OscKwargKeys =
             new HashSet<string> { "type", "min", "max", "speed", "offset", "seed" };
+
+        private static readonly HashSet<string> OscKindNames =
+            new HashSet<string> { "sine", "tri", "saw", "sawInv", "square", "noise", "noise1d", "noise2d" };
 
         private static bool AllOscKwargs(OrderedKwargs kw)
         {
