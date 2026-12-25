@@ -3170,6 +3170,100 @@ namespace CompilerContractTests
                 Check(valueSeeds.Count == 2 && valueSeeds[0] == 84.0 && valueSeeds[1] == 85.0,
                     "a surface value's noise draws seed 85 beside the starter's 84 (got " + string.Join(",", valueSeeds) + ")");
 
+                // Direct and nested surface-argument effects draw under migration-origin
+                // op and parameter names (pinned reference migration-entries.js).
+                Func<string, string, List<double>> collectSeeds = (dsl, funcName) =>
+                {
+                    RenderGraph g = DslCompiler.Compile(dsl, reg);
+                    var found = new List<double>();
+                    foreach (Pass pass in g.Passes)
+                    {
+                        UniformValue val;
+                        if (pass.Func == funcName && pass.Uniforms.TryGetValue("seed", out val))
+                            found.Add(val.Number);
+                    }
+                    return found;
+                };
+
+                List<double> blendDirect = collectSeeds(
+                    "search synth, mixer\nseed 5\nnoise().blendMode(noise()).write(o0)\nrender(o0)\n", "noise");
+                Check(blendDirect.Count == 2 && blendDirect[0] == 84.0 && blendDirect[1] == 32.0,
+                    "seed 5 noise().blendMode(noise()) gives [84, 32] (got [" + string.Join(",", blendDirect) + "])");
+
+                List<double> blendKw = collectSeeds(
+                    "search synth, mixer\nseed 5\nnoise().blendMode(blendTex: noise()).write(o0)\nrender(o0)\n", "noise");
+                Check(blendKw.Count == 2 && blendKw[0] == 84.0 && blendKw[1] == 32.0,
+                    "seed 5 noise().blendMode(blendTex: noise()) gives [84, 32] (got [" + string.Join(",", blendKw) + "])");
+
+                List<double> blendNested = collectSeeds(
+                    "search synth, mixer\nseed 5\nnoise().blendMode(noise().blendMode(noise())).write(o0)\nrender(o0)\n", "noise");
+                Check(blendNested.Count == 3 && blendNested[0] == 84.0 && blendNested[1] == 32.0 && blendNested[2] == 21.0,
+                    "seed 5 nested blendMode surface args give [84, 32, 21] (got [" + string.Join(",", blendNested) + "])");
+
+                List<double> blendChainNoise = collectSeeds(
+                    "search synth, mixer, filter\nseed 5\nnoise().blendMode(noise().kaleido()).write(o0)\nrender(o0)\n", "noise");
+                List<double> blendChainKaleido = collectSeeds(
+                    "search synth, mixer, filter\nseed 5\nnoise().blendMode(noise().kaleido()).write(o0)\nrender(o0)\n", "kaleido");
+                Check(blendChainNoise.Count == 2 && blendChainNoise[0] == 84.0 && blendChainNoise[1] == 32.0
+                    && blendChainKaleido.Count == 1 && blendChainKaleido[0] == 45.0,
+                    "seed 5 noise().blendMode(noise().kaleido()) gives noise=[84, 32] kaleido=[45] (got noise=["
+                    + string.Join(",", blendChainNoise) + "] kaleido=[" + string.Join(",", blendChainKaleido) + "])");
+
+                List<double> coalesceDirect = collectSeeds(
+                    "search synth, mixer\nseed 5\nnoise().coalesce(noise()).write(o0)\nrender(o0)\n", "noise");
+                Check(coalesceDirect.Count == 2 && coalesceDirect[0] == 84.0 && coalesceDirect[1] == 26.0,
+                    "seed 5 noise().coalesce(noise()) uses classicNoisedeck.coalesce/tex -> [84, 26] (got ["
+                    + string.Join(",", coalesceDirect) + "])");
+
+                List<double> distortionDirect = collectSeeds(
+                    "search synth, mixer\nseed 5\nnoise().distortion(noise()).write(o0)\nrender(o0)\n", "noise");
+                Check(distortionDirect.Count == 2 && distortionDirect[0] == 84.0 && distortionDirect[1] == 62.0,
+                    "seed 5 noise().distortion(noise()) uses mixer.distortion/tex -> [84, 62] (got ["
+                    + string.Join(",", distortionDirect) + "])");
+
+                List<double> cellRefractSeeds = collectSeeds(
+                    "search synth, filter\nseed 5\nnoise().cellRefract().write(o0)\nrender(o0)\n", "cellRefract");
+                Check(cellRefractSeeds.Count == 1 && cellRefractSeeds[0] == 71.0,
+                    "seed 5 cellRefract draws under classicNoisedeck.cellRefract -> 71 (got ["
+                    + string.Join(",", cellRefractSeeds) + "])");
+
+                List<double> kaleidoSeeds = collectSeeds(
+                    "search synth, filter\nseed 5\nnoise().kaleido().write(o0)\nrender(o0)\n", "kaleido");
+                Check(kaleidoSeeds.Count == 1 && kaleidoSeeds[0] == 91.0,
+                    "seed 5 kaleido draws under classicNoisedeck.kaleido -> 91 (got ["
+                    + string.Join(",", kaleidoSeeds) + "])");
+
+                List<double> letBlend = collectSeeds(
+                    "search synth, mixer\nseed 5\nlet m = blendMode(noise())\nnoise().m().write(o0)\nrender(o0)\n", "noise");
+                Check(letBlend.Count == 2 && letBlend[0] == 42.0 && letBlend[1] == 54.0,
+                    "seed 5 let m = blendMode(noise()) gives [42, 54] (got [" + string.Join(",", letBlend) + "])");
+
+                List<double> letBlendAlias = collectSeeds(
+                    "search synth, mixer\nseed 5\nlet m = blendMode(tex: noise())\nnoise().m().write(o0)\nrender(o0)\n", "noise");
+                Check(letBlendAlias.Count == 2 && letBlendAlias[0] == 42.0 && letBlendAlias[1] == 54.0,
+                    "seed 5 let m = blendMode(tex: noise()) gives [42, 54] (got [" + string.Join(",", letBlendAlias) + "])");
+
+                List<double> threeDeep = collectSeeds(
+                    "search synth, mixer\nseed 5\nnoise().blendMode(noise().distortion(noise().coalesce(noise()))).write(o0)\nrender(o0)\n", "noise");
+                Check(threeDeep.Count == 4 && threeDeep[0] == 84.0 && threeDeep[1] == 32.0
+                    && threeDeep[2] == 89.0 && threeDeep[3] == 17.0,
+                    "seed 5 3-deep nested surface args give [84, 32, 89, 17] (got [" + string.Join(",", threeDeep) + "])");
+
+                List<double> idBlend = collectSeeds(
+                    "search synth, mixer\nseed 5\nnoise(_id: \"outer\").blendMode(blendTex: noise(), _id: \"m\").write(o0)\nrender(o0)\n", "noise");
+                Check(idBlend.Count == 2 && idBlend[0] == 27.0 && idBlend[1] == 81.0,
+                    "seed 5 blendMode with _id gives [27, 81] (got [" + string.Join(",", idBlend) + "])");
+
+                List<double> billboardSprite = collectSeeds(
+                    "search synth, points, render\nseed 5\nnoise().pointsEmit().pointsBillboardRender(spriteTex: noise()).write(o0)\nrender(o0)\n", "noise");
+                Check(billboardSprite.Count == 2 && billboardSprite[0] == 84.0 && billboardSprite[1] == 22.0,
+                    "seed 5 pointsBillboardRender(spriteTex: noise()) gives [84, 22] (got [" + string.Join(",", billboardSprite) + "])");
+
+                List<double> caSeedTex = collectSeeds(
+                    "search synth\nseed 5\ncellularAutomata(seedTex: noise()).write(o0)\nrender(o0)\n", "noise");
+                Check(caSeedTex.Count == 1 && caSeedTex[0] == 56.0,
+                    "seed 5 cellularAutomata(seedTex: noise()) gives [56] (got [" + string.Join(",", caSeedTex) + "])");
+
                 // The draw primitives match the reference fixtures.
                 Check(SeededDraw.Mix32(0u) == 1684164658u, "SeededDraw.Mix32(0)");
                 Check(SeededDraw.Fnv1a32("synth.noise@noise_1/seed/inherit") == 1077248961u,

@@ -361,6 +361,18 @@ namespace Noisemaker.Hlsl.Compiler
             }
         }
 
+        private string OccurrenceOf(CallNode call, string opName = null)
+        {
+            if (string.IsNullOrEmpty(opName)) FindSpec(call, out opName);
+            string first = !string.IsNullOrEmpty(opName) ? SeededDraw.DrawKeyEffectName(opName) : null;
+            if (!string.IsNullOrEmpty(first) && first != opName)
+            {
+                int dot = first.LastIndexOf('.');
+                return dot >= 0 ? first.Substring(dot + 1) : first;
+            }
+            return call.Name;
+        }
+
         // The effect values a call passes to its surface parameters (validator.js
         // effectValuesOf/isEffectValue): chains or calls that are not surface refs.
         private IEnumerable<Node> EffectValuesOf(CallNode call)
@@ -373,8 +385,20 @@ namespace Noisemaker.Hlsl.Compiler
             {
                 ParamDef def = spec.Args[i];
                 if (def.Type != "surface") continue;
-                Node node = (kw != null && kw.Has(def.Name)) ? kw.Get(def.Name)
-                    : (i < call.Args.Count ? call.Args[i] : null);
+                Node node = null;
+                if (kw != null && kw.Has(def.Name)) node = kw.Get(def.Name);
+                else if (kw != null && spec.ParamAliases.Count > 0)
+                {
+                    foreach (var alias in spec.ParamAliases)
+                    {
+                        if (alias.Value == def.Name && kw.Has(alias.Key))
+                        {
+                            node = kw.Get(alias.Key);
+                            break;
+                        }
+                    }
+                }
+                if (node == null && i < call.Args.Count) node = call.Args[i];
                 if (node == null) continue;
                 Node head = node is ChainNode ch && ch.Chain.Count > 0 ? ch.Chain[0] : node;
                 if (!(head is CallNode hc) || hc.Name == null) continue;
@@ -412,7 +436,7 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     c.LetKey = letKey;
                     c.LetScope = "";
-                    c.LetOccurrence = NextOccurrence(c.Name);
+                    c.LetOccurrence = NextOccurrence(OccurrenceOf(c));
                     own.Add(c);
                 }
                 foreach (Node value in EffectValuesOf(c)) MarkLetValue(value);
@@ -427,7 +451,7 @@ namespace Noisemaker.Hlsl.Compiler
                 if (!c.LetCounted && c.LetKey == null)
                 {
                     c.LetCounted = true;
-                    NextOccurrence(c.Name);
+                    NextOccurrence(OccurrenceOf(c));
                 }
                 foreach (Node value in EffectValuesOf(c)) MarkLetValue(value);
             }
@@ -1309,6 +1333,7 @@ namespace Noisemaker.Hlsl.Compiler
                 // nextOccurrence / keyNameFor / letKeyName): an element written in a
                 // let draws under the let's key with the name the let gave it; an
                 // element passed as a surface value draws under that value's key.
+                string keyOp = SeededDraw.DrawKeyEffectName(opName);
                 Node elementIdNode = call.Kwargs != null && call.Kwargs.Has("_id") ? call.Kwargs.Get("_id") : null;
                 bool heldByLet = call.LetKey != null || call.LetCounted;
                 string elementKey;
@@ -1316,18 +1341,18 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     string keyName = LetKeyName(call, elementIdNode);
                     if (call.LetKey != null)
-                        elementKey = JoinKey(call.LetScope, call.LetKey, opName + "@" + keyName);
+                        elementKey = JoinKey(call.LetScope, call.LetKey, keyOp + "@" + keyName);
                     else
                         elementKey = _valueKeys.Count > 0
-                            ? JoinKey(_valueKeys[_valueKeys.Count - 1], "e:" + opName)
-                            : opName + "@" + keyName;
+                            ? JoinKey(_valueKeys[_valueKeys.Count - 1], "e:" + keyOp)
+                            : keyOp + "@" + keyName;
                 }
                 else
                 {
-                    string keyName = KeyNameFor(NextOccurrence(call.Name), elementIdNode, original);
+                    string keyName = KeyNameFor(NextOccurrence(OccurrenceOf(call, opName)), elementIdNode, original);
                     elementKey = _valueKeys.Count > 0
-                        ? JoinKey(_valueKeys[_valueKeys.Count - 1], "e:" + opName)
-                        : opName + "@" + keyName;
+                        ? JoinKey(_valueKeys[_valueKeys.Count - 1], "e:" + keyOp)
+                        : keyOp + "@" + keyName;
                 }
 
                 bool isStarter = _reg.IsStarterOp(opName);
@@ -1468,7 +1493,7 @@ namespace Noisemaker.Hlsl.Compiler
 
                 switch (def.Type)
                 {
-                    case "surface": ResolveSurfaceArg(chain, def, node, call, args, argKey, writeName); break;
+                    case "surface": ResolveSurfaceArg(chain, def, node, call, opName, args, argKey, writeName); break;
                     case "color": ResolveColorArg(def, node, call, args, argKey); break;
                     case "vec3": ResolveVecArg(def, node, call, args, argKey, 3); break;
                     case "vec4": ResolveVecArg(def, node, call, args, argKey, 4); break;
@@ -1497,7 +1522,7 @@ namespace Noisemaker.Hlsl.Compiler
                     Node rawNode = (kw != null && kw.Has(def.Name)) ? kw.Get(def.Name)
                         : (i < call.Args.Count ? call.Args[i] : null);
                     if (rawNode != null) continue; // an authored value wins
-                    string key = elementKey + "/" + def.Name + "/inherit";
+                    string key = JoinKey(elementKey, SeededDraw.DrawKeyParamName(opName, def.Name), "inherit");
                     uint draw = SeededDraw.DrawU32((uint)callSeed, key);
                     args.Set(def.Name, ArgValue.Of(SeededDraw.RandIntFrom(draw, def.Min, def.Max)));
                 }
@@ -1525,7 +1550,7 @@ namespace Noisemaker.Hlsl.Compiler
         }
 
         // 6.1 surface
-        private void ResolveSurfaceArg(List<Step> chain, ParamDef def, Node node, CallNode call, StepArgs args, string argKey, string writeName)
+        private void ResolveSurfaceArg(List<Step> chain, ParamDef def, Node node, CallNode call, string opName, StepArgs args, string argKey, string writeName)
         {
             if (node is ReadNode || node is Read3DNode) RejectValueId(node);
             if (node is StringNode)
@@ -1545,7 +1570,7 @@ namespace Noisemaker.Hlsl.Compiler
             if (inline != null) surf = inline;
             else if (node is ChainNode chn)
             {
-                _valueKeys.Add(JoinKey(_currentElementKey, def.Name));
+                _valueKeys.Add(JoinKey(_currentElementKey, SeededDraw.DrawKeyParamName(opName, def.Name)));
                 try
                 {
                     int? idx = ProcessChain(chain, chn.Chain, null, true, writeName);
@@ -1555,7 +1580,7 @@ namespace Noisemaker.Hlsl.Compiler
             }
             else if (node is CallNode cnode)
             {
-                _valueKeys.Add(JoinKey(_currentElementKey, def.Name));
+                _valueKeys.Add(JoinKey(_currentElementKey, SeededDraw.DrawKeyParamName(opName, def.Name)));
                 try
                 {
                     int? idx = ProcessChain(chain, new List<Node> { cnode }, null, true, writeName);
