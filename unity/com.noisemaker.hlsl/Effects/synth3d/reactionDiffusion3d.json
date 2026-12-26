@@ -167,7 +167,8 @@
   "outputTex3d": "global_rd_state",
   "outputGeo": "geoBuffer",
   "paramAliases": {
-    "source": "seedVol"
+    "source": "seedVol",
+    "geoSource": "seedGeo"
   },
   "tiling": "none",
   "tilingReason": "reads previous-frame 3D reaction-diffusion state (global_rd_state)"

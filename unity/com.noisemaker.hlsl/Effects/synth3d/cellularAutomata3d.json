@@ -180,7 +180,8 @@
   "outputTex3d": "global_ca_state",
   "outputGeo": "geoBuffer",
   "paramAliases": {
-    "source": "seedVol"
+    "source": "seedVol",
+    "geoSource": "seedGeo"
   },
   "tiling": "none",
   "tilingReason": "reads previous-frame 3D cellular automata state (global_ca_state)"

@@ -54,6 +54,13 @@ test('definition converter changes select its Node regression suite', () => {
   assert.deepEqual(selectedSuites('tools/convert-definitions.mjs'), ['node'])
 })
 
+test('effect definition JSON changes include the Node drift gate', () => {
+  assert.deepEqual(
+    selectedSuites('unity/com.noisemaker.hlsl/Effects/render/loopBegin.json'),
+    ['node', 'python', 'contract', 'graph', 'sweep']
+  )
+})
+
 test('classic effect shader changes include the Node shader regression', () => {
   assert.deepEqual(
     selectedSuites('unity/com.noisemaker.hlsl/Shaders/Effects/classicNoisedeck/colorLab.hlsl'),

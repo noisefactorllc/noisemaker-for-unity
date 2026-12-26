@@ -45,6 +45,9 @@
   ],
   "textures": {},
   "defaultProgram": "search filter, synth\n\nnoise(ridges: true)\n.parallax()\n.write(o0)",
+  "paramAliases": {
+    "heightMap": "heightTex"
+  },
   "tiling": "none",
   "tilingReason": "displaces parallax occlusion samples by resolution-proportional UV shifts",
   "loopLevel": "exact"

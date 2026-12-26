@@ -1,105 +1,61 @@
 {
-  "format": "noisemaker-portable-effect",
-  "version": 2,
   "name": "Abalone Steps",
-  "func": "abaloneSteps",
   "namespace": "tiles",
-  "description": "Pearlescent terraces slide through pink and sea green as the light moves. Broaden the ripples in the shell.",
+  "func": "abaloneSteps",
   "starter": true,
   "tags": [
     "geometric"
   ],
+  "description": "Pearlescent terraces slide through pink and sea green as the light moves. Broaden the ripples in the shell.",
   "globals": {
     "zoom": {
       "type": "float",
-      "min": 0.35,
-      "max": 3,
-      "step": 0.001,
       "default": 1,
       "uniform": "zoom",
-      "ui": {
-        "label": "zoom",
-        "control": "slider",
-        "category": "view"
-      }
+      "min": 0.35,
+      "max": 3
     },
     "angle": {
       "type": "float",
-      "min": 0,
-      "max": 1,
-      "step": 0.001,
       "default": 0,
       "uniform": "angle",
-      "ui": {
-        "label": "rotation",
-        "control": "slider",
-        "category": "view"
-      }
+      "min": 0,
+      "max": 1
     },
     "phase": {
       "type": "float",
-      "min": 0,
-      "max": 1,
-      "step": 0.001,
       "default": 0,
       "uniform": "phase",
-      "ui": {
-        "label": "loop phase",
-        "control": "slider",
-        "category": "view"
-      }
+      "min": 0,
+      "max": 1
     },
     "shape": {
       "type": "float",
-      "min": 0,
-      "max": 1,
-      "step": 0.001,
       "default": 0.5,
       "uniform": "shape",
-      "ui": {
-        "label": "terrace width",
-        "control": "slider",
-        "category": "geometry"
-      }
+      "min": 0,
+      "max": 1
     },
     "relief": {
       "type": "float",
-      "min": 0,
-      "max": 1,
-      "step": 0.001,
       "default": 0.68,
       "uniform": "relief",
-      "ui": {
-        "label": "relief",
-        "control": "slider",
-        "category": "geometry"
-      }
+      "min": 0,
+      "max": 1
     },
     "motion": {
       "type": "float",
-      "min": 0,
-      "max": 1,
-      "step": 0.001,
       "default": 0.72,
       "uniform": "motion",
-      "ui": {
-        "label": "motion",
-        "control": "slider",
-        "category": "motion"
-      }
+      "min": 0,
+      "max": 1
     },
     "hue": {
       "type": "float",
-      "min": 0,
-      "max": 1,
-      "step": 0.001,
       "default": 0,
       "uniform": "hue",
-      "ui": {
-        "label": "hue rotation",
-        "control": "slider",
-        "category": "color"
-      }
+      "min": 0,
+      "max": 1
     }
   },
   "passes": [
@@ -113,7 +69,8 @@
       "blend": false
     }
   ],
+  "textures": {},
   "defaultProgram": "search tiles\n\nabaloneSteps().write(o0)\nrender(o0)",
-  "loopLevel": "exact",
-  "tiling": "exact"
+  "tiling": "exact",
+  "loopLevel": "exact"
 }

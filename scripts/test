@@ -63,6 +63,7 @@ want_suite() { # want_suite <name>: 0 when this invocation runs <name>
       node:parity/tests/*.test.mjs | node:parity/batch-golden.mjs \
         | node:tools/convert-definitions.mjs \
         | node:parity/viewer-port.mjs \
+        | node:unity/com.noisemaker.hlsl/Effects/* \
         | node:unity/com.noisemaker.hlsl/Shaders/** \
         | node:unity/com.noisemaker.hlsl/ShaderGraph/** \
         | node:scripts/test) hit=1 ;;
@@ -227,9 +228,10 @@ fi
 
 # ---------------------------------------------------------------------------
 # Reference authority at the pinned commit (git verifies the content by SHA)
-# Needed only by the suites that run the reference oracle (graph, sweep).
+# Needed by the suites that compare against the reference authority (node drift
+# gate, graph parity, sweep).
 # ---------------------------------------------------------------------------
-if [ "$WANT_GRAPH" -eq 1 ] || [ "$WANT_SWEEP" -eq 1 ]; then
+if [ "$WANT_NODE" -eq 1 ] || [ "$WANT_GRAPH" -eq 1 ] || [ "$WANT_SWEEP" -eq 1 ]; then
 REF_DIR="$CACHE/noisemaker-$REFERENCE_SHA"
 if [ ! -d "$REF_DIR/.git" ] \
   || [ "$(git -C "$REF_DIR" rev-parse HEAD 2>/dev/null)" != "$REFERENCE_SHA" ] \
