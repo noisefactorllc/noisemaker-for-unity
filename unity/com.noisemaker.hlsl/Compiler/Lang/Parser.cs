@@ -40,6 +40,7 @@ namespace Noisemaker.Hlsl.Compiler
         private ShadersDirective _programShaders;
         private MigrationDirective _programMigration;
         private SeedDirective _programSeed;
+        private bool _parsingElementSeed;
         private static readonly Regex ShadersVersionRe = new Regex(@"^(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*)){0,2}$", RegexOptions.Compiled);
         private static readonly Regex Shaders1xRe = new Regex(@"^1(?:\.(0|[1-9][0-9]*)){0,2}$", RegexOptions.Compiled);
 
@@ -814,6 +815,11 @@ namespace Noisemaker.Hlsl.Compiler
 
             var call = new CallNode { Name = nameToken.Lexeme, Args = args };
             if (keyword) call.Kwargs = kwargs;
+            if (kwargs != null && kwargs.Has("_seed"))
+            {
+                call.LocLine = nameToken.Line;
+                call.LocCol = nameToken.Col;
+            }
 
             // Special-form transforms (reference/01 §4.2, in this order).
             if (nameToken.Lexeme == "from") return TransformFrom(call, nameToken);
@@ -888,7 +894,27 @@ namespace Noisemaker.Hlsl.Compiler
                 Token t = Peek();
                 throw ParserErrorAt("P001", "Expected expression after '='", t);
             }
-            obj.Set(key, ParseArg());
+            if (key != "_seed")
+            {
+                obj.Set(key, ParseArg());
+                return;
+            }
+            bool outer = _parsingElementSeed;
+            _parsingElementSeed = true;
+            try
+            {
+                int start = _current;
+                Node seed = ParseArg();
+                if (seed is NumberNode || seed is StringNode || seed is BooleanNode)
+                {
+                    while (start < _current - 1 && (_tokens[start].Type == TokenType.MINUS ||
+                        _tokens[start].Type == TokenType.PLUS || _tokens[start].Type == TokenType.LPAREN)) start++;
+                    seed.LocLine = _tokens[start].Line;
+                    seed.LocCol = _tokens[start].Col;
+                }
+                obj.Set(key, seed);
+            }
+            finally { _parsingElementSeed = outer; }
         }
 
         // --- special-form transforms (reference/01 §4.6 / §7) ---------------
@@ -1102,6 +1128,8 @@ namespace Noisemaker.Hlsl.Compiler
             {
                 TokenType op = Advance().Type;
                 Node right = ParseMultiplicative();
+                if (_parsingElementSeed && IsRandomCall(node)) continue;
+                if (_parsingElementSeed && IsRandomCall(right)) { node = right; continue; }
                 double l = ToNumber(node);
                 double r = ToNumber(right);
                 node = new NumberNode { Value = op == TokenType.PLUS ? l + r : l - r };
@@ -1116,6 +1144,8 @@ namespace Noisemaker.Hlsl.Compiler
             {
                 TokenType op = Advance().Type;
                 Node right = ParseUnary();
+                if (_parsingElementSeed && IsRandomCall(node)) continue;
+                if (_parsingElementSeed && IsRandomCall(right)) { node = right; continue; }
                 double l = ToNumber(node);
                 double r = ToNumber(right);
                 node = new NumberNode { Value = op == TokenType.STAR ? l * r : l / r };
@@ -1130,10 +1160,16 @@ namespace Noisemaker.Hlsl.Compiler
             {
                 Advance();
                 Node val = ParseUnary();
+                if (_parsingElementSeed && IsRandomCall(val)) return val;
                 return new NumberNode { Value = -ToNumber(val) };
             }
             return ParsePrimary();
         }
+
+        // Keep the offending call until validation can issue S013 on the element.
+        internal static bool IsRandomCall(Node node) => node is CallNode call &&
+            (call.Name == "rand" || call.Name == "randInt" || call.Name == "pick" ||
+             call.Name == "chance" || call.Name == "randColor" || call.Name == "choices");
 
         private double ToNumber(Node node)
         {

@@ -80,9 +80,8 @@ namespace Noisemaker.Hlsl.Compiler
         private readonly Dictionary<StepArgs, ElementIdRecord> _elementIdRecords = new Dictionary<StepArgs, ElementIdRecord>();
         private readonly HashSet<int> _letIdUses = new HashSet<int>();
         private int _letIdOrigins;
-        // Program seed directive (reference validator.js programSeed/hasSeedDirective).
-        private double _programSeed;
-        private bool _hasSeedDirective;
+        // The program directive or the closest seeded element enclosing a surface value.
+        private double? _scopeSeed;
         // Occurrence names: the elements of each effect name, counted in source order
         // across the program (validator.js occurrenceCounts / nextOccurrence).
         private readonly Dictionary<string, int> _occurrenceCounts = new Dictionary<string, int>();
@@ -116,8 +115,7 @@ namespace Noisemaker.Hlsl.Compiler
             if (_searchOrder == null || _searchOrder.Count == 0)
                 throw new Exception("Missing required 'search' directive. Every program must start with 'search <namespace>, ...' to specify namespace search order.");
 
-            _hasSeedDirective = ast.Seed != null;
-            _programSeed = ast.Seed != null ? ast.Seed.Value : 0.0;
+            _scopeSeed = ast.Seed?.Value;
             _authoredKeyIds = CollectAuthoredIds(ast.Plans, ast.Vars);
 
             // Statements compile in order (upstream validator.js plan loop). Each one
@@ -159,7 +157,7 @@ namespace Noisemaker.Hlsl.Compiler
                 SearchNamespaces = new List<string>(_searchOrder),
                 Shaders = shadersValue,
                 Camera = camera,
-                ProgramSeed = _hasSeedDirective ? (double?)_programSeed : null
+                ProgramSeed = ast.Seed?.Value
             };
         }
 
@@ -1358,6 +1356,22 @@ namespace Noisemaker.Hlsl.Compiler
                         : keyOp + "@" + keyName;
                 }
 
+                double? elementSeed = null;
+                if (call.Kwargs != null && call.Kwargs.TryGet("_seed", out Node ownSeed))
+                {
+                    if (ContainsSeedRandom(ownSeed))
+                        PushDiag("S013", original, "A random call cannot set _seed: it must be a literal");
+                    else if (ownSeed is NumberNode literal && literal.Value >= 0 && literal.Value <= uint.MaxValue
+                             && literal.Value == Math.Truncate(literal.Value))
+                    {
+                        elementSeed = literal.Value;
+                        elementKey = keyOp;
+                    }
+                    else
+                        PushDiag("S012", ownSeed?.LocLine != null ? ownSeed : original,
+                            "_seed must be a whole number from 0 to 4294967295");
+                }
+
                 bool isStarter = _reg.IsStarterOp(opName);
                 bool starterlessRoot = current == null;
                 bool allowPassthroughRoot = allowStarterless && SurfacePassthroughCalls.Contains(opName);
@@ -1377,7 +1391,7 @@ namespace Noisemaker.Hlsl.Compiler
                 // statement's write target — critical for `prev` inside a mixer input
                 // (reference/02 §5.3 / §6.1). Thread it through explicitly.
                 ResolveArgs(chain, spec, call, opName, original, args, writeName, authoredInputs,
-                    elementKey, _programSeed, _hasSeedDirective);
+                    elementKey, elementSeed);
 
                 int idx = _tempIndex++;
                 var step = new Step
@@ -1407,16 +1421,28 @@ namespace Noisemaker.Hlsl.Compiler
             return current;
         }
 
+        private static bool ContainsSeedRandom(Node node)
+        {
+            if (Parser.IsRandomCall(node)) return true;
+            if (!(node is ArrayLiteralNode || node is OscillatorNode || node is MidiNode || node is AudioNode ||
+                  node is CallNode c && (c.Name == "vec2" || c.Name == "vec3" || c.Name == "vec4"))) return false;
+            foreach (var child in ChildNodes(node))
+                if (ContainsSeedRandom(child)) return true;
+            return false;
+        }
+
         // --- argument resolution (reference/02 §6) --------------------------
 
         private void ResolveArgs(List<Step> chain, OpSpec spec, CallNode call, string opName, Node original, StepArgs args, string writeName, List<string> authoredInputs = null,
-            string elementKey = null, double callSeed = 0.0, bool inheritsSeed = false)
+            string elementKey = null, double? elementSeed = null)
         {
             OrderedKwargs kw = call.Kwargs;
             var seen = new HashSet<string>();
             List<ParamDef> specArgs = spec.Args;
             string savedElementKey = _currentElementKey;
+            double? savedSeed = _scopeSeed;
             _currentElementKey = elementKey;
+            _scopeSeed = elementSeed ?? savedSeed;
 
             // Resolve deprecated param aliases in-place with new-name-wins (canvas.js parity).
             if (kw != null && spec.ParamAliases.Count > 0)
@@ -1509,11 +1535,14 @@ namespace Noisemaker.Hlsl.Compiler
                 }
             }
 
-            // Effect seeds the program did not set inherit from the scope's seed:
-            // a draw over the parameter's whole-number range (validator.js
-            // inheritable loop). Only a `seed` directive (or a `_seed:` scope,
-            // not modelled here) makes an element inherit.
-            if (inheritsSeed && elementKey != null)
+            if (kw != null && kw.Has("_seed"))
+            {
+                if (elementSeed.HasValue) args.Set("_seed", ArgValue.Of(elementSeed.Value));
+                seen.Add("_seed");
+            }
+
+            // Effect seeds the program did not set inherit a draw from the current scope.
+            if (_scopeSeed.HasValue && elementKey != null)
             {
                 for (int i = 0; i < specArgs.Count; i++)
                 {
@@ -1526,7 +1555,7 @@ namespace Noisemaker.Hlsl.Compiler
                         : (i < call.Args.Count ? call.Args[i] : null);
                     if (rawNode != null) continue; // an authored value wins
                     string key = JoinKey(elementKey, SeededDraw.DrawKeyParamName(opName, def.Name), "inherit");
-                    uint draw = SeededDraw.DrawU32((uint)callSeed, key);
+                    uint draw = SeededDraw.DrawU32((uint)_scopeSeed.Value, key);
                     args.Set(def.Name, ArgValue.Of(SeededDraw.RandIntFrom(draw, def.Min, def.Max)));
                 }
             }
@@ -1549,6 +1578,7 @@ namespace Noisemaker.Hlsl.Compiler
                 foreach (string key in kw.Keys)
                     if (!seen.Contains(key))
                         PushDiag("S001", kw.Get(key), "Unknown argument '" + key + "' for " + call.Name + "()");
+            _scopeSeed = savedSeed;
             _currentElementKey = savedElementKey;
         }
 

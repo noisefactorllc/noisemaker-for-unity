@@ -102,6 +102,8 @@ namespace Noisemaker.Hlsl.Compiler
                 { "S009", new Entry("Too many positional arguments", DiagnosticSeverity.Error, "semantic") },
                 { "S010", new Entry("Duplicate _id", DiagnosticSeverity.Warning, "semantic") },
                 { "S011", new Entry("_id in reused let value", DiagnosticSeverity.Error, "semantic") },
+                { "S012", new Entry("Invalid random call", DiagnosticSeverity.Error, "semantic") },
+                { "S013", new Entry("Random call not allowed here", DiagnosticSeverity.Error, "semantic") },
                 { "S014", new Entry("Key name taken by an _id", DiagnosticSeverity.Warning, "semantic") },
                 { "S016", new Entry("Invalid integer parameter", DiagnosticSeverity.Error, "semantic") },
                 { "R001", new Entry("Runtime error", DiagnosticSeverity.Error, "runtime") },

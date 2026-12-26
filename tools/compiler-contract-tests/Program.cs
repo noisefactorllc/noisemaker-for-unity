@@ -3265,6 +3265,52 @@ namespace CompilerContractTests
                 Check(caSeedTex.Count == 1 && caSeedTex[0] == 56.0,
                     "seed 5 cellularAutomata(seedTex: noise()) gives [56] (got [" + string.Join(",", caSeedTex) + "])");
 
+                ValidateResult Element(string body) => Validator.Validate(Parser.Parse(Lexer.Lex(
+                    "search synth, mixer, points, render\n" + body + ".write(o0)\nrender(o0)\n"), reg), reg);
+                foreach (var item in new[] {
+                    (body: "noise(_seed: 0)", own: 0.0, draw: 86.0),
+                    (body: "noise(_seed: 4294967295)", own: 4294967295.0, draw: 17.0),
+                    (body: "noise(_seed: 4)", own: 4.0, draw: 79.0),
+                    (body: "seed 1234; noise(_seed: 4, _id: \"test\")", own: 4.0, draw: 79.0),
+                    (body: "noise(_seed: 4, seed: 7)", own: 4.0, draw: 7.0),
+                    (body: "let n = noise(_seed: 4); n()", own: 4.0, draw: 79.0),
+                    (body: "let n = noise(_seed: 3); n(_seed: 4)", own: 4.0, draw: 79.0),
+                    (body: "let k = 4; let n = noise(_seed: k); n()", own: 4.0, draw: 79.0)
+                })
+                {
+                    var element = Element(item.body);
+                    var args = element.Plans[0].Chain[0].Args;
+                    Check(element.Diagnostics.Count == 0 && args.Get("_seed")?.Number == item.own
+                        && args.Get("seed")?.Number == item.draw, "element seed: " + item.body);
+                }
+                foreach (string invalid in new[] { "-1", "0.5", "4294967296", "1 / 0", "\"4\"", "true", "time" })
+                {
+                    var bad = Element("noise(_seed: " + invalid + ")");
+                    Check(bad.Diagnostics.Count == 1 && bad.Diagnostics[0].Code == "S012"
+                        && bad.Diagnostics[0].Severity == DiagnosticSeverity.Error
+                        && bad.Plans[0].Chain[0].Args.Get("_seed") == null, "invalid element seed: " + invalid);
+                }
+                var negative = Element("noise(_seed: -1)").Diagnostics[0];
+                Check(negative.Line == 2 && negative.Column == 15 && negative.Identifier == "-1",
+                    "an invalid literal points to its value");
+                var name = Element("let k = 4; noise(_seed: k)");
+                Check(name.Diagnostics.Count == 1 && name.Diagnostics[0].Code == "S012",
+                    "a bare name is not a literal element seed");
+                foreach (string random in new[] { "randInt(0, 9)", "[rand()]", "vec2(rand(), 2)", "rand() + 1", "-randInt(0, 3) * 2" })
+                {
+                    var bad = Element("noise(_seed: " + random + ")");
+                    Check(bad.Diagnostics.Count == 1 && bad.Diagnostics[0].Code == "S013"
+                        && bad.Diagnostics[0].Line == 2 && bad.Diagnostics[0].Column == 1, "random element seed: " + random);
+                }
+                var lifetime = collectSeeds("search synth\nseed 1234\nnoise(_seed: 4).noise().write(o0)\nrender(o0)\n", "noise");
+                Check(lifetime.Count == 2 && lifetime[0] == 79 && lifetime[1] == 30, "a sibling resumes the program seed");
+                var nested = collectSeeds("search synth, mixer, render\nnoise().channelCombine(_seed: 4, rTex: noise(), gTex: noise(_seed: 5), bTex: read(o2)).write(o0)\nrender(o0)\n", "noise");
+                Check(nested.Count == 3 && nested[0] == 1 && nested[1] == 33 && nested[2] == 61,
+                    "surface values inherit their element's seed or restart with their own");
+                var life = Element("noise().pointsEmit().life(_seed: 9).pointsRender()");
+                Check(life.Diagnostics.Count == 0 && life.Plans[0].Chain[2].Args.Get("matrixSeed")?.Number == 969,
+                    "element seed supplies inherited matrixSeed");
+
                 // The draw primitives match the reference fixtures.
                 Check(SeededDraw.Mix32(0u) == 1684164658u, "SeededDraw.Mix32(0)");
                 Check(SeededDraw.Fnv1a32("synth.noise@noise_1/seed/inherit") == 1077248961u,
