@@ -4268,7 +4268,8 @@ namespace CompilerContractTests
             {
                 ("let a = channelCombine()\na(rTex: a(rTex: noise()), gTex: a()).write(o0)", 3),
                 ("let a = channelCombine(rTex: a())\na(rTex: noise()).write(o0)", 1),
-                ("let a = noise()\nlet a = channelCombine(rTex: a())\na().write(o0)", 1)
+                ("let a = noise()\nlet a = channelCombine(rTex: a())\na().write(o0)", 1),
+                ("let b = channelCombine(rTex: b())\nlet d = channelCombine(gTex: b)\nlet b = noise()\nd().write(o0)", 3)
             };
             foreach (var test in valid)
             {

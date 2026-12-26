@@ -204,7 +204,6 @@ namespace Noisemaker.Hlsl.Compiler
             {
                 case CallNode c:
                     c.HeldByLet = true;
-                    c.LetCallOrigin = ++_letCallOrigins;
                     foreach (Node a in c.Args) MarkHeldByLet(a);
                     if (c.Kwargs != null) foreach (string k in c.Kwargs.Keys) MarkHeldByLet(c.Kwargs.Get(k));
                     break;
@@ -620,6 +619,14 @@ namespace Noisemaker.Hlsl.Compiler
 
         // --- vars / symbols (reference/02 §3) -------------------------------
 
+        // Substitution can put a copy of a call inside another copy of it.
+        // Give each stored occurrence its own identity before any uses clone it.
+        private void NumberLetCalls(Node node)
+        {
+            if (node is CallNode call) call.LetCallOrigin = ++_letCallOrigins;
+            foreach (Node child in ChildNodes(node)) NumberLetCalls(child);
+        }
+
         private void ProcessVar(VarAssignNode v)
         {
             Node cloned = Clone(v.Expr);
@@ -641,7 +648,10 @@ namespace Noisemaker.Hlsl.Compiler
             // and every use draws under the let's key (validator.js declareVar).
             if ((expr is ChainNode || expr is CallNode) &&
                 !(expr is CallNode vecCall && (vecCall.Name == "vec2" || vecCall.Name == "vec3" || vecCall.Name == "vec4")))
+            {
+                NumberLetCalls(expr);
                 MarkLetElements(expr, v.Name);
+            }
 
             if (expr is ChainNode cn && cn.Chain.Count == 1)
             {
@@ -1519,7 +1529,7 @@ namespace Noisemaker.Hlsl.Compiler
             string elementKey = null, string elementKeyHere = null, double? elementSeed = null)
         {
             // A let may be called at several nested sites with different overrides.
-            // Only re-entering the same written call on the active path is a cycle.
+            // Only re-entering the same stored call on the active path is a cycle.
             if (call.LetCallOrigin is int origin && !_activeLetCalls.Add(origin))
             {
                 PushDiag("S001", original, "Recursive let expansion in " + call.Name + "()");
