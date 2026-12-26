@@ -66,6 +66,7 @@ namespace CompilerContractTests
             TestOscNoise2d();
             TestLetDoesNotShadowAutomationEnums();
             TestLetChainBindingsWithoutS006();
+            TestLetArgScopeSeeds();
             TestContracts2x();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
@@ -4334,6 +4335,176 @@ namespace CompilerContractTests
                 var validated = Validator.Validate(Parser.Parse(Lexer.Lex(bad.Item2), reg), reg);
                 Check(validated.Diagnostics.Exists(d => d.Code == "S006"), bad.Item1);
                 Check(validated.Diagnostics.Exists(d => d.Code == "S001"), bad.Item1 + " (plus S001)");
+            }
+        }
+
+        private static void TestLetArgScopeSeeds()
+        {
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+
+            // Reference vectors verified against pinned noisemaker 0bd35aa1 validator.js:
+            // call-site surface arguments passed to a let-bound effect draw under the let's
+            // call-site key (elementKeyHere) even when `_seed:` restarts elementKey, while
+            // surface arguments written inside the let draw under elementKey.
+            var cases = new (string name, string src, double[] expectedSeeds)[]
+            {
+                ("headline repro: let blendMode(_seed: 3) with call-site blendTex: noise()",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(_seed: 3)\nnoise().f(blendTex: noise()).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 32 }),
+                ("headline repro without top-level seed directive",
+                    "search synth, mixer\nlet f = blendMode(_seed: 3)\nnoise().f(blendTex: noise()).write(o0)\nrender(o0)\n",
+                    new double[] { 1, 32 }),
+                ("arg written in let with let _seed: 3 uses restarted elementKey",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(blendTex: noise(), _seed: 3)\nnoise().f().write(o0)\nrender(o0)\n",
+                    new double[] { 42, 9 }),
+                ("arg written in let without top-level seed directive",
+                    "search synth, mixer\nlet f = blendMode(blendTex: noise(), _seed: 3)\nnoise().f().write(o0)\nrender(o0)\n",
+                    new double[] { 1, 9 }),
+                ("arg written in let with call-site _seed: 3",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(blendTex: noise())\nnoise().f(_seed: 3).write(o0)\nrender(o0)\n",
+                    new double[] { 42, 9 }),
+                ("call-site arg with call-site _seed: 3",
+                    "search synth, mixer\nseed 5\nlet f = blendMode()\nnoise().f(blendTex: noise(), _seed: 3).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 32 }),
+                ("call-site arg with call-site _seed: 3 and no seed directive",
+                    "search synth, mixer\nlet f = blendMode()\nnoise().f(blendTex: noise(), _seed: 3).write(o0)\nrender(o0)\n",
+                    new double[] { 1, 32 }),
+                ("call-site _seed: 7 overrides let _seed: 3",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(_seed: 3)\nnoise().f(blendTex: noise(), _seed: 7).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 67 }),
+                ("unseeded let with call-site arg",
+                    "search synth, mixer\nseed 5\nlet f = blendMode()\nnoise().f(blendTex: noise()).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 61 }),
+                ("unseeded let with let-written arg",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(blendTex: noise())\nnoise().f().write(o0)\nrender(o0)\n",
+                    new double[] { 42, 61 }),
+                ("positional surface arg at call site",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(_seed: 3)\nnoise().f(noise()).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 32 }),
+                ("positional surface arg in let with call-site _seed: 3",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(noise())\nnoise().f(_seed: 3).write(o0)\nrender(o0)\n",
+                    new double[] { 42, 9 }),
+                ("multi-step chain arg at call site",
+                    "search synth, filter, mixer\nseed 5\nlet f = blendMode(_seed: 3)\nnoise().f(blendTex: noise().blur()).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 32 }),
+                ("multi-step chain arg in let",
+                    "search synth, filter, mixer\nseed 5\nlet f = blendMode(blendTex: noise().blur(), _seed: 3)\nnoise().f().write(o0)\nrender(o0)\n",
+                    new double[] { 42, 9 }),
+                ("nested surface args at call site",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(_seed: 3)\nnoise().f(blendTex: noise().blendMode(blendTex: noise())).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 32, 36 }),
+                ("three-deep nested surface args at call site",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(_seed: 3)\nnoise().f(blendTex: noise().blendMode(blendTex: noise().blendMode(blendTex: noise()))).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 32, 36, 92 }),
+                ("nested surface arg at call site with inner _seed: 11",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(_seed: 3)\nnoise().f(blendTex: noise().blendMode(_seed: 11, blendTex: noise())).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 32, 13 }),
+                ("nested surface args written in let",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(blendTex: noise().blendMode(blendTex: noise()), _seed: 3)\nnoise().f().write(o0)\nrender(o0)\n",
+                    new double[] { 69, 9, 54 }),
+                ("call-site arg calling another let g()",
+                    "search synth, mixer\nseed 5\nlet g = noise()\nlet f = blendMode(_seed: 3)\nnoise().f(blendTex: g()).write(o0)\nrender(o0)\n",
+                    new double[] { 42, 1 }),
+                ("call-site arg referencing bare let g",
+                    "search synth, mixer\nseed 5\nlet g = noise()\nlet f = blendMode(_seed: 3)\nnoise().f(blendTex: g).write(o0)\nrender(o0)\n",
+                    new double[] { 42, 1 }),
+                ("call-site chain headed by let g() uses elementKey for nested call",
+                    "search synth, mixer\nseed 5\nlet g = noise()\nlet f = blendMode(_seed: 3)\nnoise().f(blendTex: g().blendMode(blendTex: noise())).write(o0)\nrender(o0)\n",
+                    new double[] { 42, 1, 54 }),
+                ("call-site chain with non-let head and let tail",
+                    "search synth, filter, mixer\nseed 5\nlet h = blur()\nlet f = blendMode(_seed: 3)\nnoise().f(blendTex: noise().h()).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 32 }),
+                ("outer let wrapping seeded let with surface arg",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(_seed: 3)\nlet g = f(blendTex: noise())\nnoise().g().write(o0)\nrender(o0)\n",
+                    new double[] { 42, 9 }),
+                ("call-site arg overriding outer let wrapped arg with _seed: 7",
+                    "search synth, filter, mixer\nseed 12\nlet a = cell().blur()\nlet f = blendMode(_seed: 3)\nlet g = f(blendTex: a())\nnoise().g(_seed: 7, blendTex: noise()).write(o0)\nrender(o0)\n",
+                    new double[] { 24, 61 }),
+                ("call-site _id on seeded let call",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(_seed: 3)\nnoise().f(_id: \"b\", blendTex: noise()).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 48 }),
+                ("let-side _id on seeded let call",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(_id: \"b\", _seed: 3)\nnoise().f(blendTex: noise()).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 48 }),
+                ("call-site _id colliding with let own name",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(_seed: 3)\nnoise().f(_id: \"blendMode_1\", blendTex: noise()).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 89 }),
+                ("chained calls to seeded let with distinct call-site _ids",
+                    "search synth, mixer\nseed 5\nlet a = blendMode(_seed: 3)\nnoise().a(_id: \"x\", blendTex: noise()).a(_id: \"y\", blendTex: noise()).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 36, 45 }),
+                ("two uses of seeded let with call-site args",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(_seed: 3)\nnoise().f(blendTex: noise()).write(o1)\nnoise().f(blendTex: noise()).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 32, 69, 32 }),
+                ("call-site arg overriding let-written arg",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(blendTex: noise(), _seed: 3)\nnoise().f(blendTex: noise()).write(o0)\nrender(o0)\n",
+                    new double[] { 42, 32 }),
+                ("edge case _seed: 0 with seed 5",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(_seed: 0)\nnoise().f(blendTex: noise()).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 7 }),
+                ("edge case _seed: 0 without seed directive",
+                    "search synth, mixer\nlet f = blendMode(_seed: 0)\nnoise().f(blendTex: noise()).write(o0)\nrender(o0)\n",
+                    new double[] { 1, 7 }),
+                ("from() namespace override in call-site arg",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(_seed: 3)\nnoise().f(blendTex: from(synth, noise())).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 32 }),
+                ("from() namespace override in let-written arg",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(blendTex: from(synth, noise()), _seed: 3)\nnoise().f().write(o0)\nrender(o0)\n",
+                    new double[] { 42, 9 }),
+                ("let scalar variable as _seed in let",
+                    "search synth, mixer\nseed 5\nlet s = 3\nlet f = blendMode(_seed: s)\nnoise().f(blendTex: noise()).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 32 }),
+                ("let scalar variable inside call-site surface arg",
+                    "search synth, mixer\nseed 5\nlet k = 4\nlet f = blendMode(_seed: 3)\nnoise().f(blendTex: noise(scaleX: k)).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 32 }),
+                ("nested unseeded let inside call-site arg of seeded let",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(_seed: 3)\nlet h = blendMode()\nnoise().f(blendTex: noise().h(blendTex: noise())).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 32, 13 }),
+                ("nested seeded let inside call-site arg of seeded let",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(_seed: 3)\nlet h = blendMode(_seed: 11)\nnoise().f(blendTex: noise().h(blendTex: noise())).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 32, 76 }),
+                ("nested unseeded let with let-written arg inside seeded let",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(_seed: 3)\nlet h = blendMode(blendTex: noise())\nnoise().f(blendTex: noise().h()).write(o0)\nrender(o0)\n",
+                    new double[] { 42, 32, 13 }),
+                ("redeclared seeded let uses #2 key",
+                    "search synth, mixer\nseed 5\nlet f = blendMode(_seed: 3)\nlet f = blendMode(_seed: 3)\nnoise().f(blendTex: noise()).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 58 }),
+                ("aliased let b = a keeps original let:a scope key",
+                    "search synth, mixer\nseed 5\nlet a = blendMode(_seed: 3)\nlet b = a\nnoise().b(blendTex: noise()).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 79 }),
+                ("derived let b = a() re-keys under let:b scope key",
+                    "search synth, mixer\nseed 5\nlet a = blendMode(_seed: 3)\nlet b = a()\nnoise().b(blendTex: noise()).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 63 }),
+                ("renamed op composite with call-site arg",
+                    "search synth, mixer\nseed 5\nlet f = composite(_seed: 3)\nnoise().f(blendTex: noise()).write(o0)\nrender(o0)\n",
+                    new double[] { 84, 3 }),
+                ("renamed op composite with let-written arg",
+                    "search synth, mixer\nseed 5\nlet f = composite(blendTex: noise(), _seed: 3)\nnoise().f().write(o0)\nrender(o0)\n",
+                    new double[] { 42, 4 }),
+                ("deprecated param alias tex: at call site on alphaMask(_seed: 1)",
+                    "search synth, filter, mixer\nseed 6\nlet f = alphaMask(_seed: 1)\nnoise().f(tex: cell().blur()).write(o0)\nrender(o0)\n",
+                    new double[] { 72, 45 }),
+                ("cell().blur().invert() chain at call site",
+                    "search synth, filter, mixer\nseed 9\nlet f = blendMode(_seed: 2)\nnoise(scaleX: 4).f(blendTex: cell().blur().invert()).write(o0)\nrender(o0)\n",
+                    new double[] { 31, 70 }),
+                ("cell().blur() written in outer let g = f(...)",
+                    "search synth, filter, mixer\nseed 9\nlet f = blendMode(_seed: 2)\nlet g = f(blendTex: cell().blur())\nnoise().g().write(o0)\nrender(o0)\n",
+                    new double[] { 31, 16 }),
+            };
+
+            foreach (var c in cases)
+            {
+                RenderGraph graph = DslCompiler.Compile(c.src, reg);
+                var seededPasses = graph.Passes.FindAll(p => p.EffectKey == "synth.noise" || p.EffectKey == "synth.cell");
+                Check(seededPasses.Count == c.expectedSeeds.Length,
+                    c.name + " pass count expected " + c.expectedSeeds.Length + " got " + seededPasses.Count);
+                int count = Math.Min(seededPasses.Count, c.expectedSeeds.Length);
+                for (int i = 0; i < count; i++)
+                {
+                    double actual = seededPasses[i].Uniforms.TryGetValue("seed", out UniformValue uv) ? uv.Number : double.NaN;
+                    Check(Math.Abs(actual - c.expectedSeeds[i]) <= 1e-12,
+                        c.name + " pass[" + i + "] seed expected " + c.expectedSeeds[i] + " got " + actual);
+                }
             }
         }
 

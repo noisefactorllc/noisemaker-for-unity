@@ -98,6 +98,7 @@ namespace Noisemaker.Hlsl.Compiler
         // element passed as a surface argument draws under its value's key.
         private readonly List<string> _valueKeys = new List<string>();
         private string _currentElementKey;
+        private string _currentElementKeyHere;
 
         private Validator(EffectRegistry reg) { _reg = reg; }
 
@@ -192,6 +193,44 @@ namespace Noisemaker.Hlsl.Compiler
                     foreach (Node e in ch.Chain) MarkLetIds(e);
                     break;
             }
+        }
+
+        private void MarkHeldByLet(Node node)
+        {
+            if (node == null) return;
+            switch (node)
+            {
+                case CallNode c:
+                    c.HeldByLet = true;
+                    foreach (Node a in c.Args) MarkHeldByLet(a);
+                    if (c.Kwargs != null) foreach (string k in c.Kwargs.Keys) MarkHeldByLet(c.Kwargs.Get(k));
+                    break;
+                case ChainNode ch:
+                    foreach (Node e in ch.Chain) MarkHeldByLet(e);
+                    break;
+                case ReadNode r:
+                    MarkHeldByLet(r.Surface);
+                    break;
+                case Read3DNode r3:
+                    MarkHeldByLet(r3.Tex3d); MarkHeldByLet(r3.Geo);
+                    break;
+                case WriteNode w:
+                    MarkHeldByLet(w.Surface);
+                    break;
+                case Write3DNode w3:
+                    MarkHeldByLet(w3.Tex3d); MarkHeldByLet(w3.Geo);
+                    break;
+                case SubchainNode sub:
+                    foreach (Node e in sub.Body) MarkHeldByLet(e);
+                    break;
+            }
+        }
+
+        // Whether a value is written in a let (validator.js writtenInLet).
+        private static bool WrittenInLet(Node value)
+        {
+            Node head = value is ChainNode ch && ch.Chain.Count > 0 ? ch.Chain[0] : value;
+            return head is CallNode call && (call.HeldByLet || call.LetKey != null || call.LetCounted);
         }
 
         private void RecordElementId(Node idNode, Node element, StepArgs args)
@@ -582,6 +621,7 @@ namespace Noisemaker.Hlsl.Compiler
         {
             Node cloned = Clone(v.Expr);
             MarkLetIds(cloned);
+            MarkHeldByLet(cloned);
             Node expr = Substitute(cloned, new List<string> { v.Name });
             if (expr == null || (expr is IdentNode idn && (idn.Name == "null" || idn.Name == "undefined")))
             {
@@ -860,7 +900,7 @@ namespace Noisemaker.Hlsl.Compiler
 
         private CallNode CloneCall(CallNode call)
         {
-            var c = new CallNode { Name = call.Name, Namespace = call.Namespace };
+            var c = new CallNode { Name = call.Name, Namespace = call.Namespace, HeldByLet = call.HeldByLet };
             foreach (Node a in call.Args) c.Args.Add(Clone(a));
             if (call.Kwargs != null)
             {
@@ -958,7 +998,14 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     if (e is CallNode call)
                     {
-                        var mapped = new CallNode { Name = call.Name };
+                        var mapped = new CallNode
+                        {
+                            Name = call.Name,
+                            Namespace = call.Namespace,
+                            LocLine = call.LocLine,
+                            LocCol = call.LocCol,
+                            LocColumn = call.LocColumn
+                        };
                         foreach (Node a in call.Args) mapped.Args.Add(Substitute(a, resolving));
                         if (call.Kwargs != null)
                         {
@@ -966,15 +1013,23 @@ namespace Noisemaker.Hlsl.Compiler
                             foreach (string k in call.Kwargs.Keys) mapped.Kwargs.Set(k, Substitute(call.Kwargs.Get(k), resolving));
                         }
                         CopyLetMarks(call, mapped);
+                        if (resolving.Count > 0 || call.HeldByLet) mapped.HeldByLet = true;
                         c.Chain.Add(ResolveCall(mapped));
                     }
-                    else c.Chain.Add(e);
+                    else c.Chain.Add(Substitute(e, resolving));
                 }
                 return c;
             }
             if (node is CallNode cn)
             {
-                var mapped = new CallNode { Name = cn.Name, Namespace = cn.Namespace };
+                var mapped = new CallNode
+                {
+                    Name = cn.Name,
+                    Namespace = cn.Namespace,
+                    LocLine = cn.LocLine,
+                    LocCol = cn.LocCol,
+                    LocColumn = cn.LocColumn
+                };
                 foreach (Node a in cn.Args) mapped.Args.Add(Substitute(a, resolving));
                 if (cn.Kwargs != null)
                 {
@@ -982,6 +1037,7 @@ namespace Noisemaker.Hlsl.Compiler
                     foreach (string k in cn.Kwargs.Keys) mapped.Kwargs.Set(k, Substitute(cn.Kwargs.Get(k), resolving));
                 }
                 CopyLetMarks(cn, mapped);
+                if (resolving.Count > 0 || cn.HeldByLet) mapped.HeldByLet = true;
                 return ResolveCall(mapped);
             }
             return node;
@@ -1007,7 +1063,17 @@ namespace Noisemaker.Hlsl.Compiler
             if (_symbols.TryGetValue(call.Name, out Node val))
             {
                 if (val is IdentNode vi)
-                    return new CallNode { Name = vi.Name, Args = call.Args, Kwargs = call.Kwargs, Namespace = call.Namespace };
+                    return new CallNode
+                    {
+                        Name = vi.Name,
+                        Args = call.Args,
+                        Kwargs = call.Kwargs,
+                        Namespace = call.Namespace,
+                        HeldByLet = call.HeldByLet,
+                        LocLine = call.LocLine,
+                        LocCol = call.LocCol,
+                        LocColumn = call.LocColumn
+                    };
                 if (val is CallNode vc)
                 {
                     var mergedArgs = new List<Node>(vc.Args ?? new List<Node>());
@@ -1023,7 +1089,16 @@ namespace Noisemaker.Hlsl.Compiler
                         if (mergedKw == null) mergedKw = new OrderedKwargs();
                         foreach (string k in call.Kwargs.Keys) mergedKw.Set(k, call.Kwargs.Get(k)); // call-site wins
                     }
-                    var merged = new CallNode { Name = vc.Name, Args = mergedArgs, Kwargs = mergedKw };
+                    var merged = new CallNode
+                    {
+                        Name = vc.Name,
+                        Args = mergedArgs,
+                        Kwargs = mergedKw,
+                        HeldByLet = true,
+                        LocLine = call.LocLine ?? vc.LocLine,
+                        LocCol = call.LocCol ?? vc.LocCol,
+                        LocColumn = call.LocColumn ?? vc.LocColumn
+                    };
                     merged.Namespace = call.Namespace ?? vc.Namespace;
                     CopyLetMarks(vc, merged);
                     CopyLetMarks(call, merged);
@@ -1336,25 +1411,14 @@ namespace Noisemaker.Hlsl.Compiler
                 // element passed as a surface value draws under that value's key.
                 string keyOp = SeededDraw.DrawKeyEffectName(opName);
                 Node elementIdNode = call.Kwargs != null && call.Kwargs.Has("_id") ? call.Kwargs.Get("_id") : null;
-                bool heldByLet = call.LetKey != null || call.LetCounted;
-                string elementKey;
-                if (heldByLet)
-                {
-                    string keyName = LetKeyName(call, elementIdNode);
-                    if (call.LetKey != null)
-                        elementKey = JoinKey(call.LetScope, call.LetKey, keyOp + "@" + keyName);
-                    else
-                        elementKey = _valueKeys.Count > 0
-                            ? JoinKey(_valueKeys[_valueKeys.Count - 1], "e:" + keyOp)
-                            : keyOp + "@" + keyName;
-                }
-                else
-                {
-                    string keyName = KeyNameFor(NextOccurrence(OccurrenceOf(call, opName)), elementIdNode, original);
-                    elementKey = _valueKeys.Count > 0
-                        ? JoinKey(_valueKeys[_valueKeys.Count - 1], "e:" + keyOp)
-                        : keyOp + "@" + keyName;
-                }
+                bool heldByLet = (original is CallNode origCall && origCall.HeldByLet)
+                    || call.HeldByLet || call.LetKey != null || call.LetCounted;
+                string occurrence = heldByLet
+                    ? (call.LetOccurrence ?? OccurrenceOf(call, opName))
+                    : NextOccurrence(OccurrenceOf(call, opName));
+                string keyName = !heldByLet
+                    ? KeyNameFor(occurrence, elementIdNode, original)
+                    : call.LetKey != null ? LetKeyName(call, elementIdNode) : occurrence;
 
                 double? elementSeed = null;
                 if (call.Kwargs != null && call.Kwargs.TryGet("_seed", out Node ownSeed))
@@ -1365,12 +1429,25 @@ namespace Noisemaker.Hlsl.Compiler
                              && literal.Value == Math.Truncate(literal.Value))
                     {
                         elementSeed = literal.Value;
-                        elementKey = keyOp;
                     }
                     else
                         PushDiag("S012", ownSeed?.LocLine != null ? ownSeed : original,
                             "_seed must be a whole number from 0 to 4294967295");
                 }
+
+                bool restartsKeys = elementSeed.HasValue;
+                string elementKey = restartsKeys
+                    ? keyOp
+                    : call.LetKey != null
+                        ? JoinKey(call.LetScope, call.LetKey, keyOp + "@" + keyName)
+                        : _valueKeys.Count > 0
+                            ? JoinKey(_valueKeys[_valueKeys.Count - 1], "e:" + keyOp)
+                            : keyOp + "@" + keyName;
+                // The element's key without restarting at `_seed:`, for a surface
+                // value written where a let is called (validator.js elementKeyHere).
+                string elementKeyHere = call.LetKey == null
+                    ? elementKey
+                    : JoinKey(call.LetKey, keyOp + "@" + keyName);
 
                 bool isStarter = _reg.IsStarterOp(opName);
                 bool starterlessRoot = current == null;
@@ -1391,7 +1468,7 @@ namespace Noisemaker.Hlsl.Compiler
                 // statement's write target — critical for `prev` inside a mixer input
                 // (reference/02 §5.3 / §6.1). Thread it through explicitly.
                 ResolveArgs(chain, spec, call, opName, original, args, writeName, authoredInputs,
-                    elementKey, elementSeed);
+                    elementKey, elementKeyHere, elementSeed);
 
                 int idx = _tempIndex++;
                 var step = new Step
@@ -1434,15 +1511,19 @@ namespace Noisemaker.Hlsl.Compiler
         // --- argument resolution (reference/02 §6) --------------------------
 
         private void ResolveArgs(List<Step> chain, OpSpec spec, CallNode call, string opName, Node original, StepArgs args, string writeName, List<string> authoredInputs = null,
-            string elementKey = null, double? elementSeed = null)
+            string elementKey = null, string elementKeyHere = null, double? elementSeed = null)
         {
             OrderedKwargs kw = call.Kwargs;
             var seen = new HashSet<string>();
             List<ParamDef> specArgs = spec.Args;
             string savedElementKey = _currentElementKey;
+            string savedElementKeyHere = _currentElementKeyHere;
             double? savedSeed = _scopeSeed;
             _currentElementKey = elementKey;
+            _currentElementKeyHere = elementKeyHere ?? elementKey;
             _scopeSeed = elementSeed ?? savedSeed;
+            try
+            {
 
             // Resolve deprecated param aliases in-place with new-name-wins (canvas.js parity).
             if (kw != null && spec.ParamAliases.Count > 0)
@@ -1578,8 +1659,13 @@ namespace Noisemaker.Hlsl.Compiler
                 foreach (string key in kw.Keys)
                     if (!seen.Contains(key))
                         PushDiag("S001", kw.Get(key), "Unknown argument '" + key + "' for " + call.Name + "()");
-            _scopeSeed = savedSeed;
-            _currentElementKey = savedElementKey;
+            }
+            finally
+            {
+                _scopeSeed = savedSeed;
+                _currentElementKey = savedElementKey;
+                _currentElementKeyHere = savedElementKeyHere;
+            }
         }
 
         // 6.1 surface
@@ -1603,7 +1689,8 @@ namespace Noisemaker.Hlsl.Compiler
             if (inline != null) surf = inline;
             else if (node is ChainNode chn)
             {
-                _valueKeys.Add(JoinKey(_currentElementKey, SeededDraw.DrawKeyParamName(opName, def.Name)));
+                string baseKey = WrittenInLet(node) ? _currentElementKey : _currentElementKeyHere;
+                _valueKeys.Add(JoinKey(baseKey, SeededDraw.DrawKeyParamName(opName, def.Name)));
                 try
                 {
                     int? idx = ProcessChain(chain, chn.Chain, null, true, writeName);
@@ -1613,7 +1700,8 @@ namespace Noisemaker.Hlsl.Compiler
             }
             else if (node is CallNode cnode)
             {
-                _valueKeys.Add(JoinKey(_currentElementKey, SeededDraw.DrawKeyParamName(opName, def.Name)));
+                string baseKey = WrittenInLet(node) ? _currentElementKey : _currentElementKeyHere;
+                _valueKeys.Add(JoinKey(baseKey, SeededDraw.DrawKeyParamName(opName, def.Name)));
                 try
                 {
                     int? idx = ProcessChain(chain, new List<Node> { cnode }, null, true, writeName);
