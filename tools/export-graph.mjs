@@ -164,13 +164,14 @@ async function bootstrapReference () {
         registerEffectAlias(`${namespace}.${func}`, instance.deprecatedBy)
       }
 
-      // Mark generators (no upstream-surface input) as STARTER ops (reference test
-      // shaders/tests/test_canvas_apply_step_params.js); else `solid().write(o0)`
-      // fails S005 (illegal chain).
+      // Mark generators (no upstream-surface input) as STARTER ops (reference
+      // canvas.js loadManifest / registerStarterOpForEffect & shaders-pragma.js
+      // register both `${namespace}.${func}` and bare `func`); else
+      // `solid().write(o0)` fails S005 and unwritten bare starters miss S006.
       const isStarter = !((instance.passes || []).some(p =>
         p.inputs && Object.values(p.inputs).some(v =>
           ['inputTex', 'inputTex3d', 'src', 'o0', 'o1'].includes(v))))
-      if (isStarter && registerStarterOps) registerStarterOps([`${namespace}.${func}`])
+      if (isStarter && registerStarterOps) registerStarterOps([`${namespace}.${func}`, func])
       if (instance.enums && mergeIntoEnums) await mergeIntoEnums(instance.enums)
 
       const defs = {}

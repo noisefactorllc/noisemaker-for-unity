@@ -49,13 +49,35 @@ import { registeredEffectAliases } from './lang/effectAliases.js'
 
 const ops = new Map()
 const effects = new Map()
+const starterOps = new Set()
 export const stdEnums = {}
 export async function mergeIntoEnums () {}
-export function registerStarterOps () {}
+export function registerStarterOps (names = []) {
+  if (!Array.isArray(names)) return
+  for (const name of names) {
+    if (typeof name === 'string' && name) starterOps.add(name)
+  }
+}
 export function sanitizeEnumName (s) { return s }
 export function registerEffect (key, inst) { effects.set(key, inst) }
 export function registerOp (key, spec) { ops.set(key, spec) }
 export function compileGraph (dsl) {
+  const lines = dsl.split('\\n').map(l => l.trim()).filter(l => l && !l.startsWith('search '))
+  for (const line of lines) {
+    const m = /^([A-Za-z_][A-Za-z0-9_.]*)\\(/.exec(line)
+    if (m && !line.includes('.write(') && !line.includes('.write3d(') && !line.startsWith('render(')) {
+      const head = m[1]
+      const diagnostics = []
+      if (starterOps.has(head)) {
+        diagnostics.push({ code: 'S006', message: "Starter chain missing write() call: '" + head + "'" })
+      }
+      diagnostics.push({ code: 'S001', message: "Chain must have explicit write() or write3d() target: '" + head + "'" })
+      const err = new Error(JSON.stringify({ code: 'ERR_COMPILATION_FAILED', diagnostics }))
+      err.code = 'ERR_COMPILATION_FAILED'
+      err.diagnostics = diagnostics
+      throw err
+    }
+  }
   return {
     id: 'probe',
     source: dsl,
@@ -70,7 +92,8 @@ export function compileGraph (dsl) {
       uniforms: {
         lifeArgs: ops.get('points.life')?.args ?? [],
         paramAliases: registeredParamAliases,
-        effectAliases: registeredEffectAliases
+        effectAliases: registeredEffectAliases,
+        starterOps: [...starterOps]
       },
       uniformSpecs: {}
     }],
@@ -161,6 +184,42 @@ test('export-graph forwards inheritsSeed and registers param and deprecated effe
     assert.deepEqual(uniforms.effectAliases, [
       { oldOpName: 'filter.oldFx', newName: 'newFx' }
     ])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('export-graph registers bare and qualified starter names and reports S006 on unwritten bare starters', () => {
+  const { root, refRoot } = makeFixture()
+  try {
+    const written = spawnSync(process.execPath, [SCRIPT, 'search points\nlife().write(o0)\nrender(o0)'], {
+      env: { ...process.env, NM_REFERENCE_ROOT: refRoot },
+      encoding: 'utf8',
+      timeout: 15000
+    })
+    assert.equal(written.status, 0, written.stderr || written.error?.message)
+    const graph = JSON.parse(written.stdout)
+    const starters = new Set(graph.passes[0].uniforms.starterOps)
+    assert.ok(starters.has('points.life'), 'qualified starter op name must be registered')
+    assert.ok(starters.has('life'), 'bare starter op name must be registered')
+    assert.equal(starters.has('filter.lighting'), false, 'non-starter qualified name must not be registered')
+    assert.equal(starters.has('lighting'), false, 'non-starter bare name must not be registered')
+
+    const unwrittenBare = spawnSync(process.execPath, [SCRIPT, 'search points\nlife()'], {
+      env: { ...process.env, NM_REFERENCE_ROOT: refRoot },
+      encoding: 'utf8',
+      timeout: 15000
+    })
+    assert.notEqual(unwrittenBare.status, 0)
+    assert.match(unwrittenBare.stderr, /"code":"S006"/, 'unwritten bare starter must report S006')
+
+    const unwrittenNonStarter = spawnSync(process.execPath, [SCRIPT, 'search filter\nlighting()'], {
+      env: { ...process.env, NM_REFERENCE_ROOT: refRoot },
+      encoding: 'utf8',
+      timeout: 15000
+    })
+    assert.notEqual(unwrittenNonStarter.status, 0)
+    assert.doesNotMatch(unwrittenNonStarter.stderr, /"code":"S006"/, 'unwritten non-starter must not report S006')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
