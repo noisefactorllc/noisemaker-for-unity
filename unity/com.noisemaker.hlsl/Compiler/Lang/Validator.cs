@@ -439,6 +439,13 @@ namespace Noisemaker.Hlsl.Compiler
                     c.LetOccurrence = NextOccurrence(OccurrenceOf(c));
                     own.Add(c);
                 }
+                else if (c.LetCallName != null)
+                {
+                    c.LetKey = letKey;
+                    c.LetScope = "";
+                    c.LetName = null;
+                    own.Add(c);
+                }
                 foreach (Node value in EffectValuesOf(c)) MarkLetValue(value);
             }
             NameLetElements(own, letKey);
@@ -1022,6 +1029,7 @@ namespace Noisemaker.Hlsl.Compiler
                     merged.Namespace = call.Namespace ?? vc.Namespace;
                     CopyLetMarks(vc, merged);
                     CopyLetMarks(call, merged);
+                    merged.LetCallName = call.Name;
                     return merged;
                 }
             }

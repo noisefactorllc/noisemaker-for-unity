@@ -199,6 +199,7 @@ namespace Noisemaker.Hlsl.Compiler
         public string LetOccurrence { get; set; } // the occurrence name counted at the let
         public string LetName { get; set; }       // the key name the let gives this element
         public bool LetCounted { get; set; }      // counted at a let, not at a use
+        public string LetCallName { get; set; }   // let name called to build this merged call (not copied on clone)
     }
 
     // Insertion-ordered kwargs (JS object key order is parity-significant: it drives
