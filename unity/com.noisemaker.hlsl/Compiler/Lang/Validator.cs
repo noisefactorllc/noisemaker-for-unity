@@ -80,6 +80,8 @@ namespace Noisemaker.Hlsl.Compiler
         private readonly Dictionary<StepArgs, ElementIdRecord> _elementIdRecords = new Dictionary<StepArgs, ElementIdRecord>();
         private readonly HashSet<int> _letIdUses = new HashSet<int>();
         private int _letIdOrigins;
+        private int _letCallOrigins;
+        private readonly HashSet<int> _activeLetCalls = new HashSet<int>();
         // The program directive or the closest seeded element enclosing a surface value.
         private double? _scopeSeed;
         // Occurrence names: the elements of each effect name, counted in source order
@@ -202,6 +204,7 @@ namespace Noisemaker.Hlsl.Compiler
             {
                 case CallNode c:
                     c.HeldByLet = true;
+                    c.LetCallOrigin = ++_letCallOrigins;
                     foreach (Node a in c.Args) MarkHeldByLet(a);
                     if (c.Kwargs != null) foreach (string k in c.Kwargs.Keys) MarkHeldByLet(c.Kwargs.Get(k));
                     break;
@@ -916,6 +919,7 @@ namespace Noisemaker.Hlsl.Compiler
         private static void CopyLetMarks(CallNode from, CallNode to)
         {
             if (from == null || to == null) return;
+            to.LetCallOrigin = from.LetCallOrigin;
             if (from.LetKey != null) to.LetKey = from.LetKey;
             if (from.LetScope != null) to.LetScope = from.LetScope;
             if (from.LetOccurrence != null) to.LetOccurrence = from.LetOccurrence;
@@ -1070,6 +1074,7 @@ namespace Noisemaker.Hlsl.Compiler
                         Kwargs = call.Kwargs,
                         Namespace = call.Namespace,
                         HeldByLet = call.HeldByLet,
+                        LetCallOrigin = call.LetCallOrigin,
                         LocLine = call.LocLine,
                         LocCol = call.LocCol,
                         LocColumn = call.LocColumn
@@ -1513,6 +1518,13 @@ namespace Noisemaker.Hlsl.Compiler
         private void ResolveArgs(List<Step> chain, OpSpec spec, CallNode call, string opName, Node original, StepArgs args, string writeName, List<string> authoredInputs = null,
             string elementKey = null, string elementKeyHere = null, double? elementSeed = null)
         {
+            // A let may be called at several nested sites with different overrides.
+            // Only re-entering the same written call on the active path is a cycle.
+            if (call.LetCallOrigin is int origin && !_activeLetCalls.Add(origin))
+            {
+                PushDiag("S001", original, "Recursive let expansion in " + call.Name + "()");
+                return;
+            }
             OrderedKwargs kw = call.Kwargs;
             var seen = new HashSet<string>();
             List<ParamDef> specArgs = spec.Args;
@@ -1662,6 +1674,7 @@ namespace Noisemaker.Hlsl.Compiler
             }
             finally
             {
+                if (call.LetCallOrigin.HasValue) _activeLetCalls.Remove(call.LetCallOrigin.Value);
                 _scopeSeed = savedSeed;
                 _currentElementKey = savedElementKey;
                 _currentElementKeyHere = savedElementKeyHere;

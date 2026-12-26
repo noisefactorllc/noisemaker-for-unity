@@ -67,6 +67,7 @@ namespace CompilerContractTests
             TestLetDoesNotShadowAutomationEnums();
             TestLetChainBindingsWithoutS006();
             TestLetArgScopeSeeds();
+            TestRecursiveLetCalls();
             TestContracts2x();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
@@ -4231,6 +4232,52 @@ namespace CompilerContractTests
             {
                 var validated = Validator.Validate(Parser.Parse(Lexer.Lex(bad.Item2), reg), reg);
                 Check(validated.Diagnostics.Exists(d => d.Code == "S003"), bad.Item1);
+            }
+        }
+
+        private static void TestRecursiveLetCalls()
+        {
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+            const string preamble = "search synth, mixer, filter\n";
+            const string output = "\nrender(o0)\n";
+            var cycles = new[]
+            {
+                "let a = channelCombine(rTex: a())\na().write(o0)",
+                "let a = channelCombine(rTex: b())\nlet b = channelCombine(gTex: a())\na().write(o0)",
+                "let a = channelCombine(rTex: noise().blendMode(blendTex: a().blur()))\na().write(o0)"
+            };
+            foreach (string body in cycles)
+            {
+                try
+                {
+                    DslCompiler.Compile(preamble + body + output, reg);
+                    Check(false, "recursive let compiled: " + body);
+                }
+                catch (CompileException ex)
+                {
+                    Check(ex.Diagnostics != null && ex.Diagnostics.Exists(d =>
+                        d.Code == "S001" && d.Message.Contains("Recursive let")),
+                        "recursive let reported as a compile diagnostic: " + body);
+                }
+            }
+
+            // Separate uses of one binding may nest, override a default, or refer
+            // to the previous declaration of a shadowed name.
+            var valid = new (string body, int mixers)[]
+            {
+                ("let a = channelCombine()\na(rTex: a(rTex: noise()), gTex: a()).write(o0)", 3),
+                ("let a = channelCombine(rTex: a())\na(rTex: noise()).write(o0)", 1),
+                ("let a = noise()\nlet a = channelCombine(rTex: a())\na().write(o0)", 1)
+            };
+            foreach (var test in valid)
+            {
+                string src = preamble + test.body + output;
+                var result = Validator.Validate(Parser.Parse(Lexer.Lex(src), reg), reg);
+                Check(result.Diagnostics.Count == 0, "finite let validates cleanly: " + test.body);
+                var graph = DslCompiler.Compile(src, reg);
+                Check(graph.Passes.FindAll(p => p.EffectKey == "mixer.channelCombine").Count == test.mixers,
+                    "all finite let calls compile: " + test.body);
             }
         }
 
