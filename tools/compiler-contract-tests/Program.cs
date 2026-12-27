@@ -73,6 +73,7 @@ namespace CompilerContractTests
             TestLabelledFeedbackReorder();
             TestSavedEffectLabelLocations();
             TestSavedBareNoiseName();
+            TestCapturedArgumentRebind();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
 
@@ -4950,6 +4951,70 @@ namespace CompilerContractTests
                     && Math.Abs(actualScaleX - c.expectedScaleX) <= 1e-12,
                     c.name + " resolves synth.noise with seed=" + c.expectedSeed + " octaves=" + c.expectedOctaves + " scaleX=" + c.expectedScaleX +
                     " (got pass=" + (noisePass != null ? noisePass.EffectKey : "null") + " seed=" + actualSeed + " octaves=" + actualOctaves + " scaleX=" + actualScaleX + ")");
+            }
+        }
+
+        private static void TestCapturedArgumentRebind()
+        {
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+
+            string rebindSrc =
+                "search synth, mixer\n" +
+                "seed 7\n" +
+                "let c = noise()\n" +
+                "let c = blendMode(blendTex: c())\n" +
+                "noise().c().noise().write(o0)\n" +
+                "render(o0)\n";
+            var rebindVal = Validator.Validate(Parser.Parse(Lexer.Lex(rebindSrc), reg), reg);
+            Check(rebindVal.Diagnostics.Count == 0,
+                "rebound let c capturing prior c() validates with 0 diagnostics");
+            RenderGraph rebindGraph = DslCompiler.Compile(rebindSrc, reg);
+            var rebindNoises = rebindGraph.Passes.FindAll(p => p.EffectKey == "synth.noise");
+            Pass rebindBlend = rebindGraph.Passes.Find(p => p.EffectKey == "mixer.blendMode");
+            Check(rebindNoises.Count == 3 && rebindBlend != null,
+                "rebound let c graph compiles 3 synth.noise passes and mixer.blendMode (got " + rebindNoises.Count + ")");
+            if (rebindNoises.Count == 3 && rebindBlend != null)
+            {
+                double s0 = rebindNoises[0].Uniforms.TryGetValue("seed", out UniformValue u0) ? u0.Number : double.NaN;
+                double s1 = rebindNoises[1].Uniforms.TryGetValue("seed", out UniformValue u1) ? u1.Number : double.NaN;
+                double s2 = rebindNoises[2].Uniforms.TryGetValue("seed", out UniformValue u2) ? u2.Number : double.NaN;
+                string capturedOut = rebindNoises[1].Outputs.TryGetValue("fragColor", out string co) ? co : null;
+                Check(Math.Abs(s0 - 22.0) <= 1e-12 && Math.Abs(s1 - 83.0) <= 1e-12 && Math.Abs(s2 - 61.0) <= 1e-12,
+                    "rebound let c keeps captured noise seed 83 with outer seeds 22, 61 (got " + s0 + ", " + s1 + ", " + s2 + ")");
+                Check(!string.IsNullOrEmpty(capturedOut)
+                    && rebindBlend.Inputs.TryGetValue("tex", out string blendIn) && blendIn == capturedOut,
+                    "rebound let c wires captured noise (seed 83) into blendMode tex input");
+            }
+
+            string controlSrc =
+                "search synth, mixer\n" +
+                "seed 7\n" +
+                "let a = noise()\n" +
+                "let c = blendMode(blendTex: a())\n" +
+                "let a = a()\n" +
+                "a(_id: \"z\").c().write(o0)\n" +
+                "render(o0)\n";
+            var controlVal = Validator.Validate(Parser.Parse(Lexer.Lex(controlSrc), reg), reg);
+            Check(controlVal.Diagnostics.Count == 0,
+                "rebound let a control validates with 0 diagnostics");
+            RenderGraph controlGraph = DslCompiler.Compile(controlSrc, reg);
+            var controlNoises = controlGraph.Passes.FindAll(p => p.EffectKey == "synth.noise");
+            Pass controlBlend = controlGraph.Passes.Find(p => p.EffectKey == "mixer.blendMode");
+            Check(controlNoises.Count == 2 && controlBlend != null,
+                "rebound let a control compiles 2 synth.noise passes and mixer.blendMode (got " + controlNoises.Count + ")");
+            if (controlNoises.Count == 2 && controlBlend != null)
+            {
+                double outerSeed = controlNoises[0].Uniforms.TryGetValue("seed", out UniformValue u0) ? u0.Number : double.NaN;
+                double capturedSeed = controlNoises[1].Uniforms.TryGetValue("seed", out UniformValue u1) ? u1.Number : double.NaN;
+                string capturedOut = controlNoises[1].Outputs.TryGetValue("fragColor", out string co) ? co : null;
+                Check(controlNoises[0].StateId == Expander.ElementStateKey("z", "synth.noise")
+                    && Math.Abs(outerSeed - 84.0) <= 1e-12
+                    && Math.Abs(capturedSeed - 96.0) <= 1e-12,
+                    "rebound let a control keeps captured noise seed 96 inside c and outer a(_id: \"z\") seed 84 (got outer=" + outerSeed + ", captured=" + capturedSeed + ")");
+                Check(!string.IsNullOrEmpty(capturedOut)
+                    && controlBlend.Inputs.TryGetValue("tex", out string blendIn) && blendIn == capturedOut,
+                    "rebound let a control wires captured noise (seed 96) into blendMode tex input");
             }
         }
 
