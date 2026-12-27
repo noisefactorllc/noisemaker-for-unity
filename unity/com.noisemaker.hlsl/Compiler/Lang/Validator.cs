@@ -900,6 +900,7 @@ namespace Noisemaker.Hlsl.Compiler
         {
             double value;
             if (def.Choices != null && def.Choices.TryGetValue(name, out value)) return true;
+            if (def.StringChoices != null && def.StringChoices.ContainsKey(name)) return true;
             List<string> prefix = EnumPaths.NormalizeMemberPath(def.EnumPath ?? def.Enum);
             if (prefix == null) return false;
             List<string> path = EnumPaths.ApplyEnumPrefix(new List<string> { name }, prefix);
@@ -1697,7 +1698,10 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     authoredInputs.Add(def.Name);
                 }
-                Node node = Substitute(rawNode);
+                Node node = (def.Type == "string" && rawNode is IdentNode rawIdent &&
+                    def.StringChoices != null && def.StringChoices.ContainsKey(rawIdent.Name))
+                    ? rawNode
+                    : Substitute(rawNode);
                 if (kw != null && kw.Has(def.Name)) seen.Add(def.Name);
 
                 // ArrayLiteral (reference/02 §6 array-literal branch).
@@ -2108,14 +2112,78 @@ namespace Noisemaker.Hlsl.Compiler
                 return;
             }
             if (node is StringNode sn) { args.Set(argKey, ArgValue.OfString(sn.Value)); return; }
-            if (node is IdentNode idn && def.Choices != null)
+            bool hasChoices = def.StringChoices != null || def.Choices != null;
+            if (hasChoices && (node is IdentNode || node is MemberNode))
             {
-                if (def.Choices.TryGetValue(idn.Name, out double cv)) args.Set(argKey, ArgValue.Of(cv));
-                else { PushDiag("S001", node, "Invalid choice '" + idn.Name + "' for string parameter '" + def.Name + "'"); args.Set(argKey, DefaultArg(def)); }
+                string choiceName = null;
+                string rawName;
+                if (node is IdentNode idn)
+                {
+                    choiceName = idn.Name;
+                    rawName = idn.Name;
+                }
+                else
+                {
+                    var mn = (MemberNode)node;
+                    rawName = mn.Path != null ? string.Join(".", mn.Path) : "";
+                    List<string> prefix = EnumPaths.NormalizeMemberPath(def.Enum ?? def.EnumPath);
+                    if (prefix != null && mn.Path != null && mn.Path.Count == prefix.Count + 1 &&
+                        EnumPaths.PathStartsWith(mn.Path, prefix))
+                    {
+                        string tail = mn.Path[mn.Path.Count - 1];
+                        if (IsBareChoiceName(tail)) choiceName = tail;
+                    }
+                }
+
+                if (choiceName != null && def.StringChoices != null &&
+                    def.StringChoices.TryGetValue(choiceName, out string sv))
+                {
+                    args.Set(argKey, ArgValue.OfString(sv));
+                }
+                else
+                {
+                    string validNames = FormatStringChoiceNames(def.StringChoices);
+                    string msg = !string.IsNullOrEmpty(validNames)
+                        ? "Unknown value '" + rawName + "' for '" + def.Name + "'. Valid values: " + validNames
+                        : "Invalid choice '" + rawName + "' for string parameter '" + def.Name + "'";
+                    PushDiag("S001", node, msg);
+                    args.Set(argKey, DefaultArg(def));
+                }
                 return;
             }
             if (node != null) { PushDiag("S001", node, "String parameter '" + def.Name + "' requires a quoted string literal, got " + node.Kind); args.Set(argKey, DefaultArg(def)); return; }
             args.Set(argKey, DefaultArg(def));
+        }
+
+        private static bool IsBareChoiceName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            char c0 = name[0];
+            if (!((c0 >= 'a' && c0 <= 'z') || (c0 >= 'A' && c0 <= 'Z') || c0 == '_')) return false;
+            for (int i = 1; i < name.Length; i++)
+            {
+                char c = name[i];
+                if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'))
+                    return false;
+            }
+            try
+            {
+                List<Token> toks = Lexer.Lex(name);
+                return toks.Count > 0 && toks[0].Type == TokenType.IDENT && toks[0].Lexeme == name;
+            }
+            catch (DslSyntaxError)
+            {
+                return false;
+            }
+        }
+
+        private static string FormatStringChoiceNames(OrderedMap<string, string> choices)
+        {
+            if (choices == null || choices.Count == 0) return null;
+            var names = new List<string>(choices.Count);
+            foreach (var kv in choices)
+                if (kv.Value != null && IsBareChoiceName(kv.Key)) names.Add(kv.Key);
+            return names.Count > 0 ? string.Join(", ", names) : null;
         }
 
         private ArgValue CoerceDiscreteIntArg(double raw, ParamDef def, Node node, CallNode call)

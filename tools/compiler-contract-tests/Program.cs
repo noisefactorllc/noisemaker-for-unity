@@ -84,6 +84,7 @@ namespace CompilerContractTests
             TestExportedProgramCameraIntake();
             TestColorVectorCoercion();
             TestVec2AndVec3InvalidArgumentDefaults();
+            TestStringChoiceArguments();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
 
@@ -6313,6 +6314,166 @@ namespace CompilerContractTests
             AssertVecCase("grade shadowTint valid vec3 control",
                 "search synth, filter, render\nseed 7\nnoise().grade(shadowTint: vec3(0.1, 0.2, 0.3)).write(o0)\nrender(o0)\n",
                 "filter.grade", "shadowTint", new[] { 0.1, 0.2, 0.3 }, null, 0);
+        }
+
+        private static void TestStringChoiceArguments()
+        {
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+
+            void AssertValidTextChoice(string label, string src, string paramName, string expectedValue)
+            {
+                try
+                {
+                    var val = Validator.Validate(Parser.Parse(Lexer.Lex(src), reg), reg);
+                    Check(val.Diagnostics.Count == 0,
+                        label + ": expected 0 diagnostics (got " + val.Diagnostics.Count +
+                        (val.Diagnostics.Count > 0 ? ": " + val.Diagnostics[0].Code + " " + val.Diagnostics[0].Message : "") + ")");
+                    RenderGraph graph = DslCompiler.Compile(src, reg);
+                    Pass pass = graph.Passes.Find(p => p.EffectKey == "filter.text");
+                    UniformValue uv = null;
+                    bool ok = pass != null && pass.Uniforms.TryGetValue(paramName, out uv) &&
+                        uv.Kind == UniformValueKind.String && uv.String == expectedValue;
+                    Check(ok, label + ": filter.text." + paramName + " == '" + expectedValue + "' (got " +
+                        (uv != null ? uv.Kind + ":" + uv.String : "missing") + ")");
+                }
+                catch (Exception ex)
+                {
+                    Check(false, label + ": threw " + ex.GetType().Name + ": " + ex.Message);
+                }
+            }
+
+            void AssertInvalidTextChoice(string label, string src, string paramName, string expectedDefault,
+                string expectedSubstr)
+            {
+                try
+                {
+                    var val = Validator.Validate(Parser.Parse(Lexer.Lex(src), reg), reg);
+                    bool hasS001 = val.Diagnostics.Count == 1 && val.Diagnostics[0].Code == "S001";
+                    Check(hasS001, label + ": expected 1 S001 diagnostic (got count=" + val.Diagnostics.Count +
+                        (val.Diagnostics.Count > 0 ? ", code=" + val.Diagnostics[0].Code : "") + ")");
+                    bool hasSubstr = val.Diagnostics.Count > 0 && val.Diagnostics[0].Message != null &&
+                        val.Diagnostics[0].Message.Contains(expectedSubstr);
+                    Check(hasSubstr, label + ": expected diagnostic containing '" + expectedSubstr + "' (got '" +
+                        (val.Diagnostics.Count > 0 ? val.Diagnostics[0].Message : "") + "')");
+
+                    Step step = null;
+                    foreach (var s in val.Plans[0].Chain)
+                        if (s.Op == "filter.text") { step = s; break; }
+                    ArgValue av = step?.Args.Get(paramName);
+                    Check(av != null && av.Kind == ArgKind.String && av.String == expectedDefault,
+                        label + ": validated arg filter.text." + paramName + " defaults to '" + expectedDefault + "'");
+
+                    bool threw = false;
+                    try { DslCompiler.Compile(src, reg); }
+                    catch (CompileException cex)
+                    {
+                        threw = cex.Diagnostics != null && cex.Diagnostics.Count == 1 && cex.Diagnostics[0].Code == "S001";
+                    }
+                    Check(threw, label + ": DslCompiler.Compile refuses S001");
+                }
+                catch (Exception ex)
+                {
+                    Check(false, label + ": threw " + ex.GetType().Name + ": " + ex.Message);
+                }
+            }
+
+            // Unquoted font and justify choices.
+            var validFontChoices = new (string choice, string expected)[]
+            {
+                ("nunito", "Nunito"),
+                ("sansSerif", "sans-serif"),
+                ("serif", "serif"),
+                ("monospace", "monospace"),
+                ("cursive", "cursive"),
+                ("fantasy", "fantasy"),
+            };
+            foreach (var c in validFontChoices)
+            {
+                AssertValidTextChoice("text font bare " + c.choice,
+                    "search synth, filter\nsolid().text(font: " + c.choice + ").write(o0)\nrender(o0)\n",
+                    "font", c.expected);
+            }
+
+            var validJustifyChoices = new (string choice, string expected)[]
+            {
+                ("left", "left"),
+                ("center", "center"),
+                ("right", "right"),
+            };
+            foreach (var c in validJustifyChoices)
+            {
+                AssertValidTextChoice("text justify bare " + c.choice,
+                    "search synth, filter\nsolid().text(justify: " + c.choice + ").write(o0)\nrender(o0)\n",
+                    "justify", c.expected);
+            }
+
+            // Qualified member paths for string choices.
+            AssertValidTextChoice("text font member filter.text.font.nunito",
+                "search synth, filter\nsolid().text(font: filter.text.font.nunito).write(o0)\nrender(o0)\n",
+                "font", "Nunito");
+            AssertValidTextChoice("text font member filter.text.font.sansSerif",
+                "search synth, filter\nsolid().text(font: filter.text.font.sansSerif).write(o0)\nrender(o0)\n",
+                "font", "sans-serif");
+            AssertValidTextChoice("text justify member filter.text.justify.right",
+                "search synth, filter\nsolid().text(justify: filter.text.justify.right).write(o0)\nrender(o0)\n",
+                "justify", "right");
+
+            // Quoted strings, positional args, let bindings, and choice precedence over let.
+            AssertValidTextChoice("text font quoted serif",
+                "search synth, filter\nsolid().text(font: \"serif\").write(o0)\nrender(o0)\n",
+                "font", "serif");
+            AssertValidTextChoice("text justify quoted left",
+                "search synth, filter\nsolid().text(justify: \"left\").write(o0)\nrender(o0)\n",
+                "justify", "left");
+            AssertValidTextChoice("text positional bare font sansSerif",
+                "search synth, filter\nsolid().text(\"hi\", sansSerif).write(o0)\nrender(o0)\n",
+                "font", "sans-serif");
+            AssertValidTextChoice("text font let-bound quoted string",
+                "search synth, filter\nlet f = \"monospace\"\nsolid().text(font: f).write(o0)\nrender(o0)\n",
+                "font", "monospace");
+            AssertValidTextChoice("text font own choice wins over same-named let",
+                "search synth, filter\nlet serif = \"monospace\"\nsolid().text(font: serif).write(o0)\nrender(o0)\n",
+                "font", "serif");
+
+            // Invalid choice names, wrong member paths, state idents, non-choice string params, and numeric literals.
+            AssertInvalidTextChoice("text font invalid nope",
+                "search synth, filter\nsolid().text(font: nope).write(o0)\nrender(o0)\n",
+                "font", "Nunito", "Unknown value 'nope' for 'font'. Valid values: nunito, sansSerif, serif, monospace, cursive, fantasy");
+            AssertInvalidTextChoice("text justify invalid nope",
+                "search synth, filter\nsolid().text(justify: nope).write(o0)\nrender(o0)\n",
+                "justify", "center", "Unknown value 'nope' for 'justify'. Valid values: left, center, right");
+            AssertInvalidTextChoice("text font invalid member filter.text.font.nope",
+                "search synth, filter\nsolid().text(font: filter.text.font.nope).write(o0)\nrender(o0)\n",
+                "font", "Nunito", "Unknown value 'filter.text.font.nope' for 'font'. Valid values: nunito, sansSerif, serif, monospace, cursive, fantasy");
+            AssertInvalidTextChoice("text font wrong-param member filter.text.justify.left",
+                "search synth, filter\nsolid().text(font: filter.text.justify.left).write(o0)\nrender(o0)\n",
+                "font", "Nunito", "Unknown value 'filter.text.justify.left' for 'font'. Valid values: nunito, sansSerif, serif, monospace, cursive, fantasy");
+            AssertInvalidTextChoice("text font short member font.nunito",
+                "search synth, filter\nsolid().text(font: font.nunito).write(o0)\nrender(o0)\n",
+                "font", "Nunito", "Unknown value 'font.nunito' for 'font'. Valid values: nunito, sansSerif, serif, monospace, cursive, fantasy");
+            AssertInvalidTextChoice("text font state ident time",
+                "search synth, filter\nsolid().text(font: time).write(o0)\nrender(o0)\n",
+                "font", "Nunito", "Unknown value 'time' for 'font'. Valid values: nunito, sansSerif, serif, monospace, cursive, fantasy");
+            AssertInvalidTextChoice("text non-choice string param refuses ident",
+                "search synth, filter\nsolid().text(text: nunito).write(o0)\nrender(o0)\n",
+                "text", "Hello World", "String parameter 'text' requires a quoted string literal, got Ident");
+            AssertInvalidTextChoice("text font refuses numeric literal",
+                "search synth, filter\nsolid().text(font: 42).write(o0)\nrender(o0)\n",
+                "font", "Nunito", "String parameter 'font' requires a quoted string literal, got Number");
+
+            // Numeric choices remain intact alongside string choices.
+            OpSpec scrollOp = reg.GetOp("filter.scroll");
+            ParamDef wrapDef = scrollOp?.Args.Find(a => a.Name == "wrap");
+            Check(wrapDef != null && wrapDef.Choices != null && wrapDef.Choices.Count == 3 &&
+                wrapDef.Choices["mirror"] == 0 && wrapDef.Choices["repeat"] == 1 && wrapDef.Choices["clamp"] == 2,
+                "filter.scroll wrap numeric choices preserved");
+            RenderGraph scrollGraph = DslCompiler.Compile(
+                "search synth, filter\nsolid().scroll(wrap: repeat).write(o0)\nrender(o0)\n", reg);
+            Pass scrollPass = scrollGraph.Passes.Find(p => p.EffectKey == "filter.scroll");
+            Check(scrollPass != null && scrollPass.Uniforms.TryGetValue("wrap", out UniformValue wrapUv) &&
+                wrapUv.Kind == UniformValueKind.Number && wrapUv.Number == 1.0,
+                "filter.scroll(wrap: repeat) compiles to numeric 1");
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)

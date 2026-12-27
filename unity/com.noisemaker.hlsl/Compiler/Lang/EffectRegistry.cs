@@ -43,7 +43,8 @@ namespace Noisemaker.Hlsl.Compiler
         public string Uniform { get; set; }   // GPU uniform name (NOT the args key — reference/02 H9)
         public string Enum { get; set; }       // enum prefix
         public string EnumPath { get; set; }   // enum prefix (takes precedence form)
-        public OrderedMap<string, double> Choices { get; set; } // inline named choices, null if none
+        public OrderedMap<string, double> Choices { get; set; } // inline named numeric choices, null if none
+        public OrderedMap<string, string> StringChoices { get; set; } // inline named string choices, null if none
         public string DefaultFrom { get; set; } // fallback param (by DSL name)
         public bool InheritsSeed { get; set; } // global opts into the program seed (definition inheritsSeed)
     }
@@ -310,14 +311,20 @@ namespace Noisemaker.Hlsl.Compiler
                     string enumPath = Str(g, "enum");
                     if (enumPath == null) enumPath = Str(g, "enumPath");
 
-                    OrderedMap<string, double> choices = ParseChoices(g.Get("choices"));
-                    if (choices != null && choices.Count > 0 && enumPath == null && ns != null)
+                    JsonValue rawChoices = g.Get("choices");
+                    OrderedMap<string, double> choices = ParseChoices(rawChoices);
+                    OrderedMap<string, string> stringChoices = ParseStringChoices(rawChoices);
+                    if (enumPath == null && ns != null &&
+                        ((choices != null && choices.Count > 0) || (stringChoices != null && stringChoices.Count > 0)))
                     {
                         // choices with no explicit enum: synthesize an enum path and
-                        // register the choices as enums (canvas.js parity).
+                        // register numeric choices as enums (canvas.js parity).
                         enumPath = ns + "." + func + "." + key;
-                        foreach (var c in choices)
-                            Enums.RegisterChoice(new[] { ns, func, key, c.Key }, c.Value);
+                        if (choices != null)
+                        {
+                            foreach (var c in choices)
+                                Enums.RegisterChoice(new[] { ns, func, key, c.Key }, c.Value);
+                        }
                     }
 
                     var pd = new ParamDef
@@ -330,6 +337,7 @@ namespace Noisemaker.Hlsl.Compiler
                         Enum = enumPath,
                         EnumPath = enumPath,
                         Choices = choices,
+                        StringChoices = stringChoices,
                         DefaultFrom = Str(g, "defaultFrom"),
                         InheritsSeed = Bool(g, "inheritsSeed")
                     };
@@ -377,6 +385,19 @@ namespace Noisemaker.Hlsl.Compiler
                 if (kv.Value.Kind == JsonKind.Number) map.Add(kv.Key, kv.Value.AsNumber);
             }
             return map;
+        }
+
+        private static OrderedMap<string, string> ParseStringChoices(JsonValue choices)
+        {
+            if (choices == null || choices.Kind != JsonKind.Object) return null;
+            var map = new OrderedMap<string, string>();
+            foreach (var kv in choices.AsObject)
+            {
+                // reference skips keys ending ':' (UI separators). String values only.
+                if (kv.Key.EndsWith(":", StringComparison.Ordinal)) continue;
+                if (kv.Value.Kind == JsonKind.String) map.Add(kv.Key, kv.Value.AsString);
+            }
+            return map.Count > 0 ? map : null;
         }
 
         // Pipeline inputs whose presence makes an effect a non-starter (reference
