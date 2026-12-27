@@ -1191,7 +1191,7 @@ namespace Noisemaker.Hlsl.Compiler
                     return new NumberNode { Value = ParseFloatJs(token.Lexeme) };
                 case TokenType.STRING:
                     Advance();
-                    return new StringNode { Value = token.Lexeme };
+                    return new StringNode { Value = token.Lexeme, LocLine = token.Line, LocCol = token.Col };
                 case TokenType.HEX:
                     Advance();
                     return ParseHex(token.Lexeme);

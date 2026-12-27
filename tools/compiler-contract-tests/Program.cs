@@ -71,6 +71,7 @@ namespace CompilerContractTests
             TestContracts2x();
             TestLightingHeightTexBinding();
             TestLabelledFeedbackReorder();
+            TestSavedEffectLabelLocations();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
 
@@ -4850,6 +4851,60 @@ namespace CompilerContractTests
                 && heroWithSecondLoaded.Passes.Exists(p => p.EffectKey == "filter.feedback" && p.Inputs.TryGetValue("selfTex", out string t) && t == secondTex)
                 && heroWithSecondLoaded.Passes.Exists(p => p.EffectKey == "filter.feedback" && p.Outputs.TryGetValue("fragColor", out string t) && t == secondTex),
                 "normalized export preserves hero and second feedback reads and writes after inserting noise().write(o1)");
+        }
+
+        private static void TestSavedEffectLabelLocations()
+        {
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+
+            string aliasedReuseSrc =
+                "search synth\n" +
+                "seed 7\n" +
+                "let a = noise(_id: \"k\")\n" +
+                "let b = a\n" +
+                "a().write(o1)\n" +
+                "b().write(o0)\n" +
+                "render(o0)\n";
+            var aliasedVal = Validator.Validate(Parser.Parse(Lexer.Lex(aliasedReuseSrc), reg), reg);
+            Diagnostic aliasedS011 = aliasedVal.Diagnostics.Find(d => d.Code == "S011");
+            Check(aliasedVal.Diagnostics.Count == 1 && aliasedS011 != null && aliasedS011.Severity == DiagnosticSeverity.Error
+                && !aliasedVal.Diagnostics.Exists(d => d.Code == "S010")
+                && aliasedS011.Line == 3 && aliasedS011.Column == 20
+                && aliasedS011.Location != null && aliasedS011.Location.Line == 3 && aliasedS011.Location.Column == 20,
+                "aliased let reuse a()/b() reports S011 at 3:20 (got " + (aliasedS011 != null ? $"{aliasedS011.Code} {aliasedS011.Line}:{aliasedS011.Column}" : "none") + ")");
+
+            string directReuseSrc =
+                "search synth\n" +
+                "seed 7\n" +
+                "let a = noise(_id: \"k\")\n" +
+                "a().write(o1)\n" +
+                "a().write(o0)\n" +
+                "render(o0)\n";
+            var directVal = Validator.Validate(Parser.Parse(Lexer.Lex(directReuseSrc), reg), reg);
+            Diagnostic directS011 = directVal.Diagnostics.Find(d => d.Code == "S011");
+            Check(directVal.Diagnostics.Count == 1 && directS011 != null && directS011.Severity == DiagnosticSeverity.Error
+                && !directVal.Diagnostics.Exists(d => d.Code == "S010")
+                && directS011.Line == 3 && directS011.Column == 20
+                && directS011.Location != null && directS011.Location.Line == 3 && directS011.Location.Column == 20,
+                "direct let reuse a()/a() reports S011 at 3:20 (got " + (directS011 != null ? $"{directS011.Code} {directS011.Line}:{directS011.Column}" : "none") + ")");
+
+            string singleBSrc =
+                "search synth\n" +
+                "seed 7\n" +
+                "let a = noise(_id: \"k\")\n" +
+                "let b = a\n" +
+                "b().write(o0)\n" +
+                "render(o0)\n";
+            var singleBVal = Validator.Validate(Parser.Parse(Lexer.Lex(singleBSrc), reg), reg);
+            Check(singleBVal.Diagnostics.Count == 0, "single aliased b() use validates with zero diagnostics");
+            RenderGraph singleBGraph = DslCompiler.Compile(singleBSrc, reg);
+            Pass singleBPass = singleBGraph.Passes.Find(p => p.EffectKey == "synth.noise");
+            double actualSeed = singleBPass != null && singleBPass.Uniforms.TryGetValue("seed", out UniformValue uv) ? uv.Number : double.NaN;
+            Check(singleBPass != null
+                && singleBPass.StateId == Expander.ElementStateKey("k", "synth.noise")
+                && Math.Abs(actualSeed - 28.0) <= 1e-12,
+                "single aliased b() retains seed 28 and StateId id_k@synth.noise (got seed " + actualSeed + ")");
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)
