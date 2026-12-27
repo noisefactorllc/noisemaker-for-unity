@@ -5251,7 +5251,8 @@ namespace CompilerContractTests
                   directRender3d.InheritsVolumeSize && Math.Abs(directVolSize - 16.0) <= 1e-12,
                 "direct noise3d().render3d() preserves node_0_volumeCache and volumeSize=16 (got in=" + directVolIn + ", size=" + directVolSize + ")");
 
-            // 4. Inline solid also clears stale upstream particle pipeline state before downstream pointsRender().
+            // 4. Inline solid also clears stale upstream particle pipeline state before downstream pointsRender(),
+            //    contrasted against direct pass-through preserving x64 and global_xyz_node_1.
             string clearedPtsSrc =
                 "search synth, render, points\n" +
                 "solid().pointsEmit(stateSize: x64).solid().pointsRender().write(o0)\n" +
@@ -5263,6 +5264,34 @@ namespace CompilerContractTests
                       p.Uniforms.TryGetValue("stateSize", out UniformValue ss) && Math.Abs(ss.Number - 256.0) <= 1e-12 &&
                       (!p.Inputs.TryGetValue("xyzTex", out string xt) || xt != "global_xyz_node_1")),
                 "pointsRender after inline solid does not inherit stale emitter pipeline state");
+
+            string clearedNoisePtsSrc =
+                "search synth, points, render\n" +
+                "noise().pointsEmit(stateSize: x64).solid().pointsRender().write(o0)\n" +
+                "render(o0)\n";
+            var clearedNoisePtsVal = Validator.Validate(Parser.Parse(Lexer.Lex(clearedNoisePtsSrc), reg), reg);
+            Check(clearedNoisePtsVal.Diagnostics.Count == 0, "noise().pointsEmit(x64).solid().pointsRender() validates with 0 diagnostics");
+            RenderGraph clearedNoisePtsGraph = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(DslCompiler.Compile(clearedNoisePtsSrc, reg)));
+            var clearedNoisePtsRender = clearedNoisePtsGraph.Passes.FindAll(p => p.EffectKey == "render.pointsRender" && p.Inputs.ContainsKey("xyzTex"));
+            Check(clearedNoisePtsRender.Count > 0 &&
+                  clearedNoisePtsRender.TrueForAll(p => !p.InheritsStateSize &&
+                      p.Uniforms.TryGetValue("stateSize", out UniformValue ss) && Math.Abs(ss.Number - 256.0) <= 1e-12 &&
+                      p.Inputs.TryGetValue("xyzTex", out string xt) && xt == "global_xyz_chain_0" && xt != "global_xyz_node_1"),
+                "noise().pointsEmit(x64).solid().pointsRender() resets stateSize=256 and xyzTex=global_xyz_chain_0");
+
+            string directNoisePtsSrc =
+                "search synth, points, render\n" +
+                "noise().pointsEmit(stateSize: x64).pointsRender().write(o0)\n" +
+                "render(o0)\n";
+            var directNoisePtsVal = Validator.Validate(Parser.Parse(Lexer.Lex(directNoisePtsSrc), reg), reg);
+            Check(directNoisePtsVal.Diagnostics.Count == 0, "direct noise().pointsEmit(x64).pointsRender() validates with 0 diagnostics");
+            RenderGraph directNoisePtsGraph = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(DslCompiler.Compile(directNoisePtsSrc, reg)));
+            var directNoisePtsRender = directNoisePtsGraph.Passes.FindAll(p => p.EffectKey == "render.pointsRender" && p.Inputs.ContainsKey("xyzTex"));
+            Check(directNoisePtsRender.Count > 0 &&
+                  directNoisePtsRender.TrueForAll(p => p.InheritsStateSize &&
+                      p.Uniforms.TryGetValue("stateSize", out UniformValue ss) && Math.Abs(ss.Number - 64.0) <= 1e-12 &&
+                      p.Inputs.TryGetValue("xyzTex", out string xt) && xt == "global_xyz_node_1"),
+                "direct noise().pointsEmit(x64).pointsRender() preserves inheritsStateSize, stateSize=64, and xyzTex=global_xyz_node_1");
 
             // 5. Inline solid clears stale upstream analytical geometry before renderLandscape3d(),
             //    while direct volume pass-through preserves node_0_geoBuffer.
