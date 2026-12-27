@@ -78,6 +78,7 @@ namespace CompilerContractTests
             TestPerlinExportDefaults();
             TestBareRebindAndRandomLetMarks();
             TestVolumeToInlineSolidTransition();
+            TestInlineStarterParticleAndConsumerChannels();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
 
@@ -5289,6 +5290,109 @@ namespace CompilerContractTests
             string directGeoIn = directLandscape != null && directLandscape.Inputs.TryGetValue("analyticalGeo", out string dgi) ? dgi : null;
             Check(directLandscape != null && directGeoIn == "node_0_geoBuffer",
                 "direct noise3d().renderLandscape3d() preserves analyticalGeo=node_0_geoBuffer (got " + directGeoIn + ")");
+        }
+
+        private static void TestInlineStarterParticleAndConsumerChannels()
+        {
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+
+            // 1. Labelled emitter (_id: "emit") particle channels (xyz, vel, rgba, stateSize) are
+            //    cleared across an inline solid before downstream life() and pointsRender(),
+            //    while direct pass-through preserves global_{xyz,vel,rgba}_id_emit@render.pointsEmit.
+            string clearedEmitSrc =
+                "search synth, points, render\n" +
+                "solid().pointsEmit(_id: \"emit\", stateSize: x64).solid().life().pointsRender().write(o0)\n" +
+                "render(o0)\n";
+            var clearedEmitVal = Validator.Validate(Parser.Parse(Lexer.Lex(clearedEmitSrc), reg), reg);
+            Check(clearedEmitVal.Diagnostics.Count == 0, "labelled pointsEmit->solid->life->pointsRender validates with 0 diagnostics");
+            RenderGraph clearedEmitGraph = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(DslCompiler.Compile(clearedEmitSrc, reg)));
+            Pass clearedLifeSim = clearedEmitGraph.Passes.Find(p => p.EffectKey == "points.life" && p.Inputs.ContainsKey("velTex"));
+            Check(clearedLifeSim != null &&
+                  clearedLifeSim.Inputs.TryGetValue("xyzTex", out string clXyz) && clXyz == "global_xyz_chain_0" &&
+                  clearedLifeSim.Inputs.TryGetValue("velTex", out string clVel) && clVel == "global_vel_chain_0" &&
+                  clearedLifeSim.Inputs.TryGetValue("rgbaTex", out string clRgba) && clRgba == "global_rgba_chain_0" &&
+                  !clearedLifeSim.InheritsStateSize &&
+                  clearedLifeSim.Uniforms.TryGetValue("stateSize", out UniformValue clSs) && Math.Abs(clSs.Number - 256.0) <= 1e-12,
+                "life() after inline solid resets xyz/vel/rgba to chain_0 and stateSize=256 instead of labelled emitter");
+
+            string directEmitSrc =
+                "search synth, points, render\n" +
+                "seed 7\n" +
+                "noise().pointsEmit(_id: \"emit\").life().pointsRender().write(o0)\n" +
+                "render(o0)\n";
+            var directEmitVal = Validator.Validate(Parser.Parse(Lexer.Lex(directEmitSrc), reg), reg);
+            Check(directEmitVal.Diagnostics.Count == 0, "direct labelled pointsEmit->life->pointsRender validates with 0 diagnostics");
+            RenderGraph directEmitGraph = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(DslCompiler.Compile(directEmitSrc, reg)));
+            const string emitScope = "id_emit@render.pointsEmit";
+            Pass directLifeSim = directEmitGraph.Passes.Find(p => p.EffectKey == "points.life" && p.Inputs.ContainsKey("velTex"));
+            Check(directLifeSim != null &&
+                  directLifeSim.Inputs.TryGetValue("xyzTex", out string dlXyz) && dlXyz == "global_xyz_" + emitScope &&
+                  directLifeSim.Inputs.TryGetValue("velTex", out string dlVel) && dlVel == "global_vel_" + emitScope &&
+                  directLifeSim.Inputs.TryGetValue("rgbaTex", out string dlRgba) && dlRgba == "global_rgba_" + emitScope,
+                "direct labelled pointsEmit preserves global_{xyz,vel,rgba}_id_emit@render.pointsEmit into life()");
+
+            // 2. Forwarded emitter heightTex / fieldActive do not leak past an inline solid into downstream flow().
+            string clearedFlowSrc =
+                "search synth, points, render\n" +
+                "noise().write(o1)\n" +
+                "solid().pointsEmit(stateSize: x64, heightTex: o1).solid().flow().pointsRender().write(o0)\n" +
+                "render(o0)\n";
+            var clearedFlowVal = Validator.Validate(Parser.Parse(Lexer.Lex(clearedFlowSrc), reg), reg);
+            Check(clearedFlowVal.Diagnostics.Count == 0, "pointsEmit(heightTex: o1)->solid->flow validates with 0 diagnostics");
+            RenderGraph clearedFlowGraph = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(DslCompiler.Compile(clearedFlowSrc, reg)));
+            Pass clearedFlowPass = clearedFlowGraph.Passes.Find(p => p.EffectKey == "points.flow" && p.Inputs.ContainsKey("velTex"));
+            Check(clearedFlowPass != null &&
+                  clearedFlowPass.Inputs.TryGetValue("heightTex", out string cfH) && cfH == "none" &&
+                  clearedFlowPass.Inputs.TryGetValue("velTex", out string cfVel) && cfVel == "global_vel_chain_1" &&
+                  clearedFlowPass.Uniforms.TryGetValue("fieldActive", out UniformValue cfFa) && Math.Abs(cfFa.Number - 0.0) <= 1e-12 &&
+                  clearedFlowPass.Uniforms.TryGetValue("stateSize", out UniformValue cfSs) && Math.Abs(cfSs.Number - 256.0) <= 1e-12,
+                "flow() after inline solid drops forwarded heightTex/fieldActive and stale emitter velTex");
+
+            // 3. Real bundled inline volume consumer (cellularAutomata3d) binds upstream volume to seedTex
+            //    and establishes its own volume/geo output without inheriting upstream volumeSize.
+            string inlineCa3dSrc =
+                "search synth3d, render\n" +
+                "noise3d(volumeSize: x16).cellularAutomata3d().renderLandscape3d().write(o0)\n" +
+                "render(o0)\n";
+            var inlineCa3dVal = Validator.Validate(Parser.Parse(Lexer.Lex(inlineCa3dSrc), reg), reg);
+            Check(inlineCa3dVal.Diagnostics.Count == 0, "noise3d->cellularAutomata3d->renderLandscape3d validates with 0 diagnostics");
+            RenderGraph inlineCa3dGraph = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(DslCompiler.Compile(inlineCa3dSrc, reg)));
+            Pass ca3dPass = inlineCa3dGraph.Passes.Find(p => p.EffectKey == "synth3d.cellularAutomata3d");
+            Pass ca3dLand = inlineCa3dGraph.Passes.Find(p => p.EffectKey == "render.renderLandscape3d");
+            Check(ca3dPass != null &&
+                  ca3dPass.Inputs.TryGetValue("seedTex", out string caSeed) && caSeed == "node_0_volumeCache" &&
+                  ca3dPass.Uniforms.TryGetValue("volumeSize", out UniformValue caVs) && Math.Abs(caVs.Number - 32.0) <= 1e-12,
+                "inline cellularAutomata3d binds upstream volume to seedTex and keeps its own default volumeSize=32");
+            Check(ca3dLand != null &&
+                  ca3dLand.Inputs.TryGetValue("volumeCache", out string caVol) && caVol == "global_ca_state_chain_0" &&
+                  ca3dLand.Inputs.TryGetValue("analyticalGeo", out string caGeo) && caGeo == "node_1_geoBuffer",
+                "renderLandscape3d after inline cellularAutomata3d reads global_ca_state_chain_0 and node_1_geoBuffer");
+
+            // 4. Real bundled inline 2D->3D starter (heightmap3d) binds upstream 2D surface to first unset
+            //    surface global without overriding an authored heightTex argument.
+            string hmDefaultSrc =
+                "search synth, synth3d, render\n" +
+                "noise().heightmap3d(volumeSize: x16).render3d().write(o0)\n" +
+                "render(o0)\n";
+            RenderGraph hmDefaultGraph = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(DslCompiler.Compile(hmDefaultSrc, reg)));
+            Pass hmDefaultPass = hmDefaultGraph.Passes.Find(p => p.EffectKey == "synth3d.heightmap3d");
+            Check(hmDefaultPass != null &&
+                  hmDefaultPass.Inputs.TryGetValue("heightTex", out string hmH) && hmH == "node_0_out" &&
+                  hmDefaultPass.Inputs.TryGetValue("tex", out string hmC) && hmC == "none",
+                "inline heightmap3d binds upstream 2D output to unset heightTex and leaves tex=none");
+
+            string hmAuthoredSrc =
+                "search synth, synth3d, render\n" +
+                "solid().write(o1)\n" +
+                "noise().heightmap3d(heightTex: o1, volumeSize: x16).render3d().write(o0)\n" +
+                "render(o0)\n";
+            RenderGraph hmAuthoredGraph = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(DslCompiler.Compile(hmAuthoredSrc, reg)));
+            Pass hmAuthoredPass = hmAuthoredGraph.Passes.Find(p => p.EffectKey == "synth3d.heightmap3d");
+            Check(hmAuthoredPass != null &&
+                  hmAuthoredPass.Inputs.TryGetValue("heightTex", out string hmaH) && hmaH == "global_o1" &&
+                  hmAuthoredPass.Inputs.TryGetValue("tex", out string hmaC) && hmaC == "node_2_out",
+                "inline heightmap3d preserves authored heightTex=global_o1 and binds upstream 2D output to tex=node_2_out");
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)
