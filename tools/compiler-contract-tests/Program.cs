@@ -3462,6 +3462,18 @@ namespace CompilerContractTests
                 catch (DslSyntaxError ex) { code = ex.Diagnostic?.Code; }
                 Check(code == "P014", "invalid shaders pragma rejected with P014: " + bad.Replace("\n", "\\n"));
             }
+            DslSyntaxError badShadersEditionErr = null;
+            try { Parser.Parse(Lexer.Lex("search synth\nshaders 99\ngenA().write(o0)"), reg); }
+            catch (DslSyntaxError ex) { badShadersEditionErr = ex; }
+            Check(badShadersEditionErr != null
+                && badShadersEditionErr.Diagnostic != null
+                && badShadersEditionErr.Diagnostic.Code == "P014"
+                && badShadersEditionErr.Diagnostic.Line == 2
+                && badShadersEditionErr.Diagnostic.Column == 9
+                && badShadersEditionErr.Diagnostic.Location != null
+                && badShadersEditionErr.Diagnostic.Location.Line == 2
+                && badShadersEditionErr.Diagnostic.Location.Column == 9,
+                "unsupported shaders 99 reports P014 at version token line 2 column 9");
 
             // Real immutable Legacy1xStore editions (isolated from rolling Effects/)
             string bundledEffectsDir = Path.Combine(Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects");
