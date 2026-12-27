@@ -4768,6 +4768,88 @@ namespace CompilerContractTests
                 && unlabMainAfter.Inputs["selfTex"] == unlabMainAfter.NodeId + "__selfTex"
                 && unlabMainBefore.Inputs["selfTex"] != unlabMainAfter.Inputs["selfTex"],
                 "unlabelled feedback control shifts positional _selfTex key on reorder");
+
+            // Labelled "hero" feedback reads and writes survive inserting a leading noise().write(o1) chain
+            // and remain distinct from a second labelled feedback instance.
+            string heroBeforeSrc =
+                "search synth, filter\n" +
+                "noise(seed: 1).feedback(_id: \"hero\").write(o0)\n" +
+                "render(o0)\n";
+            string heroAfterInsertSrc =
+                "search synth, filter\n" +
+                "noise().write(o1)\n" +
+                "noise(seed: 1).feedback(_id: \"hero\").write(o0)\n" +
+                "render(o0)\n";
+            string heroWithSecondSrc =
+                "search synth, filter\n" +
+                "noise().write(o1)\n" +
+                "noise(seed: 1).feedback(_id: \"hero\").feedback(_id: \"second\").write(o0)\n" +
+                "render(o0)\n";
+
+            RenderGraph heroBefore = DslCompiler.Compile(heroBeforeSrc, reg);
+            RenderGraph heroAfterInsert = DslCompiler.Compile(heroAfterInsertSrc, reg);
+            RenderGraph heroWithSecond = DslCompiler.Compile(heroWithSecondSrc, reg);
+
+            string heroState = Expander.ElementStateKey("hero", "filter.feedback");
+            string secondState = Expander.ElementStateKey("second", "filter.feedback");
+            string heroTex = heroState + "__selfTex";
+            string secondTex = secondState + "__selfTex";
+
+            Pass heroMainBefore = heroBefore.Passes.Find(p => p.EffectKey == "filter.feedback" && p.StateId == heroState && p.Inputs.ContainsKey("selfTex"));
+            Pass heroCopyBefore = heroBefore.Passes.Find(p => p.EffectKey == "filter.feedback" && p.StateId == heroState && !p.Inputs.ContainsKey("selfTex"));
+            Pass heroMainAfter = heroAfterInsert.Passes.Find(p => p.EffectKey == "filter.feedback" && p.StateId == heroState && p.Inputs.ContainsKey("selfTex"));
+            Pass heroCopyAfter = heroAfterInsert.Passes.Find(p => p.EffectKey == "filter.feedback" && p.StateId == heroState && !p.Inputs.ContainsKey("selfTex"));
+            Pass heroMainSecond = heroWithSecond.Passes.Find(p => p.EffectKey == "filter.feedback" && p.StateId == heroState && p.Inputs.ContainsKey("selfTex"));
+            Pass heroCopySecond = heroWithSecond.Passes.Find(p => p.EffectKey == "filter.feedback" && p.StateId == heroState && !p.Inputs.ContainsKey("selfTex"));
+            Pass otherMain = heroWithSecond.Passes.Find(p => p.EffectKey == "filter.feedback" && p.StateId == secondState && p.Inputs.ContainsKey("selfTex"));
+            Pass otherCopy = heroWithSecond.Passes.Find(p => p.EffectKey == "filter.feedback" && p.StateId == secondState && !p.Inputs.ContainsKey("selfTex"));
+
+            Check(heroMainBefore != null && heroCopyBefore != null
+                && heroMainAfter != null && heroCopyAfter != null
+                && heroMainSecond != null && heroCopySecond != null
+                && otherMain != null && otherCopy != null,
+                "labelled hero and distinct second feedback passes compile before and after inserting noise().write(o1)");
+            if (heroMainBefore == null || heroCopyBefore == null
+                || heroMainAfter == null || heroCopyAfter == null
+                || heroMainSecond == null || heroCopySecond == null
+                || otherMain == null || otherCopy == null)
+                return;
+
+            Check(heroMainBefore.NodeId != heroMainAfter.NodeId,
+                "inserting noise().write(o1) shifts positional NodeId of hero feedback");
+            Check(heroBefore.Textures.ContainsKey(heroTex)
+                && heroAfterInsert.Textures.ContainsKey(heroTex)
+                && heroWithSecond.Textures.ContainsKey(heroTex)
+                && heroWithSecond.Textures.ContainsKey(secondTex)
+                && heroTex != secondTex,
+                "hero and distinct second feedback texture keys exist and remain distinct across leading chain insert");
+            Check(heroMainBefore.Inputs["selfTex"] == heroTex
+                && heroCopyBefore.Outputs.TryGetValue("fragColor", out string heroOutBefore) && heroOutBefore == heroTex
+                && heroMainAfter.Inputs["selfTex"] == heroTex
+                && heroCopyAfter.Outputs.TryGetValue("fragColor", out string heroOutAfter) && heroOutAfter == heroTex
+                && heroMainSecond.Inputs["selfTex"] == heroTex
+                && heroCopySecond.Outputs.TryGetValue("fragColor", out string heroOutSecond) && heroOutSecond == heroTex,
+                "hero feedback selfTex read and write stay bound to id_hero@filter.feedback__selfTex after inserting noise().write(o1)");
+            Check(otherMain.Inputs["selfTex"] == secondTex
+                && otherCopy.Outputs.TryGetValue("fragColor", out string otherOut) && otherOut == secondTex
+                && otherMain.Inputs["selfTex"] != heroTex,
+                "distinct second label binds its own selfTex read and write separately from hero");
+            Check(!TexturePoolability.ComputePoolable(heroBefore).Contains(heroTex)
+                && !TexturePoolability.ComputePoolable(heroAfterInsert).Contains(heroTex)
+                && !TexturePoolability.ComputePoolable(heroWithSecond).Contains(heroTex)
+                && !TexturePoolability.ComputePoolable(heroWithSecond).Contains(secondTex),
+                "hero and distinct second feedback textures stay non-poolable across leading chain insert");
+
+            RenderGraph heroAfterLoaded = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(heroAfterInsert));
+            RenderGraph heroWithSecondLoaded = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(heroWithSecond));
+            Check(heroAfterLoaded.Textures.ContainsKey(heroTex)
+                && heroAfterLoaded.Passes.Exists(p => p.EffectKey == "filter.feedback" && p.Inputs.TryGetValue("selfTex", out string t) && t == heroTex)
+                && heroAfterLoaded.Passes.Exists(p => p.EffectKey == "filter.feedback" && p.Outputs.TryGetValue("fragColor", out string t) && t == heroTex)
+                && heroWithSecondLoaded.Textures.ContainsKey(heroTex)
+                && heroWithSecondLoaded.Textures.ContainsKey(secondTex)
+                && heroWithSecondLoaded.Passes.Exists(p => p.EffectKey == "filter.feedback" && p.Inputs.TryGetValue("selfTex", out string t) && t == secondTex)
+                && heroWithSecondLoaded.Passes.Exists(p => p.EffectKey == "filter.feedback" && p.Outputs.TryGetValue("fragColor", out string t) && t == secondTex),
+                "normalized export preserves hero and second feedback reads and writes after inserting noise().write(o1)");
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)
