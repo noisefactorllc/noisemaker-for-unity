@@ -80,6 +80,7 @@ namespace CompilerContractTests
             TestVolumeToInlineSolidTransition();
             TestInlineStarterParticleAndConsumerChannels();
             TestExportedParticleGraphIntake();
+            TestVectorUniformSpecRoundTrip();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
 
@@ -5595,6 +5596,23 @@ namespace CompilerContractTests
                         "exported particle intake (" + pair.tag + ") preserves pointsRender deposit[" + i + "] scatter metadata and owner surfaces");
                 }
 
+                Pass deposit0 = g.Passes[9];
+                Check(deposit0.UniformSpecs.TryGetValue("viewMode", out UniformSpec vmSpec) &&
+                      vmSpec.Type == "int" && vmSpec.LegacyRound && vmSpec.HasRange &&
+                      Math.Abs(vmSpec.Min - 0.0) <= 1e-12 && Math.Abs(vmSpec.Max - 2.0) <= 1e-12 &&
+                      vmSpec.MinArray == null && vmSpec.MaxArray == null,
+                    "exported particle intake (" + pair.tag + ") preserves scalar viewMode uniformSpec");
+                Check(deposit0.UniformSpecs.TryGetValue("rotation", out UniformSpec rotSpec) &&
+                      rotSpec.Type == "vec3" && rotSpec.HasRange &&
+                      SameDoubleArray(rotSpec.MinArray, new[] { 0.0, 0.0, 0.0 }) &&
+                      SameDoubleArray(rotSpec.MaxArray, new[] { 360.0, 360.0, 360.0 }),
+                    "exported particle intake (" + pair.tag + ") preserves pointsRender rotation vector uniformSpec bounds");
+                Check(deposit0.UniformSpecs.TryGetValue("translation", out UniformSpec trSpec) &&
+                      trSpec.Type == "vec3" && trSpec.HasRange &&
+                      SameDoubleArray(trSpec.MinArray, new[] { -100.0, -100.0, -100.0 }) &&
+                      SameDoubleArray(trSpec.MaxArray, new[] { 100.0, 100.0, 100.0 }),
+                    "exported particle intake (" + pair.tag + ") preserves pointsRender translation vector uniformSpec bounds");
+
                 Pass blit = g.Passes[13];
                 Check(blit.PassType == PassType.Blit &&
                       blit.Inputs.TryGetValue("src", out string bsrc) && bsrc == "node_3_out" &&
@@ -5638,6 +5656,145 @@ namespace CompilerContractTests
                   unlabelledLoaded.Passes[1].Uniforms.TryGetValue("seed", out UniformValue us) && Math.Abs(us.Number - 93.0) <= 1e-12 &&
                   unlabelledLoaded.Passes[5].Inputs.TryGetValue("velTex", out string uvel) && uvel == "global_vel_node_1",
                 "exported unlabelled particle payload keeps positional node_1 surfaces distinct from labelled emit owner");
+        }
+
+        private static bool SameDoubleArray(double[] actual, double[] expected)
+        {
+            if (actual == null || expected == null || actual.Length != expected.Length) return false;
+            for (int i = 0; i < actual.Length; i++)
+                if (Math.Abs(actual[i] - expected[i]) > 1e-12) return false;
+            return true;
+        }
+
+        private static void TestVectorUniformSpecRoundTrip()
+        {
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+            double[] rotMin = { 0.0, 0.0, 0.0 };
+            double[] rotMax = { 360.0, 360.0, 360.0 };
+            double[] trMin = { -100.0, -100.0, -100.0 };
+            double[] trMax = { 100.0, 100.0, 100.0 };
+
+            // Real pointsRender and pointsBillboardRender graphs must round-trip byte-identically
+            // through GraphLoader.FromJson -> DslCompiler.ToNormalizedJson with rotation/translation
+            // vector min/max arrays and scalar/absent uniformSpecs preserved.
+            var realCases = new (string label, string effectKey, string dsl)[]
+            {
+                ("pointsRender", "render.pointsRender",
+                    "search synth, points, render\nseed 7\nnoise().pointsEmit(_id: \"emit\").life().pointsRender().write(o0)\nrender(o0)\n"),
+                ("pointsBillboardRender", "render.pointsBillboardRender",
+                    "search synth, points, render\nnoise().write(o1)\nsolid().pointsEmit(_id: \"emit\", stateSize: x64, heightTex: o1).heightGrid().pointsBillboardRender().write(o0)\nrender(o0)\n"),
+            };
+
+            foreach (var c in realCases)
+            {
+                RenderGraph compiled = DslCompiler.Compile(c.dsl, reg);
+                string liveJson = DslCompiler.ToNormalizedJson(compiled);
+                RenderGraph loaded = GraphLoader.FromJson(liveJson);
+                string rtJson = DslCompiler.ToNormalizedJson(loaded);
+                Check(rtJson == liveJson, c.label + " round-trip through GraphLoader is byte-identical");
+
+                var renderPasses = loaded.Passes.FindAll(p => p.EffectKey == c.effectKey);
+                Check(renderPasses.Count > 0, c.label + " has render passes to inspect");
+                bool allVectorSpecsMatch = true;
+                foreach (Pass rp in renderPasses)
+                {
+                    if (!rp.UniformSpecs.TryGetValue("rotation", out UniformSpec rot) ||
+                        rot.Type != "vec3" || !rot.HasRange ||
+                        !SameDoubleArray(rot.MinArray, rotMin) || !SameDoubleArray(rot.MaxArray, rotMax) ||
+                        !rp.UniformSpecs.TryGetValue("translation", out UniformSpec tr) ||
+                        tr.Type != "vec3" || !tr.HasRange ||
+                        !SameDoubleArray(tr.MinArray, trMin) || !SameDoubleArray(tr.MaxArray, trMax))
+                    {
+                        allVectorSpecsMatch = false;
+                        break;
+                    }
+                }
+                Check(allVectorSpecsMatch, c.label + " preserves rotation/translation MinArray and MaxArray on every pass");
+
+                // Scalar and absent-range controls in the same loaded graph stay intact.
+                Pass noisePass = loaded.Passes.Find(p => p.EffectKey == "synth.noise");
+                Check(noisePass != null &&
+                      noisePass.UniformSpecs.TryGetValue("seed", out UniformSpec seedSpec) &&
+                      seedSpec.Type == "int" && seedSpec.HasRange &&
+                      Math.Abs(seedSpec.Min - 1.0) <= 1e-12 && Math.Abs(seedSpec.Max - 100.0) <= 1e-12 &&
+                      seedSpec.MinArray == null && seedSpec.MaxArray == null,
+                    c.label + " preserves scalar seed uniformSpec");
+                Check(noisePass != null &&
+                      noisePass.UniformSpecs.TryGetValue("type", out UniformSpec typeSpec) &&
+                      typeSpec.Type == "int" && !typeSpec.HasRange &&
+                      typeSpec.MinArray == null && typeSpec.MaxArray == null,
+                    c.label + " preserves absent-range int uniformSpec");
+            }
+
+            // Direct loader controls: scalar, absent, general vector length (vec2), and malformed array inputs.
+            string controlJson =
+                "{" +
+                "\"renderSurface\":\"o0\"," +
+                "\"passes\":[{" +
+                  "\"id\":\"p0\",\"passType\":\"effect\",\"namespace\":\"synth\",\"func\":\"noise\",\"progName\":\"noise\",\"program\":\"p0\"," +
+                  "\"defines\":{},\"inputs\":{},\"outputs\":{\"fragColor\":\"global_o0\"},\"uniforms\":{}," +
+                  "\"uniformSpecs\":{" +
+                    "\"scalarFloat\":{\"type\":\"float\",\"min\":-2.5,\"max\":7.5}," +
+                    "\"absentInt\":{\"type\":\"int\"}," +
+                    "\"vec2Bounds\":{\"type\":\"vec2\",\"min\":[-1,0],\"max\":[1,2]}," +
+                    "\"badLen\":{\"type\":\"vec3\",\"min\":[0,0],\"max\":[1,1,1]}," +
+                    "\"emptyArr\":{\"type\":\"vec3\",\"min\":[],\"max\":[]}," +
+                    "\"badElem\":{\"type\":\"vec3\",\"min\":[0,\"x\",0],\"max\":[1,1,1]}," +
+                    "\"mixed\":{\"type\":\"vec3\",\"min\":0,\"max\":[1,1,1]}," +
+                    "\"onlyMin\":{\"type\":\"vec3\",\"min\":[0,0,0]}" +
+                  "}" +
+                "}]," +
+                "\"allocations\":{},\"textures\":{},\"programs\":{}" +
+                "}";
+            RenderGraph ctrl = GraphLoader.FromJson(controlJson);
+            var ctrlSpecs = ctrl.Passes[0].UniformSpecs;
+            Check(ctrlSpecs["scalarFloat"].HasRange &&
+                  Math.Abs(ctrlSpecs["scalarFloat"].Min - (-2.5)) <= 1e-12 &&
+                  Math.Abs(ctrlSpecs["scalarFloat"].Max - 7.5) <= 1e-12 &&
+                  ctrlSpecs["scalarFloat"].MinArray == null && ctrlSpecs["scalarFloat"].MaxArray == null,
+                "control scalar uniformSpec preserves numeric min/max");
+            Check(!ctrlSpecs["absentInt"].HasRange &&
+                  Math.Abs(ctrlSpecs["absentInt"].Min - 0.0) <= 1e-12 &&
+                  Math.Abs(ctrlSpecs["absentInt"].Max - 100.0) <= 1e-12 &&
+                  ctrlSpecs["absentInt"].MinArray == null && ctrlSpecs["absentInt"].MaxArray == null,
+                "control absent uniformSpec keeps HasRange=false and default scalar fields");
+            Check(ctrlSpecs["vec2Bounds"].HasRange &&
+                  SameDoubleArray(ctrlSpecs["vec2Bounds"].MinArray, new[] { -1.0, 0.0 }) &&
+                  SameDoubleArray(ctrlSpecs["vec2Bounds"].MaxArray, new[] { 1.0, 2.0 }),
+                "control vec2 uniformSpec preserves equal-length numeric array bounds");
+            foreach (string badKey in new[] { "badLen", "emptyArr", "badElem", "mixed", "onlyMin" })
+            {
+                UniformSpec bad = ctrlSpecs[badKey];
+                Check(!bad.HasRange && bad.MinArray == null && bad.MaxArray == null,
+                    "malformed array uniformSpec " + badKey + " leaves HasRange=false and arrays null");
+            }
+            string ctrlRt = DslCompiler.ToNormalizedJson(ctrl);
+            Check(ctrlRt.Contains("\"scalarFloat\":{\"type\":\"float\",\"min\":-2.5,\"max\":7.5}") &&
+                  ctrlRt.Contains("\"absentInt\":{\"type\":\"int\"}") &&
+                  ctrlRt.Contains("\"vec2Bounds\":{\"type\":\"vec2\",\"min\":[-1,0],\"max\":[1,2]}") &&
+                  ctrlRt.Contains("\"badLen\":{\"type\":\"vec3\"}") &&
+                  ctrlRt.Contains("\"emptyArr\":{\"type\":\"vec3\"}") &&
+                  ctrlRt.Contains("\"badElem\":{\"type\":\"vec3\"}") &&
+                  ctrlRt.Contains("\"mixed\":{\"type\":\"vec3\"}") &&
+                  ctrlRt.Contains("\"onlyMin\":{\"type\":\"vec3\"}"),
+                "control uniformSpecs serialize cleanly without throwing on malformed array ranges");
+
+            // Existing error behavior on invalid uniformSpec field types remains unchanged.
+            bool threwOnBadType = false;
+            try
+            {
+                GraphLoader.FromJson(
+                    "{\"renderSurface\":\"o0\",\"passes\":[{\"id\":\"p0\",\"passType\":\"effect\"," +
+                    "\"defines\":{},\"inputs\":{},\"outputs\":{},\"uniforms\":{}," +
+                    "\"uniformSpecs\":{\"bad\":{\"type\":123}}}]," +
+                    "\"allocations\":{},\"textures\":{},\"programs\":{}}");
+            }
+            catch (InvalidOperationException)
+            {
+                threwOnBadType = true;
+            }
+            Check(threwOnBadType, "invalid uniformSpec type still throws InvalidOperationException");
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)

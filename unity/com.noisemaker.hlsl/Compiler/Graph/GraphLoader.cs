@@ -205,22 +205,32 @@ namespace Noisemaker.Hlsl.Compiler.Graph
                     pass.Uniforms.Add(kv.Key, ParseUniformValue(kv.Value));
             }
 
-            // uniformSpecs: name -> { min, max }
+            // uniformSpecs: name -> { min, max } (scalar numbers or equal-length numeric arrays)
             JsonValue specs = p.Get("uniformSpecs");
             if (specs != null && specs.Kind == JsonKind.Object)
             {
                 foreach (var kv in specs.AsObject)
                 {
                     JsonValue s = kv.Value;
-                    bool hasRange = s.Get("min") != null && s.Get("min").Kind == JsonKind.Number
-                                 && s.Get("max") != null && s.Get("max").Kind == JsonKind.Number;
+                    JsonValue minVal = s.Get("min");
+                    JsonValue maxVal = s.Get("max");
+                    bool hasScalarRange = minVal != null && minVal.Kind == JsonKind.Number
+                                       && maxVal != null && maxVal.Kind == JsonKind.Number;
+                    double[] minArray = null;
+                    double[] maxArray = null;
+                    bool hasArrayRange = !hasScalarRange
+                                      && TryParseNumberArray(minVal, out minArray)
+                                      && TryParseNumberArray(maxVal, out maxArray)
+                                      && minArray.Length == maxArray.Length;
                     pass.UniformSpecs.Add(kv.Key, new UniformSpec
                     {
                         Type = GetString(s, "type"),
                         LegacyRound = GetBool(s, "legacyRound", false),
-                        HasRange = hasRange,
-                        Min = hasRange ? s.Get("min").AsNumber : 0,
-                        Max = hasRange ? s.Get("max").AsNumber : 100
+                        HasRange = hasScalarRange || hasArrayRange,
+                        Min = hasScalarRange ? minVal.AsNumber : 0,
+                        Max = hasScalarRange ? maxVal.AsNumber : (hasArrayRange ? 0 : 100),
+                        MinArray = hasArrayRange ? minArray : null,
+                        MaxArray = hasArrayRange ? maxArray : null
                     });
                 }
             }
@@ -545,6 +555,24 @@ namespace Noisemaker.Hlsl.Compiler.Graph
         {
             JsonValue v = obj.Get(key);
             return (v != null && v.Kind == JsonKind.Number) ? v.AsNumber : fallback;
+        }
+
+        private static bool TryParseNumberArray(JsonValue v, out double[] values)
+        {
+            values = null;
+            if (v == null || v.Kind != JsonKind.Array) return false;
+            var items = v.AsArray;
+            if (items.Count == 0) return false;
+            var result = new double[items.Count];
+            for (int i = 0; i < items.Count; i++)
+            {
+                JsonValue elem = items[i];
+                if (elem == null || elem.Kind != JsonKind.Number || !double.IsFinite(elem.AsNumber))
+                    return false;
+                result[i] = elem.AsNumber;
+            }
+            values = result;
+            return true;
         }
 
         private static double? GetNullableNumber(JsonValue obj, string key)
