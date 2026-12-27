@@ -360,6 +360,7 @@ namespace Noisemaker.Hlsl.Compiler
 
                 // 2.x inline starter input binding: bind upstream texture to first unset matching input.
                 var inlineBoundInputs = new Dictionary<string, string>();
+                bool inlineBoundVolume = false, inlineBoundGeo = false;
                 if (!_legacy1x && step.InlineStarter && step.From.HasValue)
                 {
                     string prevNodeId = "node_" + step.From.Value;
@@ -367,7 +368,7 @@ namespace Noisemaker.Hlsl.Compiler
                     string upstream3d = _textureMap.TryGetValue(prevNodeId + "_out3d", out string u3) ? u3 : _currentInput3d;
                     string upstreamGeo = _textureMap.TryGetValue(prevNodeId + "_outGeo", out string ug) ? ug : _currentInputGeo;
                     var authoredSet = step.AuthoredInputs != null ? new HashSet<string>(step.AuthoredInputs) : new HashSet<string>();
-                    bool bound2d = false, bound3d = false, boundGeo = false;
+                    bool bound2d = false;
                     if (effectDef.Globals != null && effectDef.Globals.Kind == JsonKind.Object)
                     {
                         foreach (var gkv in effectDef.Globals.AsObject)
@@ -375,8 +376,8 @@ namespace Noisemaker.Hlsl.Compiler
                             if (authoredSet.Contains(gkv.Key) || gkv.Value == null || gkv.Value.Kind != JsonKind.Object) continue;
                             string gtype = StrOf(gkv.Value, "type");
                             if (gtype == "surface" && !bound2d && upstream2d != null) { inlineBoundInputs[gkv.Key] = upstream2d; bound2d = true; }
-                            else if (gtype == "volume" && !bound3d && upstream3d != null) { inlineBoundInputs[gkv.Key] = upstream3d; bound3d = true; }
-                            else if (gtype == "geometry" && !boundGeo && upstreamGeo != null) { inlineBoundInputs[gkv.Key] = upstreamGeo; boundGeo = true; }
+                            else if (gtype == "volume" && !inlineBoundVolume && upstream3d != null) { inlineBoundInputs[gkv.Key] = upstream3d; inlineBoundVolume = true; }
+                            else if (gtype == "geometry" && !inlineBoundGeo && upstreamGeo != null) { inlineBoundInputs[gkv.Key] = upstreamGeo; inlineBoundGeo = true; }
                         }
                     }
                 }
@@ -441,6 +442,30 @@ namespace Noisemaker.Hlsl.Compiler
                 // --- per-pass expansion (reference/03 §4.9) ---
                 ExpandPasses(effectDef, step, nodeId, defineSuffix, defines, plan, pipelineUniforms, scopedParamMap,
                              stepPos, currentInput, chainScopeId);
+
+                // When an inline starter replaces the chain image without consuming or
+                // producing 3D, geometry, or particle channels, clear stale upstream channels.
+                if (step.InlineStarter)
+                {
+                    if (!inlineBoundVolume && string.IsNullOrEmpty(effectDef.OutputTex3d) &&
+                        (!_textureMap.TryGetValue(nodeId + "_out3d", out string out3d) || string.IsNullOrEmpty(out3d)))
+                    {
+                        _currentInput3d = null;
+                    }
+                    if (!inlineBoundGeo && string.IsNullOrEmpty(effectDef.OutputGeo))
+                    {
+                        _currentInputGeo = null;
+                    }
+                    if (!createsParticleTextures && string.IsNullOrEmpty(effectDef.OutputXyz) &&
+                        (!_textureMap.TryGetValue(nodeId + "_outXyz", out string outXyz) || string.IsNullOrEmpty(outXyz)) &&
+                        FindCooperatingGroupResource(effectDef, "global_xyz") == null)
+                    {
+                        _currentInputXyz = null;
+                        _currentInputVel = null;
+                        _currentInputRgba = null;
+                        _currentParticlePipelineId = null;
+                    }
+                }
 
                 // --- cursor update (reference/03 §4.10, 2D only in scope) ---
                 currentInput = _textureMap.TryGetValue(nodeId + "_out", out string cur) ? cur : null;

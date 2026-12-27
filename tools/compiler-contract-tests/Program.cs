@@ -77,6 +77,7 @@ namespace CompilerContractTests
             TestCopiedHeldCallAfterRebind();
             TestPerlinExportDefaults();
             TestBareRebindAndRandomLetMarks();
+            TestVolumeToInlineSolidTransition();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
 
@@ -5183,6 +5184,84 @@ namespace CompilerContractTests
             AssertSingleNoiseSeed("two effect lets with same name bump effect-let count",
                 "search synth\nseed 7\nlet d = noise()\nlet d = noise()\nd().write(o0)\nrender(o0)\n",
                 47.0);
+        }
+
+        private static void TestVolumeToInlineSolidTransition()
+        {
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+
+            // 1. Direct real volume -> inline solid output: no inherited texture on solid,
+            //    opaque green (#00ff00, alpha 1), and write blit reads solid's output into global_o0.
+            string directSolidSrc =
+                "search synth, synth3d\n" +
+                "noise3d(volumeSize: x16).solid(color: #00ff00).write(o0)\n" +
+                "render(o0)\n";
+            var directSolidVal = Validator.Validate(Parser.Parse(Lexer.Lex(directSolidSrc), reg), reg);
+            Check(directSolidVal.Diagnostics.Count == 0, "volume->inline solid validates with 0 diagnostics");
+            Check(directSolidVal.Plans.Count == 1 && directSolidVal.Plans[0].Chain.Count >= 2 && directSolidVal.Plans[0].Chain[1].InlineStarter,
+                "solid after noise3d is marked InlineStarter");
+            RenderGraph directSolidGraph = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(DslCompiler.Compile(directSolidSrc, reg)));
+            Pass solidPass = directSolidGraph.Passes.Find(p => p.EffectKey == "synth.solid");
+            Check(solidPass != null && solidPass.Inputs.Count == 0, "inline solid after noise3d inherits no input texture");
+            IReadOnlyList<double> solidColor = solidPass != null && solidPass.Uniforms.TryGetValue("color", out UniformValue sc) ? sc.NumberArray : null;
+            double solidAlpha = solidPass != null && solidPass.Uniforms.TryGetValue("alpha", out UniformValue sa) ? sa.Number : double.NaN;
+            Check(solidColor != null && solidColor.Count >= 3 &&
+                  Math.Abs(solidColor[0] - 0.0) <= 1e-12 &&
+                  Math.Abs(solidColor[1] - 1.0) <= 1e-12 &&
+                  Math.Abs(solidColor[2] - 0.0) <= 1e-12 &&
+                  (solidColor.Count < 4 || Math.Abs(solidColor[3] - 1.0) <= 1e-12) &&
+                  Math.Abs(solidAlpha - 1.0) <= 1e-12,
+                "inline solid after noise3d compiles opaque green #00ff00 alpha=1");
+            string solidOut = solidPass != null && solidPass.Outputs.TryGetValue("color", out string so) ? so : null;
+            Pass writeBlit = directSolidGraph.Passes.Find(p => p.Outputs.TryGetValue("color", out string o) && o == "global_o0");
+            Check(solidOut != null && writeBlit != null && writeBlit.Inputs.TryGetValue("src", out string blitSrc) && blitSrc == solidOut,
+                "final write blit reads inline solid output into global_o0");
+
+            // 2. Inline solid clears stale upstream 3D channel before a downstream render3d().
+            string clearedVolSrc =
+                "search synth, synth3d, render\n" +
+                "noise3d(volumeSize: x16).solid(color: #00ff00).render3d().write(o0)\n" +
+                "render(o0)\n";
+            var clearedVolVal = Validator.Validate(Parser.Parse(Lexer.Lex(clearedVolSrc), reg), reg);
+            Check(clearedVolVal.Diagnostics.Count == 0, "noise3d().solid().render3d() validates with 0 diagnostics");
+            RenderGraph clearedVolGraph = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(DslCompiler.Compile(clearedVolSrc, reg)));
+            Pass clearedRender3d = clearedVolGraph.Passes.Find(p => p.EffectKey == "render.render3d");
+            string clearedVolIn = clearedRender3d != null && clearedRender3d.Inputs.TryGetValue("volumeCache", out string cvi) ? cvi : null;
+            double clearedVolSize = clearedRender3d != null && clearedRender3d.Uniforms.TryGetValue("volumeSize", out UniformValue cvs) ? cvs.Number : double.NaN;
+            Check(clearedRender3d != null && clearedVolIn == "inputTex3d",
+                "render3d after inline solid falls back to inputTex3d instead of stale node_0_volumeCache (got " + clearedVolIn + ")");
+            Check(clearedRender3d != null && !clearedRender3d.InheritsVolumeSize && Math.Abs(clearedVolSize - 64.0) <= 1e-12,
+                "render3d after inline solid resets to default volumeSize=64 without inheritsVolumeSize (got inherits=" +
+                (clearedRender3d != null && clearedRender3d.InheritsVolumeSize) + ", volumeSize=" + clearedVolSize + ")");
+
+            // 3. Direct volume pass-through control: without inline solid, render3d() still receives node_0_volumeCache and volumeSize=16.
+            string directVolSrc =
+                "search synth3d, render\n" +
+                "noise3d(volumeSize: x16).render3d().write(o0)\n" +
+                "render(o0)\n";
+            var directVolVal = Validator.Validate(Parser.Parse(Lexer.Lex(directVolSrc), reg), reg);
+            Check(directVolVal.Diagnostics.Count == 0, "direct noise3d().render3d() validates with 0 diagnostics");
+            RenderGraph directVolGraph = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(DslCompiler.Compile(directVolSrc, reg)));
+            Pass directRender3d = directVolGraph.Passes.Find(p => p.EffectKey == "render.render3d");
+            string directVolIn = directRender3d != null && directRender3d.Inputs.TryGetValue("volumeCache", out string dvi) ? dvi : null;
+            double directVolSize = directRender3d != null && directRender3d.Uniforms.TryGetValue("volumeSize", out UniformValue dvs) ? dvs.Number : double.NaN;
+            Check(directRender3d != null && directVolIn == "node_0_volumeCache" &&
+                  directRender3d.InheritsVolumeSize && Math.Abs(directVolSize - 16.0) <= 1e-12,
+                "direct noise3d().render3d() preserves node_0_volumeCache and volumeSize=16 (got in=" + directVolIn + ", size=" + directVolSize + ")");
+
+            // 4. Inline solid also clears stale upstream particle pipeline state before downstream pointsRender().
+            string clearedPtsSrc =
+                "search synth, render, points\n" +
+                "solid().pointsEmit(stateSize: x64).solid().pointsRender().write(o0)\n" +
+                "render(o0)\n";
+            RenderGraph clearedPtsGraph = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(DslCompiler.Compile(clearedPtsSrc, reg)));
+            var ptsRenderPasses = clearedPtsGraph.Passes.FindAll(p => p.EffectKey == "render.pointsRender");
+            Check(ptsRenderPasses.Count > 0 &&
+                  ptsRenderPasses.TrueForAll(p => !p.InheritsStateSize &&
+                      p.Uniforms.TryGetValue("stateSize", out UniformValue ss) && Math.Abs(ss.Number - 256.0) <= 1e-12 &&
+                      (!p.Inputs.TryGetValue("xyzTex", out string xt) || xt != "global_xyz_node_1")),
+                "pointsRender after inline solid does not inherit stale emitter pipeline state");
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)
