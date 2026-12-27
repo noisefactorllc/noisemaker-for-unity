@@ -74,6 +74,7 @@ namespace CompilerContractTests
             TestSavedEffectLabelLocations();
             TestSavedBareNoiseName();
             TestCapturedArgumentRebind();
+            TestCopiedHeldCallAfterRebind();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
 
@@ -5015,6 +5016,49 @@ namespace CompilerContractTests
                 Check(!string.IsNullOrEmpty(capturedOut)
                     && controlBlend.Inputs.TryGetValue("tex", out string blendIn) && blendIn == capturedOut,
                     "rebound let a control wires captured noise (seed 96) into blendMode tex input");
+            }
+        }
+
+        private static void TestCopiedHeldCallAfterRebind()
+        {
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+
+            string rebindSrc =
+                "search synth\n" +
+                "seed 7\n" +
+                "let a = noise().noise()\n" +
+                "let c = a()\n" +
+                "let a = noise()\n" +
+                "let d = c\n" +
+                "d().write(o0)\n" +
+                "render(o0)\n";
+            var rebindVal = Validator.Validate(Parser.Parse(Lexer.Lex(rebindSrc), reg), reg);
+            string rebindDiags = rebindVal.Diagnostics.Count == 0
+                ? "none"
+                : string.Join("; ", rebindVal.Diagnostics.ConvertAll(d => $"{d.Code} {d.Line}:{d.Column} {d.Message}"));
+            Check(rebindVal.Diagnostics.Count == 0,
+                "copied held call after rebinding source validates with 0 diagnostics (got " + rebindDiags + ")");
+            RenderGraph rebindGraph = DslCompiler.Compile(rebindSrc, reg);
+            var noisePasses = rebindGraph.Passes.FindAll(p => p.EffectKey == "synth.noise");
+            double actualSeed = noisePasses.Count == 1 && noisePasses[0].Uniforms.TryGetValue("seed", out UniformValue uv) ? uv.Number : double.NaN;
+            Check(noisePasses.Count == 1 && Math.Abs(actualSeed - 60.0) <= 1e-12,
+                "copied held call after rebinding source compiles 1 synth.noise with seed 60 (got count=" + noisePasses.Count + ", seed=" + actualSeed + ")");
+
+            // Negative controls: without rebinding `a`, calling `a()` on a saved chain remains an S001 error.
+            foreach (var neg in new (string label, string src)[]
+            {
+                ("saved chain copied via let d = c without rebind",
+                    "search synth\nseed 7\nlet a = noise().noise()\nlet c = a()\nlet d = c\nd().write(o0)\nrender(o0)\n"),
+                ("saved chain called via c() without rebind",
+                    "search synth\nseed 7\nlet a = noise().noise()\nlet c = a()\nc().write(o0)\nrender(o0)\n"),
+                ("saved chain called directly via a() without rebind",
+                    "search synth\nseed 7\nlet a = noise().noise()\na().write(o0)\nrender(o0)\n")
+            })
+            {
+                var negVal = Validator.Validate(Parser.Parse(Lexer.Lex(neg.src), reg), reg);
+                Check(negVal.Diagnostics.Exists(d => d.Code == "S001" && d.Severity == DiagnosticSeverity.Error),
+                    neg.label + " reports S001 error");
             }
         }
 

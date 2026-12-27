@@ -1116,7 +1116,7 @@ namespace Noisemaker.Hlsl.Compiler
                     };
                     merged.Namespace = call.Namespace ?? vc.Namespace;
                     CopyLetMarks(vc, merged);
-                    CopyLetMarks(call, merged);
+                    merged.LetCallOrigin = call.LetCallOrigin;
                     merged.LetCallName = call.Name;
                     return merged;
                 }
