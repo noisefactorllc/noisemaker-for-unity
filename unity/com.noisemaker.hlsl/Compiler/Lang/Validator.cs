@@ -1606,24 +1606,47 @@ namespace Noisemaker.Hlsl.Compiler
                     continue;
                 }
 
-                // vec2(x, y) on a vec2 parameter, and vec4(x, y, z, w) on a
-                // vec4 parameter. The loader registers vec4 parameters as
-                // `color` (EffectRegistry's only type rewrite); their default
-                // keeps its four components. Any other form, including a
-                // wrong component count, takes the per-type branches below.
-                if (node is CallNode vecCall && vecCall.Args.Count == (vecCall.Name == "vec2" ? 2 : 4)
-                    && ((def.Type == "vec2" && vecCall.Name == "vec2")
-                        || (def.Type == "color" && vecCall.Name == "vec4"
-                            && def.Default != null && def.Default.Kind == JsonKind.Array
-                            && def.Default.AsArray.Count == 4)))
+                // vec2(x, y) on a vec2 parameter, and vec3/vec4 constructors on a
+                // color parameter (EffectRegistry rewrites vec4 globals to `color`).
+                // Color constructors preserve the supplied components independently
+                // of the parameter's default length (validator.js). Any other form,
+                // including kwargs or wrong component count, takes the per-type
+                // branches below.
+                if (node is CallNode vecCall
+                    && (vecCall.Kwargs == null || vecCall.Kwargs.Count == 0)
+                    && ((def.Type == "vec2" && vecCall.Name == "vec2" && vecCall.Args.Count == 2)
+                        || (def.Type == "color"
+                            && ((vecCall.Name == "vec3" && vecCall.Args.Count == 3)
+                                || (vecCall.Name == "vec4" && vecCall.Args.Count == 4)))))
                 {
+                    bool hasNonFinite = false;
                     var components = new List<double>();
                     foreach (Node arg in vecCall.Args)
                     {
-                        if (arg is NumberNode num) components.Add(num.Value);
-                        else { PushDiag("S002", arg, "Argument out of range for '" + def.Name + "' in " + call.Name + "()"); components.Add(0); }
+                        if (arg is NumberNode num)
+                        {
+                            if (double.IsNaN(num.Value) || double.IsInfinity(num.Value))
+                            {
+                                string rawStr = double.IsNaN(num.Value) ? "NaN"
+                                    : (double.IsPositiveInfinity(num.Value) ? "Infinity" : "-Infinity");
+                                PushDiag("S002", arg, "Argument out of range for '" + def.Name + "' in " + call.Name + "() (got " + rawStr + ", requires a finite number)");
+                                hasNonFinite = true;
+                                components.Add(0);
+                            }
+                            else
+                            {
+                                components.Add(num.Value);
+                            }
+                        }
+                        else
+                        {
+                            PushDiag("S002", arg, "Argument out of range for '" + def.Name + "' in " + call.Name + "()");
+                            components.Add(0);
+                        }
                     }
-                    args.Set(argKey, ArgValue.OfArray(components));
+                    args.Set(argKey, hasNonFinite
+                        ? DefaultArg(def, def.Type == "vec2" ? new double[] { 0, 0 } : null)
+                        : ArgValue.OfArray(components));
                     continue;
                 }
 

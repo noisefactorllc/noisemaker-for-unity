@@ -82,6 +82,7 @@ namespace CompilerContractTests
             TestExportedParticleGraphIntake();
             TestVectorUniformSpecRoundTrip();
             TestExportedProgramCameraIntake();
+            TestColorVectorCoercion();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
 
@@ -3003,12 +3004,11 @@ namespace CompilerContractTests
                 "GAP-016 clamp prediction does not mutate uniforms");
         }
 
-        // GAP-009 (noisemaker bf66e1b8): vec2(x, y) resolves on a vec2
-        // parameter, and vec4(x, y, z, w) on a color parameter whose default
-        // keeps four components (the loader registers vec4 parameters as
-        // `color`). Any other form, including a wrong component count, takes
-        // the per-type branches (numeric fall-through for vec2, S002 for
-        // color) exactly as before.
+        // vec2(x, y) resolves on a vec2 parameter, and vec3/vec4 constructors
+        // resolve on a color parameter independently of the default length
+        // (the loader registers vec4 globals as `color`). Wrong component
+        // counts, keyword args, and non-finite elements emit S002 and fall
+        // back to the default.
         private static void TestVec2Vec4CallArgs()
         {
             var reg = new EffectRegistry();
@@ -3028,7 +3028,11 @@ namespace CompilerContractTests
                 ("search synth\nvecProbe(size2: vec2(1, 2, 3)).write(o0)", "size2", new[] { 1024.0, 1024.0 }, 1),
                 ("search synth\nvecProbe(size2: vec3(1, 2, 3)).write(o0)", "size2", new[] { 1024.0, 1024.0 }, 1),
                 ("search synth\nvecProbe(size2: vec4(1, 2, 3, 4)).write(o0)", "size2", new[] { 1024.0, 1024.0 }, 1),
-                ("search synth\nvecProbe(bg3: vec4(1, 1, 1, 1)).write(o0)", "bg3", new[] { 1.0, 1.0, 1.0 }, 1)
+                ("search synth\nvecProbe(size2: vec2(1 / 0, 2)).write(o0)", "size2", new[] { 1024.0, 1024.0 }, 1),
+                ("search synth\nvecProbe(size2: vec2(x: 1, y: 2)).write(o0)", "size2", new[] { 1024.0, 1024.0 }, 1),
+                ("search synth\nvecProbe(bg3: vec4(1, 1, 1, 1)).write(o0)", "bg3", new[] { 1.0, 1.0, 1.0, 1.0 }, 0),
+                ("search synth\nvecProbe(tint4: vec3(0.25, 0.5, 0.75)).write(o0)", "tint4", new[] { 0.25, 0.5, 0.75 }, 0),
+                ("search synth\nvecProbe(bg3: vec2(1, 1)).write(o0)", "bg3", new[] { 1.0, 1.0, 1.0 }, 1)
             };
 
             foreach (var item in cases)
@@ -5932,6 +5936,124 @@ namespace CompilerContractTests
                   Math.Abs(defaultFallback.Far - 1000.0) <= 1e-12 &&
                   defaultFallback.Bound.Count == 0,
                 "ProgramCameraSpec default fallback retains expected view/projection defaults");
+        }
+
+        private static void TestColorVectorCoercion()
+        {
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+
+            void AssertUniformVector(string label, string src, string effectKey, string uniformName,
+                double[] expected, int expectedS002, string expectedDiagSubstr = null)
+            {
+                var val = Validator.Validate(Parser.Parse(Lexer.Lex(src), reg), reg);
+                int s002 = 0;
+                bool matchedSubstr = expectedDiagSubstr == null;
+                foreach (var diag in val.Diagnostics)
+                {
+                    if (diag.Code == "S002") s002++;
+                    if (expectedDiagSubstr != null && diag.Message != null && diag.Message.Contains(expectedDiagSubstr))
+                        matchedSubstr = true;
+                }
+                Check(s002 == expectedS002 && val.Diagnostics.Count == expectedS002,
+                    label + ": expected " + expectedS002 + " S002 diagnostic(s) (got s002=" + s002 + ", total=" + val.Diagnostics.Count + ")");
+                Check(matchedSubstr, label + ": expected diagnostic substring '" + expectedDiagSubstr + "'");
+
+                RenderGraph graph = DslCompiler.Compile(src, reg);
+                Pass pass = graph.Passes.Find(p => p.EffectKey == effectKey);
+                UniformValue uv = null;
+                bool matches = pass != null && pass.Uniforms.TryGetValue(uniformName, out uv) &&
+                    uv.Kind == UniformValueKind.NumberArray && uv.NumberArray != null &&
+                    uv.NumberArray.Count == expected.Length;
+                if (matches)
+                {
+                    for (int k = 0; k < expected.Length; k++)
+                        if (Math.Abs(uv.NumberArray[k] - expected[k]) > 1e-12) { matches = false; break; }
+                }
+                Check(matches,
+                    label + ": " + effectKey + "." + uniformName + " matches [" + string.Join(", ", expected) + "]");
+            }
+
+            // 1. Named, positional, and let-bound vec3/vec4 color arguments on synth.solid
+            //    resolve to the authored color instead of falling back to default grey [0.5, 0.5, 0.5].
+            AssertUniformVector("solid default grey control",
+                "search synth, render\nsolid().write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { 0.5, 0.5, 0.5 }, 0);
+            AssertUniformVector("solid named vec3 red",
+                "search synth, render\nsolid(color: vec3(1, 0, 0)).write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { 1.0, 0.0, 0.0 }, 0);
+            AssertUniformVector("solid positional vec3 red",
+                "search synth, render\nsolid(vec3(1, 0, 0)).write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { 1.0, 0.0, 0.0 }, 0);
+            AssertUniformVector("solid named vec4 red+alpha",
+                "search synth, render\nsolid(color: vec4(1, 0, 0, 0.5)).write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { 1.0, 0.0, 0.0, 0.5 }, 0);
+            AssertUniformVector("solid positional vec4 red+alpha",
+                "search synth, render\nsolid(vec4(1, 0, 0, 0.5)).write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { 1.0, 0.0, 0.0, 0.5 }, 0);
+            AssertUniformVector("solid let-bound named vec3 red",
+                "search synth, render\nlet c = vec3(1, 0, 0)\nsolid(color: c).write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { 1.0, 0.0, 0.0 }, 0);
+            AssertUniformVector("solid let-bound positional vec3 red",
+                "search synth, render\nlet c = vec3(1, 0, 0)\nsolid(c).write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { 1.0, 0.0, 0.0 }, 0);
+            AssertUniformVector("solid let-bound named vec4 red+alpha",
+                "search synth, render\nlet c = vec4(1, 0, 0, 0.5)\nsolid(color: c).write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { 1.0, 0.0, 0.0, 0.5 }, 0);
+            AssertUniformVector("solid let-bound component inside vec3",
+                "search synth, render\nlet r = 1\nsolid(color: vec3(r, 0, 0)).write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { 1.0, 0.0, 0.0 }, 0);
+            AssertUniformVector("solid signed/unclamped vec3 components",
+                "search synth, render\nsolid(color: vec3(-0.25, 0.5, 1.5)).write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { -0.25, 0.5, 1.5 }, 0);
+            AssertUniformVector("solid hex color remains 4-component",
+                "search synth, render\nsolid(color: #ff0000).write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { 1.0, 0.0, 0.0, 1.0 }, 0);
+
+            // 2. Color global with 4-component default (vec4 rewritten to color by EffectRegistry)
+            //    preserves both vec4 and vec3 supplied components.
+            AssertUniformVector("remap zone0_bounds vec4",
+                "search synth, render\nremap(zone0_bounds: vec4(0.1, 0.2, 0.8, 0.9)).write(o0)\nrender(o0)\n",
+                "synth.remap", "zone0_bounds", new[] { 0.1, 0.2, 0.8, 0.9 }, 0);
+            AssertUniformVector("remap zone0_bounds vec3",
+                "search synth, render\nremap(zone0_bounds: vec3(0.1, 0.2, 0.8)).write(o0)\nrender(o0)\n",
+                "synth.remap", "zone0_bounds", new[] { 0.1, 0.2, 0.8 }, 0);
+
+            // 3. Bad arity, wrong constructor, kwargs, non-finite elements, and non-number elements
+            //    keep the official S002 diagnostic and fallback behavior.
+            AssertUniformVector("solid bad constructor vec2 falls back to default",
+                "search synth, render\nsolid(color: vec2(1, 0)).write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { 0.5, 0.5, 0.5 }, 1);
+            AssertUniformVector("solid bad arity vec3(2) falls back to default",
+                "search synth, render\nsolid(color: vec3(1, 0)).write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { 0.5, 0.5, 0.5 }, 1);
+            AssertUniformVector("solid bad arity vec3(4) falls back to default",
+                "search synth, render\nsolid(color: vec3(1, 0, 0, 0)).write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { 0.5, 0.5, 0.5 }, 1);
+            AssertUniformVector("solid bad arity vec4(3) falls back to default",
+                "search synth, render\nsolid(color: vec4(1, 0, 0)).write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { 0.5, 0.5, 0.5 }, 1);
+            AssertUniformVector("solid vec3 kwargs-only falls back to default",
+                "search synth, render\nsolid(color: vec3(x: 1, y: 0, z: 0)).write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { 0.5, 0.5, 0.5 }, 1);
+            AssertUniformVector("solid vec4 kwargs-only falls back to default",
+                "search synth, render\nsolid(color: vec4(x: 1, y: 0, z: 0, w: 1)).write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { 0.5, 0.5, 0.5 }, 1);
+            AssertUniformVector("solid vec3 +Infinity falls back to default",
+                "search synth, render\nsolid(color: vec3(1 / 0, 0, 0)).write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { 0.5, 0.5, 0.5 }, 1, "requires a finite number");
+            AssertUniformVector("solid vec3 NaN falls back to default",
+                "search synth, render\nsolid(color: vec3(0 / 0, 0, 0)).write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { 0.5, 0.5, 0.5 }, 1, "requires a finite number");
+            AssertUniformVector("solid vec4 -Infinity falls back to default",
+                "search synth, render\nsolid(color: vec4(1, -1 / 0, 0, 1)).write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { 0.5, 0.5, 0.5 }, 1, "requires a finite number");
+            AssertUniformVector("solid let-bound Infinity falls back to default",
+                "search synth, render\nlet inf = 1 / 0\nsolid(color: vec3(inf, 0, 0)).write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { 0.5, 0.5, 0.5 }, 1, "requires a finite number");
+            AssertUniformVector("solid vec3 non-number component replaces element with 0",
+                "search synth, render\nsolid(color: vec3(1, true, 0)).write(o0)\nrender(o0)\n",
+                "synth.solid", "color", new[] { 1.0, 0.0, 0.0 }, 1);
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)
