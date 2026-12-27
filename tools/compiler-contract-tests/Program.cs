@@ -72,6 +72,7 @@ namespace CompilerContractTests
             TestLightingHeightTexBinding();
             TestLabelledFeedbackReorder();
             TestSavedEffectLabelLocations();
+            TestSavedBareNoiseName();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
 
@@ -4905,6 +4906,51 @@ namespace CompilerContractTests
                 && singleBPass.StateId == Expander.ElementStateKey("k", "synth.noise")
                 && Math.Abs(actualSeed - 28.0) <= 1e-12,
                 "single aliased b() retains seed 28 and StateId id_k@synth.noise (got seed " + actualSeed + ")");
+        }
+
+        private static void TestSavedBareNoiseName()
+        {
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+
+            var cases = new (string name, string src, double expectedSeed, double expectedOctaves, double expectedScaleX)[]
+            {
+                ("saved bare noise name via let a = noise; let d = a(); d().write(o0)",
+                    "search synth\nseed 7\nlet a = noise\nlet d = a()\nd().write(o0)\nrender(o0)\n",
+                    50.0, 2.0, 75.0),
+                ("saved bare noise partial application preserves stored and call-site kwargs",
+                    "search synth\nseed 7\nlet a = noise\nlet d = a(octaves: 4)\nd(scaleX: 40).write(o0)\nrender(o0)\n",
+                    50.0, 4.0, 40.0),
+                ("chained saved bare noise alias let a = noise; let b = a; let d = b()",
+                    "search synth\nseed 7\nlet a = noise\nlet b = a\nlet d = b()\nd().write(o0)\nrender(o0)\n",
+                    50.0, 2.0, 75.0),
+                ("ordinary derived partial let a = noise(octaves: 3); let d = a(); d(scaleX: 40)",
+                    "search synth\nseed 7\nlet a = noise(octaves: 3)\nlet d = a()\nd(scaleX: 40).write(o0)\nrender(o0)\n",
+                    50.0, 3.0, 40.0),
+                ("direct call of saved bare noise alias let a = noise; a().write(o0)",
+                    "search synth\nseed 7\nlet a = noise\na().write(o0)\nrender(o0)\n",
+                    8.0, 2.0, 75.0),
+            };
+
+            foreach (var c in cases)
+            {
+                var val = Validator.Validate(Parser.Parse(Lexer.Lex(c.src), reg), reg);
+                string diagSummary = val.Diagnostics.Count == 0
+                    ? "none"
+                    : string.Join("; ", val.Diagnostics.ConvertAll(d => $"{d.Code} {d.Line}:{d.Column} {d.Message}"));
+                Check(val.Diagnostics.Count == 0, c.name + " validates with 0 diagnostics (got " + diagSummary + ")");
+                RenderGraph graph = DslCompiler.Compile(c.src, reg);
+                Pass noisePass = graph.Passes.Find(p => p.EffectKey == "synth.noise");
+                double actualSeed = noisePass != null && noisePass.Uniforms.TryGetValue("seed", out UniformValue sUv) ? sUv.Number : double.NaN;
+                double actualOctaves = noisePass != null && noisePass.Uniforms.TryGetValue("octaves", out UniformValue oUv) ? oUv.Number : double.NaN;
+                double actualScaleX = noisePass != null && noisePass.Uniforms.TryGetValue("scaleX", out UniformValue xUv) ? xUv.Number : double.NaN;
+                Check(noisePass != null
+                    && Math.Abs(actualSeed - c.expectedSeed) <= 1e-12
+                    && Math.Abs(actualOctaves - c.expectedOctaves) <= 1e-12
+                    && Math.Abs(actualScaleX - c.expectedScaleX) <= 1e-12,
+                    c.name + " resolves synth.noise with seed=" + c.expectedSeed + " octaves=" + c.expectedOctaves + " scaleX=" + c.expectedScaleX +
+                    " (got pass=" + (noisePass != null ? noisePass.EffectKey : "null") + " seed=" + actualSeed + " octaves=" + actualOctaves + " scaleX=" + actualScaleX + ")");
+            }
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)
