@@ -647,7 +647,8 @@ namespace Noisemaker.Hlsl.Compiler
             // An effect chain or call held by a let counts its elements once, here,
             // and every use draws under the let's key (validator.js declareVar).
             if ((expr is ChainNode || expr is CallNode) &&
-                !(expr is CallNode vecCall && (vecCall.Name == "vec2" || vecCall.Name == "vec3" || vecCall.Name == "vec4")))
+                !(expr is CallNode vecCall && (vecCall.Name == "vec2" || vecCall.Name == "vec3" || vecCall.Name == "vec4")) &&
+                !Parser.IsRandomCall(expr))
             {
                 NumberLetCalls(expr);
                 MarkLetElements(expr, v.Name);
@@ -1077,18 +1078,21 @@ namespace Noisemaker.Hlsl.Compiler
             if (_symbols.TryGetValue(call.Name, out Node val))
             {
                 if (val is IdentNode vi)
-                    return new CallNode
+                {
+                    var renamed = new CallNode
                     {
                         Name = vi.Name,
                         Args = call.Args,
                         Kwargs = call.Kwargs,
                         Namespace = call.Namespace,
                         HeldByLet = call.HeldByLet,
-                        LetCallOrigin = call.LetCallOrigin,
                         LocLine = call.LocLine,
                         LocCol = call.LocCol,
                         LocColumn = call.LocColumn
                     };
+                    CopyLetMarks(call, renamed);
+                    return renamed;
+                }
                 if (val is CallNode vc)
                 {
                     var mergedArgs = new List<Node>(vc.Args ?? new List<Node>());

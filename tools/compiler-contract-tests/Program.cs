@@ -76,6 +76,7 @@ namespace CompilerContractTests
             TestCapturedArgumentRebind();
             TestCopiedHeldCallAfterRebind();
             TestPerlinExportDefaults();
+            TestBareRebindAndRandomLetMarks();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
 
@@ -5115,6 +5116,73 @@ namespace CompilerContractTests
             AssertPerlin(reg75, "registered 75/2 perlin(scale: 25, octaves: 1) explicit", "perlin(scale: 25, octaves: 1)", 25.0, 1.0);
             AssertPerlin(reg75, "registered 75/2 perlin(scale: 60) leaves octaves omitted", "perlin(scale: 60)", 60.0, 2.0);
             AssertPerlin(reg75, "registered 75/2 perlin(octaves: 4) leaves scale omitted", "perlin(octaves: 4)", 75.0, 4.0);
+        }
+
+        private static void TestBareRebindAndRandomLetMarks()
+        {
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+
+            void AssertSingleNoiseSeed(string label, string src, double expectedSeed)
+            {
+                var val = Validator.Validate(Parser.Parse(Lexer.Lex(src), reg), reg);
+                Check(val.Diagnostics.Count == 0, label + " validates with 0 diagnostics");
+                RenderGraph graph = DslCompiler.Compile(src, reg);
+                var noises = graph.Passes.FindAll(p => p.EffectKey == "synth.noise");
+                double seed = noises.Count == 1 && noises[0].Uniforms.TryGetValue("seed", out UniformValue u) ? u.Number : double.NaN;
+                Check(noises.Count == 1 && Math.Abs(seed - expectedSeed) <= 1e-12,
+                    label + " expected seed " + expectedSeed + " (got count=" + noises.Count + ", seed=" + seed + ")");
+            }
+
+            // 1. Bare effect replacement (`let a = noise`) preserves the held call's let marks (seed 32),
+            //    distinct from called replacement (`let a = noise()`, seed 60).
+            AssertSingleNoiseSeed("bare effect replacement on copied held call",
+                "search synth\nseed 7\nlet a = noise().noise()\nlet c = a()\nlet a = noise\nlet d = c\nd().write(o0)\nrender(o0)\n",
+                32.0);
+            AssertSingleNoiseSeed("bare effect replacement copied twice preserves held marks",
+                "search synth\nseed 7\nlet a = noise().noise()\nlet c = a()\nlet a = noise\nlet d = c\nlet e = d\ne().write(o0)\nrender(o0)\n",
+                32.0);
+            AssertSingleNoiseSeed("called effect replacement on copied held call contrast",
+                "search synth\nseed 7\nlet a = noise().noise()\nlet c = a()\nlet a = noise()\nlet d = c\nd().write(o0)\nrender(o0)\n",
+                60.0);
+            AssertSingleNoiseSeed("direct bare effect alias in let",
+                "search synth\nseed 7\nlet a = noise\nlet c = a()\nc().write(o0)\nrender(o0)\n",
+                83.0);
+
+            // Negative controls: calling `c()` directly or via `let d = c()` after bare rebind still fails with S001.
+            foreach (var neg in new (string label, string src)[]
+            {
+                ("bare rebind called via c() without copying let",
+                    "search synth\nseed 7\nlet a = noise().noise()\nlet c = a()\nlet a = noise\nc().write(o0)\nrender(o0)\n"),
+                ("bare rebind called via let d = c()",
+                    "search synth\nseed 7\nlet a = noise().noise()\nlet c = a()\nlet a = noise\nlet d = c()\nd().write(o0)\nrender(o0)\n")
+            })
+            {
+                var negVal = Validator.Validate(Parser.Parse(Lexer.Lex(neg.src), reg), reg);
+                Check(negVal.Diagnostics.Exists(d => d.Code == "S001" && d.Severity == DiagnosticSeverity.Error),
+                    neg.label + " reports S001 error");
+            }
+
+            // 2. Random calls held by a let are value lets, not effect lets, so a later `let d = noise()`
+            //    keeps the first effect-let key (seed 50), whereas a prior effect let bumps it (seed 47).
+            AssertSingleNoiseSeed("let d = rand(1, 5) before let d = noise()",
+                "search synth\nseed 7\nlet d = rand(1, 5)\nlet d = noise()\nd().write(o0)\nrender(o0)\n",
+                50.0);
+            AssertSingleNoiseSeed("let d = randInt(1, 5) before let d = noise()",
+                "search synth\nseed 7\nlet d = randInt(1, 5)\nlet d = noise()\nd().write(o0)\nrender(o0)\n",
+                50.0);
+            AssertSingleNoiseSeed("let d = pick(1, 2) before let d = noise()",
+                "search synth\nseed 7\nlet d = pick(1, 2)\nlet d = noise()\nd().write(o0)\nrender(o0)\n",
+                50.0);
+            AssertSingleNoiseSeed("let d = chance(0.5) before let d = noise()",
+                "search synth\nseed 7\nlet d = chance(0.5)\nlet d = noise()\nd().write(o0)\nrender(o0)\n",
+                50.0);
+            AssertSingleNoiseSeed("let d = randColor() before let d = noise()",
+                "search synth\nseed 7\nlet d = randColor()\nlet d = noise()\nd().write(o0)\nrender(o0)\n",
+                50.0);
+            AssertSingleNoiseSeed("two effect lets with same name bump effect-let count",
+                "search synth\nseed 7\nlet d = noise()\nlet d = noise()\nd().write(o0)\nrender(o0)\n",
+                47.0);
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)
