@@ -202,6 +202,8 @@ namespace Noisemaker.Hlsl.Compiler
         internal int? LetCallOrigin { get; set; } // identifies the written call across substitution and cloning
         public string LetCallName { get; set; }   // let name called to build this merged call (not copied on clone)
         public bool HeldByLet { get; set; }       // written in a let or a let's call applied at use (validator.js heldByLet)
+        public bool PositionalsByIndex { get; set; } // merged let call where positionals bind by slot index
+        public int ColorSplatLimit { get; set; } = int.MaxValue; // color-splat cutoff on let-merged calls
     }
 
     // Insertion-ordered kwargs (JS object key order is parity-significant: it drives

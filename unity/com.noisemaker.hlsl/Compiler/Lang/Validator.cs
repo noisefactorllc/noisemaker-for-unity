@@ -412,6 +412,83 @@ namespace Noisemaker.Hlsl.Compiler
             return call.Name;
         }
 
+        private readonly struct BoundArg
+        {
+            public readonly ParamDef Def;
+            public readonly Node RawNode;
+            public readonly bool HasSplat;
+            public readonly double Splat;
+
+            public BoundArg(ParamDef def, Node rawNode, bool hasSplat = false, double splat = 0.0)
+            {
+                Def = def;
+                RawNode = rawNode;
+                HasSplat = hasSplat;
+                Splat = splat;
+            }
+        }
+
+        // Bind a call's arguments to its op's parameters (validator.js bindArguments):
+        // dense positional cursor against unfilled parameter slots for written-mixed calls,
+        // or slot-indexed binding when there are no keywords or when keywords and positionals
+        // met through a `let` merge.
+        private List<BoundArg> BindArguments(CallNode call, List<ParamDef> specArgs, OrderedKwargs kw, out int consumed)
+        {
+            List<Node> positionals = call.Args ?? new List<Node>();
+            int posCursor = 0;
+            bool byIndex = (kw == null || kw.Count == 0) || call.PositionalsByIndex;
+            int colorSplatLimit = call.PositionalsByIndex ? call.ColorSplatLimit : int.MaxValue;
+            Dictionary<string, double> splatValues = null;
+            Node splatSource = null;
+            var bound = new List<BoundArg>(specArgs.Count);
+            for (int i = 0; i < specArgs.Count; i++)
+            {
+                ParamDef def = specArgs[i];
+                if (byIndex) posCursor = i;
+                bool fromKeyword = kw != null && kw.Has(def.Name) && kw.Get(def.Name) != null;
+
+                // Positional hex color splats across r/g/b even when a keyword overrides r.
+                if (posCursor < colorSplatLimit && posCursor < positionals.Count
+                    && def.Type != "color" && def.Name == "r"
+                    && i + 2 < specArgs.Count && specArgs[i + 1].Name == "g" && specArgs[i + 2].Name == "b")
+                {
+                    Node source = positionals[posCursor];
+                    Node positional = Substitute(source);
+                    if (positional is ColorNode cnode && cnode.Value != null && cnode.Value.Length >= 3)
+                    {
+                        splatSource = source;
+                        posCursor++;
+                        splatValues = new Dictionary<string, double>
+                        {
+                            { def.Name, cnode.Value[0] },
+                            { specArgs[i + 1].Name, cnode.Value[1] },
+                            { specArgs[i + 2].Name, cnode.Value[2] }
+                        };
+                    }
+                }
+
+                if (!fromKeyword && splatValues != null && splatValues.TryGetValue(def.Name, out double splatVal))
+                {
+                    bound.Add(new BoundArg(def, splatSource, true, splatVal));
+                    continue;
+                }
+
+                Node rawNode = null;
+                if (fromKeyword)
+                {
+                    rawNode = kw.Get(def.Name);
+                }
+                else if (posCursor < positionals.Count)
+                {
+                    rawNode = positionals[posCursor];
+                    posCursor++;
+                }
+                bound.Add(new BoundArg(def, rawNode));
+            }
+            consumed = byIndex ? specArgs.Count : posCursor;
+            return bound;
+        }
+
         // The effect values a call passes to its surface parameters (validator.js
         // effectValuesOf/isEffectValue): chains or calls that are not surface refs.
         private IEnumerable<Node> EffectValuesOf(CallNode call)
@@ -420,24 +497,23 @@ namespace Noisemaker.Hlsl.Compiler
             OpSpec spec = FindSpec(call, out opName);
             if (spec == null) yield break;
             OrderedKwargs kw = call.Kwargs;
-            for (int i = 0; i < spec.Args.Count; i++)
+            if (kw != null && spec.ParamAliases.Count > 0)
             {
-                ParamDef def = spec.Args[i];
-                if (def.Type != "surface") continue;
-                Node node = null;
-                if (kw != null && kw.Has(def.Name)) node = kw.Get(def.Name);
-                else if (kw != null && spec.ParamAliases.Count > 0)
+                var migrated = new OrderedKwargs();
+                foreach (string k in kw.Keys) migrated.Set(k, kw.Get(k));
+                foreach (var alias in spec.ParamAliases)
                 {
-                    foreach (var alias in spec.ParamAliases)
-                    {
-                        if (alias.Value == def.Name && kw.Has(alias.Key))
-                        {
-                            node = kw.Get(alias.Key);
-                            break;
-                        }
-                    }
+                    if (!migrated.Has(alias.Key)) continue;
+                    if (!migrated.Has(alias.Value)) migrated.Set(alias.Value, migrated.Get(alias.Key));
+                    migrated.Remove(alias.Key);
                 }
-                if (node == null && i < call.Args.Count) node = call.Args[i];
+                kw = migrated;
+            }
+            int consumed;
+            foreach (BoundArg binding in BindArguments(call, spec.Args, kw, out consumed))
+            {
+                if (binding.Def.Type != "surface" || binding.HasSplat) continue;
+                Node node = binding.RawNode;
                 if (node == null) continue;
                 Node head = node is ChainNode ch && ch.Chain.Count > 0 ? ch.Chain[0] : node;
                 if (!(head is CallNode hc) || hc.Name == null) continue;
@@ -914,7 +990,14 @@ namespace Noisemaker.Hlsl.Compiler
 
         private CallNode CloneCall(CallNode call)
         {
-            var c = new CallNode { Name = call.Name, Namespace = call.Namespace, HeldByLet = call.HeldByLet };
+            var c = new CallNode
+            {
+                Name = call.Name,
+                Namespace = call.Namespace,
+                HeldByLet = call.HeldByLet,
+                PositionalsByIndex = call.PositionalsByIndex,
+                ColorSplatLimit = call.ColorSplatLimit
+            };
             foreach (Node a in call.Args) c.Args.Add(Clone(a));
             if (call.Kwargs != null)
             {
@@ -923,6 +1006,12 @@ namespace Noisemaker.Hlsl.Compiler
             }
             CopyLetMarks(call, c);
             return c;
+        }
+
+        private static bool IsWrittenMixed(CallNode call)
+        {
+            if (call == null || call.PositionalsByIndex) return false;
+            return call.Args != null && call.Args.Count > 0 && call.Kwargs != null && call.Kwargs.Count > 0;
         }
 
         // The marks survive clone/substitute, so every use of a let carries them
@@ -1017,6 +1106,8 @@ namespace Noisemaker.Hlsl.Compiler
                         {
                             Name = call.Name,
                             Namespace = call.Namespace,
+                            PositionalsByIndex = call.PositionalsByIndex,
+                            ColorSplatLimit = call.ColorSplatLimit,
                             LocLine = call.LocLine,
                             LocCol = call.LocCol,
                             LocColumn = call.LocColumn
@@ -1041,6 +1132,8 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     Name = cn.Name,
                     Namespace = cn.Namespace,
+                    PositionalsByIndex = cn.PositionalsByIndex,
+                    ColorSplatLimit = cn.ColorSplatLimit,
                     LocLine = cn.LocLine,
                     LocCol = cn.LocCol,
                     LocColumn = cn.LocColumn
@@ -1086,6 +1179,8 @@ namespace Noisemaker.Hlsl.Compiler
                         Kwargs = call.Kwargs,
                         Namespace = call.Namespace,
                         HeldByLet = call.HeldByLet,
+                        PositionalsByIndex = call.PositionalsByIndex,
+                        ColorSplatLimit = call.ColorSplatLimit,
                         LocLine = call.LocLine,
                         LocCol = call.LocCol,
                         LocColumn = call.LocColumn
@@ -1118,6 +1213,22 @@ namespace Noisemaker.Hlsl.Compiler
                         LocCol = call.LocCol ?? vc.LocCol,
                         LocColumn = call.LocColumn ?? vc.LocColumn
                     };
+                    if (mergedKw != null && mergedKw.Count > 0 && mergedArgs.Count > 0
+                        && !IsWrittenMixed(vc) && !IsWrittenMixed(call))
+                    {
+                        bool hasBoundKeyword = false;
+                        if (vc.Kwargs != null)
+                            foreach (string k in vc.Kwargs.Keys)
+                                if (k != "_skip" && k != "_id" && k != "_seed" && k != "_drawOp")
+                                {
+                                    hasBoundKeyword = true;
+                                    break;
+                                }
+                        merged.PositionalsByIndex = true;
+                        merged.ColorSplatLimit = hasBoundKeyword
+                            ? (vc.PositionalsByIndex ? vc.ColorSplatLimit : (vc.Args?.Count ?? 0))
+                            : mergedArgs.Count;
+                    }
                     merged.Namespace = call.Namespace ?? vc.Namespace;
                     CopyLetMarks(vc, merged);
                     merged.LetCallOrigin = call.LetCallOrigin;
@@ -1568,29 +1679,25 @@ namespace Noisemaker.Hlsl.Compiler
                 }
             }
 
-            for (int i = 0; i < specArgs.Count; i++)
+            int consumed;
+            List<BoundArg> bindings = BindArguments(call, specArgs, kw, out consumed);
+            for (int i = 0; i < bindings.Count; i++)
             {
-                ParamDef def = specArgs[i];
-                Node rawNode = (kw != null && kw.Has(def.Name)) ? kw.Get(def.Name)
-                    : (i < call.Args.Count ? call.Args[i] : null);
+                BoundArg binding = bindings[i];
+                ParamDef def = binding.Def;
+                string argKey = def.Name;
+                if (binding.HasSplat)
+                {
+                    args.Set(argKey, ArgValue.Of(binding.Splat));
+                    continue;
+                }
+                Node rawNode = binding.RawNode;
                 if (authoredInputs != null && rawNode != null &&
                     (def.Type == "surface" || def.Type == "volume" || def.Type == "geometry"))
                 {
                     authoredInputs.Add(def.Name);
                 }
                 Node node = Substitute(rawNode);
-                string argKey = def.Name;
-
-                // Color-splat special case (reference/02 §6 before per-type branch).
-                if (kw == null && node is ColorNode cnode && def.Type != "color" && def.Name == "r"
-                    && i + 2 < specArgs.Count && specArgs[i + 1].Name == "g" && specArgs[i + 2].Name == "b")
-                {
-                    args.Set("r", ArgValue.Of(cnode.Value[0]));
-                    args.Set(specArgs[i + 1].Name, ArgValue.Of(cnode.Value[1]));
-                    args.Set(specArgs[i + 2].Name, ArgValue.Of(cnode.Value[2]));
-                    i += 2;
-                    continue;
-                }
                 if (kw != null && kw.Has(def.Name)) seen.Add(def.Name);
 
                 // ArrayLiteral (reference/02 §6 array-literal branch).
@@ -1674,16 +1781,15 @@ namespace Noisemaker.Hlsl.Compiler
             // Effect seeds the program did not set inherit a draw from the current scope.
             if (_scopeSeed.HasValue && elementKey != null)
             {
-                for (int i = 0; i < specArgs.Count; i++)
+                for (int i = 0; i < bindings.Count; i++)
                 {
-                    ParamDef def = specArgs[i];
+                    BoundArg binding = bindings[i];
+                    ParamDef def = binding.Def;
                     if (def.Name != "seed" && !def.InheritsSeed) continue;
                     if (!def.HasMin || !def.HasMax) continue;
                     if (double.IsNaN(def.Min) || double.IsInfinity(def.Min) ||
                         double.IsNaN(def.Max) || double.IsInfinity(def.Max)) continue;
-                    Node rawNode = (kw != null && kw.Has(def.Name)) ? kw.Get(def.Name)
-                        : (i < call.Args.Count ? call.Args[i] : null);
-                    if (rawNode != null) continue; // an authored value wins
+                    if (binding.RawNode != null || binding.HasSplat) continue; // an authored value wins
                     string key = JoinKey(elementKey, SeededDraw.DrawKeyParamName(opName, def.Name), "inherit");
                     uint draw = SeededDraw.DrawU32((uint)_scopeSeed.Value, key);
                     args.Set(def.Name, ArgValue.Of(SeededDraw.RandIntFrom(draw, def.Min, def.Max)));
@@ -1708,6 +1814,13 @@ namespace Noisemaker.Hlsl.Compiler
                 foreach (string key in kw.Keys)
                     if (!seen.Contains(key))
                         PushDiag("S001", kw.Get(key), "Unknown argument '" + key + "' for " + call.Name + "()");
+
+            // Excess positional arguments bind to no parameter (validator.js S009).
+            if (consumed < call.Args.Count)
+            {
+                Node extra = call.Args[consumed] ?? original;
+                PushDiag("S009", extra, "Too many positional arguments for " + call.Name + "(): '" + call.Name + "' takes " + specArgs.Count);
+            }
             }
             finally
             {

@@ -17,7 +17,7 @@ namespace CompilerContractTests
             TestMidiSelector();
             TestAudioSelector();
             TestInvalidSelectors();
-            TestOrdinaryCallStillRejectsMixedArguments();
+            TestMixedPositionalAndKeywordArguments();
             TestUnknownKeywordOrder();
             TestRawEnum();
             TestOwnChoicePrecedence();
@@ -289,12 +289,157 @@ namespace CompilerContractTests
                 "audio() unknown parameter 'zzz' at line 2 col 13. Valid: band, min, max, channel, name, id");
         }
 
-        private static void TestOrdinaryCallStillRejectsMixedArguments()
+        private static void TestMixedPositionalAndKeywordArguments()
         {
-            bool threw = false;
-            try { ParseExpression("noise(1, scaleY: 2)"); }
-            catch (DslSyntaxError) { threw = true; }
-            Check(threw, "ordinary calls reject mixed positional and keyword arguments");
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+
+            void AssertSolid(string label, string src, double[] expectedColor, double expectedAlpha, int expectedS002)
+            {
+                try
+                {
+                    var val = Validator.Validate(Parser.Parse(Lexer.Lex(src), reg), reg);
+                    int s002 = 0;
+                    foreach (var d in val.Diagnostics) if (d.Code == "S002") s002++;
+                    Check(s002 == expectedS002 && val.Diagnostics.Count == expectedS002,
+                        label + ": expected " + expectedS002 + " S002 diagnostic(s) (got s002=" + s002 + ", total=" + val.Diagnostics.Count + ")");
+                    RenderGraph g = DslCompiler.Compile(src, reg);
+                    Pass p = g.Passes.Find(pass => pass.EffectKey == "synth.solid");
+                    UniformValue cuv = null;
+                    UniformValue auv = null;
+                    bool colorOk = p != null && p.Uniforms.TryGetValue("color", out cuv) &&
+                        cuv.Kind == UniformValueKind.NumberArray && cuv.NumberArray != null &&
+                        cuv.NumberArray.Count == expectedColor.Length;
+                    for (int k = 0; colorOk && k < expectedColor.Length; k++)
+                        if (Math.Abs(cuv.NumberArray[k] - expectedColor[k]) > 1e-12) colorOk = false;
+                    bool alphaOk = p != null && p.Uniforms.TryGetValue("alpha", out auv) &&
+                        Math.Abs(auv.Number - expectedAlpha) <= 1e-12;
+                    Check(colorOk && alphaOk, label + ": solid color/alpha matches expected");
+                }
+                catch (Exception ex)
+                {
+                    Check(false, label + ": threw " + ex.GetType().Name + ": " + ex.Message);
+                }
+            }
+
+            // 1-2. Positional before keyword, keyword before positional, and positional filling next unfilled slot.
+            AssertSolid("mixed solid(#ff0000, alpha: 0.5)",
+                "search synth\nseed 7\nsolid(#ff0000, alpha: 0.5).write(o0)\nrender(o0)\n",
+                new[] { 1.0, 0.0, 0.0, 1.0 }, 0.5, 0);
+            AssertSolid("mixed solid(alpha: 0.5, #ff0000)",
+                "search synth\nseed 7\nsolid(alpha: 0.5, #ff0000).write(o0)\nrender(o0)\n",
+                new[] { 1.0, 0.0, 0.0, 1.0 }, 0.5, 0);
+            AssertSolid("mixed solid(color: #ff0000, 0.5)",
+                "search synth\nseed 7\nsolid(color: #ff0000, 0.5).write(o0)\nrender(o0)\n",
+                new[] { 1.0, 0.0, 0.0, 1.0 }, 0.5, 0);
+            AssertSolid("mixed from(synth, solid(#ff0000, alpha: 0.5))",
+                "search synth\nfrom(synth, solid(#ff0000, alpha: 0.5)).write(o0)\nrender(o0)\n",
+                new[] { 1.0, 0.0, 0.0, 1.0 }, 0.5, 0);
+
+            // 3. Mixed osc() with positional min/max and keyword type, plus positional type + keyword min + positional max.
+            try
+            {
+                string oscSrc = "search synth\nseed 7\nnoise(octaves: osc(1, 4, type: oscKind.sine)).write(o0)\nrender(o0)\n";
+                var oscVal = Validator.Validate(Parser.Parse(Lexer.Lex(oscSrc), reg), reg);
+                Check(oscVal.Diagnostics.Count == 0, "mixed osc(1, 4, type: oscKind.sine) validates with 0 diagnostics");
+                RenderGraph oscGraph = DslCompiler.Compile(oscSrc, reg);
+                Pass noisePass = oscGraph.Passes.Find(p => p.EffectKey == "synth.noise");
+                JsonValue octObj = noisePass != null && noisePass.Uniforms.TryGetValue("octaves", out UniformValue ou) ? ou.Object : null;
+                Check(octObj != null && octObj.Get("type").AsString == "Oscillator" &&
+                      Math.Abs(octObj.Get("oscType").AsNumber - 0.0) <= 1e-12 &&
+                      Math.Abs(octObj.Get("min").AsNumber - 1.0) <= 1e-12 &&
+                      Math.Abs(octObj.Get("max").AsNumber - 1.0) <= 1e-12,
+                    "mixed osc(1, 4, type: oscKind.sine) binds oscType=0 and positional min=1, max=4 (clamped to 1)");
+
+                string oscSrc2 = "search synth\nseed 7\nnoise(octaves: osc(oscKind.tri, min: 0.2, 0.8)).write(o0)\nrender(o0)\n";
+                var oscVal2 = Validator.Validate(Parser.Parse(Lexer.Lex(oscSrc2), reg), reg);
+                Check(oscVal2.Diagnostics.Count == 0, "mixed osc(oscKind.tri, min: 0.2, 0.8) validates with 0 diagnostics");
+                RenderGraph oscGraph2 = DslCompiler.Compile(oscSrc2, reg);
+                Pass noisePass2 = oscGraph2.Passes.Find(p => p.EffectKey == "synth.noise");
+                JsonValue octObj2 = noisePass2 != null && noisePass2.Uniforms.TryGetValue("octaves", out UniformValue ou2) ? ou2.Object : null;
+                Check(octObj2 != null && octObj2.Get("type").AsString == "Oscillator" &&
+                      Math.Abs(octObj2.Get("oscType").AsNumber - 1.0) <= 1e-12 &&
+                      Math.Abs(octObj2.Get("min").AsNumber - 0.2) <= 1e-12 &&
+                      Math.Abs(octObj2.Get("max").AsNumber - 0.8) <= 1e-12,
+                    "mixed osc(oscKind.tri, min: 0.2, 0.8) binds oscType=1, min=0.2, max=0.8");
+            }
+            catch (Exception ex)
+            {
+                Check(false, "mixed osc() threw " + ex.GetType().Name + ": " + ex.Message);
+            }
+
+            // Mixed ordinary effect call with positional + keyword args.
+            try
+            {
+                string noiseSrc = "search synth\nseed 7\nnoise(10, octaves: 3).write(o0)\nrender(o0)\n";
+                var noiseVal = Validator.Validate(Parser.Parse(Lexer.Lex(noiseSrc), reg), reg);
+                Check(noiseVal.Diagnostics.Count == 0, "mixed noise(10, octaves: 3) validates with 0 diagnostics");
+                RenderGraph noiseGraph = DslCompiler.Compile(noiseSrc, reg);
+                Pass np = noiseGraph.Passes.Find(p => p.EffectKey == "synth.noise");
+                Check(np != null && np.Uniforms.TryGetValue("octaves", out UniformValue oc) && Math.Abs(oc.Number - 3.0) <= 1e-12,
+                    "mixed noise(10, octaves: 3) sets octaves=3");
+            }
+            catch (Exception ex)
+            {
+                Check(false, "mixed noise(10, octaves: 3) threw " + ex.GetType().Name + ": " + ex.Message);
+            }
+
+            // 4. Invalid mixed vec3 constructor inside color arg parses cleanly and emits one S002 + default color.
+            AssertSolid("mixed solid(color: vec3(1, 0, y: 0)) gives S002 and default grey",
+                "search synth\nseed 7\nsolid(color: vec3(1, 0, y: 0)).write(o0)\nrender(o0)\n",
+                new[] { 0.5, 0.5, 0.5 }, 1.0, 1);
+
+            // 5. Excess positional argument on a mixed call reports S009 error.
+            try
+            {
+                string excessSrc = "search synth\nseed 7\nsolid(#ff0000, 0.5, alpha: 0.25).write(o0)\nrender(o0)\n";
+                var excessVal = Validator.Validate(Parser.Parse(Lexer.Lex(excessSrc), reg), reg);
+                Check(excessVal.Diagnostics.Exists(d => d.Code == "S009" && d.Severity == DiagnosticSeverity.Error),
+                    "excess positional in solid(#ff0000, 0.5, alpha: 0.25) reports S009 error");
+            }
+            catch (Exception ex)
+            {
+                Check(false, "excess positional S009 check threw " + ex.GetType().Name + ": " + ex.Message);
+            }
+
+            // 6. Let-merged positionals bind by slot index (not shifted into later slots) when neither side is written mixed.
+            AssertSolid("let-merged kw color + positional slot 0 keeps alpha default",
+                "search synth\nlet s = solid(color: #ff0000)\ns(0.5).write(o0)\nrender(o0)\n",
+                new[] { 1.0, 0.0, 0.0, 1.0 }, 1.0, 0);
+            AssertSolid("let-merged kw alpha + positional color fills both",
+                "search synth\nlet s = solid(alpha: 0.5)\ns(#ff0000).write(o0)\nrender(o0)\n",
+                new[] { 1.0, 0.0, 0.0, 1.0 }, 0.5, 0);
+            AssertSolid("let holding written mixed solid(#ff0000, alpha: 0.5)",
+                "search synth\nlet s = solid(#ff0000, alpha: 0.5)\ns().write(o0)\nrender(o0)\n",
+                new[] { 1.0, 0.0, 0.0, 1.0 }, 0.5, 0);
+
+            // 7. Color-splat + keyword override on r/g/b parameter triple.
+            try
+            {
+                var splatReg = new EffectRegistry();
+                splatReg.Register(JsonValue.Parse(
+                    "{\"name\":\"RGB Probe\",\"namespace\":\"synth\",\"func\":\"rgbProbe\",\"starter\":true," +
+                    "\"globals\":{\"r\":{\"type\":\"float\",\"default\":0,\"uniform\":\"r\"}," +
+                    "\"g\":{\"type\":\"float\",\"default\":0,\"uniform\":\"g\"}," +
+                    "\"b\":{\"type\":\"float\",\"default\":0,\"uniform\":\"b\"}}," +
+                    "\"passes\":[{\"name\":\"main\",\"program\":\"rgbProbe\",\"inputs\":{},\"outputs\":{\"color\":\"outputTex\"}}],\"textures\":{}}"));
+                string splatSrc = "search synth\nrgbProbe(#804020, r: 0.25).write(o0)\nrender(o0)\n";
+                var splatVal = Validator.Validate(Parser.Parse(Lexer.Lex(splatSrc), splatReg), splatReg);
+                Check(splatVal.Diagnostics.Count == 0, "color-splat with keyword r override validates with 0 diagnostics");
+                RenderGraph sg = DslCompiler.Compile(splatSrc, splatReg);
+                Pass sp = sg.Passes[0];
+                Check(Math.Abs(sp.Uniforms["r"].Number - 0.25) <= 1e-12 &&
+                      Math.Abs(sp.Uniforms["g"].Number - (0x40 / 255.0)) <= 1e-6 &&
+                      Math.Abs(sp.Uniforms["b"].Number - (0x20 / 255.0)) <= 1e-6,
+                    "color-splat rgbProbe(#804020, r: 0.25) overrides r and keeps splatted g and b");
+            }
+            catch (Exception ex)
+            {
+                Check(false, "color-splat mixed override threw " + ex.GetType().Name + ": " + ex.Message);
+            }
+
+            // 8. 'from' still rejects mixed named arguments with P007.
+            CheckError("from(synth, solid(), a: 1)", "'from' does not support named arguments at line 2 col 13");
         }
 
         private static void TestRawEnum()
@@ -1888,13 +2033,12 @@ namespace CompilerContractTests
             var cases = new (string name, string source, string message, int line, int column)[]
             {
                 ("from named arguments", "search synth\nlet x = from(a: 1, b: 2)", "'from' does not support named arguments at line 2 col 9", 2, 9),
+                ("from mixed named arguments", "search synth\nlet x = from(synth, diagProbe(), a: 1)", "'from' does not support named arguments at line 2 col 9", 2, 9),
                 ("from missing second argument", "search synth\nlet x = from(synth)", "'from' requires exactly two arguments (namespace, call) at line 2 col 9", 2, 9),
                 ("from namespace not an identifier", "search synth\nlet x = from(1, diagProbe())", "'from' namespace argument must be an identifier at line 2 col 9", 2, 9),
                 ("from second argument not a call", "search synth\nlet x = from(synth, 1)", "'from' second argument must be a call expression at line 2 col 9", 2, 9),
                 ("inline namespace", "search synth\nnd.noise()", "Inline namespace syntax 'nd.noise()' is not allowed. Use 'search nd' at the start of the program instead, at line 2 col 1", 2, 1),
-                ("positional then keyword", "search synth\ndiagProbe(1, x: 2)", "Cannot mix positional and keyword arguments at line 2 col 14", 2, 14),
-                ("keyword then positional", "search synth\ndiagProbe(x: 1, 2)", "Cannot mix positional and keyword arguments at line 2 col 17", 2, 17),
-                ("CRLF tab and UTF-16", "// 😀\r\nsearch synth\r\n\tdiagProbe(1, x: 2)", "Cannot mix positional and keyword arguments at line 3 col 15", 3, 15),
+                ("CRLF tab and UTF-16", "// 😀\r\nsearch synth\r\n\tnd.noise()", "Inline namespace syntax 'nd.noise()' is not allowed. Use 'search nd' at the start of the program instead, at line 3 col 2", 3, 2),
                 ("UTF-16 inline namespace column", "search synth\nlet x = \"😀\"; nd.noise()", "Inline namespace syntax 'nd.noise()' is not allowed. Use 'search nd' at the start of the program instead, at line 2 col 15", 2, 15),
             };
 

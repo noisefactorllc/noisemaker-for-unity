@@ -778,32 +778,18 @@ namespace Noisemaker.Hlsl.Compiler
             var args = new List<Node>();
             OrderedKwargs kwargs = null;
             bool keyword = false;
-            bool positional = false;
-            bool allowMixed = nameToken.Lexeme == "midi" || nameToken.Lexeme == "audio" ||
-                              nameToken.Lexeme == "read" || nameToken.Lexeme == "read3d";
             if (Peek().Type != TokenType.RPAREN)
             {
                 while (true)
                 {
                     if (Peek().Type == TokenType.IDENT && TokenAt(_current + 1)?.Type == TokenType.COLON)
                     {
-                        if (positional && !allowMixed)
-                        {
-                            Token t = Peek();
-                            throw ParserErrorAt("P007", "Cannot mix positional and keyword arguments", t);
-                        }
                         keyword = true;
                         if (kwargs == null) kwargs = new OrderedKwargs();
                         ParseKwarg(kwargs);
                     }
                     else
                     {
-                        if (keyword && !allowMixed)
-                        {
-                            Token t = Peek();
-                            throw ParserErrorAt("P007", "Cannot mix positional and keyword arguments", t);
-                        }
-                        positional = true;
                         args.Add(ParseArg());
                     }
                     if (Peek().Type != TokenType.COMMA) break;
@@ -970,16 +956,24 @@ namespace Noisemaker.Hlsl.Compiler
                     if (!OscKwargKeys.Contains(key))
                         throw ParserErrorAt("P003", "osc() unknown parameter '" + key + "'", nameToken, suffix: ". Valid: type, min, max, speed, offset, seed");
 
-            Node Resolve(int i, Node dflt) { return ResolveParam(call, order[i], i, dflt); }
-            Node typeNode = Resolve(0, MemberOf("oscKind", "sine"));
+            // Positionals are dense (keywords live in call.Kwargs), so consume them with
+            // their own cursor against parameters no keyword has filled (parser.js).
+            int posCursor = 0;
+            Node Resolve(string name, Node dflt)
+            {
+                if (call.Kwargs != null && call.Kwargs.Has(name)) return call.Kwargs.Get(name);
+                if (posCursor < call.Args.Count) return call.Args[posCursor++];
+                return dflt;
+            }
+            Node typeNode = Resolve(order[0], MemberOf("oscKind", "sine"));
             return new OscillatorNode
             {
                 OscType = typeNode,
-                Min = Resolve(1, Num(0)),
-                Max = Resolve(2, Num(1)),
-                Speed = Resolve(3, Num(1)),
-                Offset = Resolve(4, Num(0)),
-                Seed = Resolve(5, Num(1)),
+                Min = Resolve(order[1], Num(0)),
+                Max = Resolve(order[2], Num(1)),
+                Speed = Resolve(order[3], Num(1)),
+                Offset = Resolve(order[4], Num(0)),
+                Seed = Resolve(order[5], Num(1)),
                 LocLine = nameToken.Line, LocCol = nameToken.Col
             };
         }
@@ -1103,14 +1097,6 @@ namespace Noisemaker.Hlsl.Compiler
                 Id = call.Kwargs?.Get("id"),
                 LocLine = nameToken.Line, LocCol = nameToken.Col
             };
-        }
-
-        // kwarg if present, else positional by index, else default (reference/01 §7).
-        private static Node ResolveParam(CallNode call, string name, int index, Node dflt)
-        {
-            if (call.Kwargs != null && call.Kwargs.Has(name)) return call.Kwargs.Get(name);
-            if (index < call.Args.Count) return call.Args[index];
-            return dflt;
         }
 
         private static NumberNode Num(double v) { return new NumberNode { Value = v }; }
