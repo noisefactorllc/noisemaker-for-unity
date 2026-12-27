@@ -70,6 +70,7 @@ namespace CompilerContractTests
             TestRecursiveLetCalls();
             TestContracts2x();
             TestLightingHeightTexBinding();
+            TestLabelledFeedbackReorder();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
 
@@ -4661,6 +4662,112 @@ namespace CompilerContractTests
                 && loadedPassOmitted.Inputs.TryGetValue("inputTex", out string lInOmitted) && lInOmitted == solidOut
                 && loadedPassOmitted.Inputs.TryGetValue("heightMap", out string lHmOmitted) && lHmOmitted == solidOut,
                 "normalized export preserves omitted lighting heightMap=inputTex");
+        }
+
+        private static void TestLabelledFeedbackReorder()
+        {
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+
+            string beforeSrc =
+                "search synth, filter\n" +
+                "noise(seed: 1).feedback(_id: \"fbA\").blur().feedback(_id: \"fbB\").write(o0)\n" +
+                "render(o0)\n";
+            string afterSrc =
+                "search synth, filter\n" +
+                "noise(seed: 1).blur().feedback(_id: \"fbB\").feedback(_id: \"fbA\").write(o0)\n" +
+                "render(o0)\n";
+
+            var valBefore = Validator.Validate(Parser.Parse(Lexer.Lex(beforeSrc), reg), reg);
+            var valAfter = Validator.Validate(Parser.Parse(Lexer.Lex(afterSrc), reg), reg);
+            Check(valBefore.Diagnostics.Count == 0 && valAfter.Diagnostics.Count == 0,
+                "labelled feedback reorder programs validate with zero diagnostics");
+
+            RenderGraph before = DslCompiler.Compile(beforeSrc, reg);
+            RenderGraph after = DslCompiler.Compile(afterSrc, reg);
+
+            string expectedStateA = Expander.ElementStateKey("fbA", "filter.feedback");
+            string expectedStateB = Expander.ElementStateKey("fbB", "filter.feedback");
+            string expectedTexA = expectedStateA + "__selfTex";
+            string expectedTexB = expectedStateB + "__selfTex";
+
+            Pass mainBeforeA = before.Passes.Find(p => p.EffectKey == "filter.feedback" && p.StateId == expectedStateA && p.Inputs.ContainsKey("selfTex"));
+            Pass copyBeforeA = before.Passes.Find(p => p.EffectKey == "filter.feedback" && p.StateId == expectedStateA && !p.Inputs.ContainsKey("selfTex"));
+            Pass mainBeforeB = before.Passes.Find(p => p.EffectKey == "filter.feedback" && p.StateId == expectedStateB && p.Inputs.ContainsKey("selfTex"));
+            Pass copyBeforeB = before.Passes.Find(p => p.EffectKey == "filter.feedback" && p.StateId == expectedStateB && !p.Inputs.ContainsKey("selfTex"));
+
+            Pass mainAfterA = after.Passes.Find(p => p.EffectKey == "filter.feedback" && p.StateId == expectedStateA && p.Inputs.ContainsKey("selfTex"));
+            Pass copyAfterA = after.Passes.Find(p => p.EffectKey == "filter.feedback" && p.StateId == expectedStateA && !p.Inputs.ContainsKey("selfTex"));
+            Pass mainAfterB = after.Passes.Find(p => p.EffectKey == "filter.feedback" && p.StateId == expectedStateB && p.Inputs.ContainsKey("selfTex"));
+            Pass copyAfterB = after.Passes.Find(p => p.EffectKey == "filter.feedback" && p.StateId == expectedStateB && !p.Inputs.ContainsKey("selfTex"));
+
+            Check(mainBeforeA != null && copyBeforeA != null && mainBeforeB != null && copyBeforeB != null
+                && mainAfterA != null && copyAfterA != null && mainAfterB != null && copyAfterB != null,
+                "labelled feedback passes retain StateId before and after reorder");
+            if (mainBeforeA == null || copyBeforeA == null || mainBeforeB == null || copyBeforeB == null
+                || mainAfterA == null || copyAfterA == null || mainAfterB == null || copyAfterB == null)
+                return;
+
+            Check(mainBeforeA.NodeId != mainAfterA.NodeId && mainBeforeB.NodeId != mainAfterB.NodeId,
+                "graph reorder actually changes positional NodeId for both labelled feedbacks");
+            Check(before.Passes.IndexOf(mainBeforeA) < before.Passes.IndexOf(mainBeforeB)
+                && after.Passes.IndexOf(mainAfterB) < after.Passes.IndexOf(mainAfterA),
+                "graph reorder swaps execution order of fbA and fbB");
+
+            Check(before.Textures.ContainsKey(expectedTexA) && after.Textures.ContainsKey(expectedTexA)
+                && before.Textures.ContainsKey(expectedTexB) && after.Textures.ContainsKey(expectedTexB),
+                "labelled feedback _selfTex texture keys survive reorder in graph.Textures");
+            Check(mainBeforeA.Inputs["selfTex"] == expectedTexA
+                && copyBeforeA.Outputs.TryGetValue("fragColor", out string outBeforeA) && outBeforeA == expectedTexA
+                && mainAfterA.Inputs["selfTex"] == expectedTexA
+                && copyAfterA.Outputs.TryGetValue("fragColor", out string outAfterA) && outAfterA == expectedTexA,
+                "fbA selfTex read and write keep identical _id-keyed texture across reorder");
+            Check(mainBeforeB.Inputs["selfTex"] == expectedTexB
+                && copyBeforeB.Outputs.TryGetValue("fragColor", out string outBeforeB) && outBeforeB == expectedTexB
+                && mainAfterB.Inputs["selfTex"] == expectedTexB
+                && copyAfterB.Outputs.TryGetValue("fragColor", out string outAfterB) && outAfterB == expectedTexB,
+                "fbB selfTex read and write keep identical _id-keyed texture across reorder");
+
+            // Cross-frame selfTex reads before writes must be refused from pooling so runtime resolves dedicated texId-keyed RTs.
+            var poolBefore = TexturePoolability.ComputePoolable(before);
+            var poolAfter = TexturePoolability.ComputePoolable(after);
+            Check(!poolBefore.Contains(expectedTexA) && !poolBefore.Contains(expectedTexB)
+                && !poolAfter.Contains(expectedTexA) && !poolAfter.Contains(expectedTexB),
+                "labelled feedback _selfTex textures are refused from pooling before and after reorder");
+
+            // Normalized export JSON round-trip preserves exact _id-keyed selfTex bindings and non-poolability.
+            RenderGraph loadedBefore = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(before));
+            RenderGraph loadedAfter = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(after));
+            Pass lMainBeforeA = loadedBefore.Passes.Find(p => p.EffectKey == "filter.feedback" && p.Inputs.TryGetValue("selfTex", out string t) && t == expectedTexA);
+            Pass lCopyBeforeA = loadedBefore.Passes.Find(p => p.EffectKey == "filter.feedback" && p.Outputs.TryGetValue("fragColor", out string t) && t == expectedTexA);
+            Pass lMainAfterA = loadedAfter.Passes.Find(p => p.EffectKey == "filter.feedback" && p.Inputs.TryGetValue("selfTex", out string t) && t == expectedTexA);
+            Pass lCopyAfterA = loadedAfter.Passes.Find(p => p.EffectKey == "filter.feedback" && p.Outputs.TryGetValue("fragColor", out string t) && t == expectedTexA);
+            Pass lMainBeforeB = loadedBefore.Passes.Find(p => p.EffectKey == "filter.feedback" && p.Inputs.TryGetValue("selfTex", out string t) && t == expectedTexB);
+            Pass lCopyBeforeB = loadedBefore.Passes.Find(p => p.EffectKey == "filter.feedback" && p.Outputs.TryGetValue("fragColor", out string t) && t == expectedTexB);
+            Pass lMainAfterB = loadedAfter.Passes.Find(p => p.EffectKey == "filter.feedback" && p.Inputs.TryGetValue("selfTex", out string t) && t == expectedTexB);
+            Pass lCopyAfterB = loadedAfter.Passes.Find(p => p.EffectKey == "filter.feedback" && p.Outputs.TryGetValue("fragColor", out string t) && t == expectedTexB);
+            Check(lMainBeforeA != null && lCopyBeforeA != null && lMainAfterA != null && lCopyAfterA != null
+                && lMainBeforeB != null && lCopyBeforeB != null && lMainAfterB != null && lCopyAfterB != null
+                && loadedBefore.Textures.ContainsKey(expectedTexA) && loadedAfter.Textures.ContainsKey(expectedTexA)
+                && loadedBefore.Textures.ContainsKey(expectedTexB) && loadedAfter.Textures.ContainsKey(expectedTexB),
+                "normalized export preserves _id-keyed feedback _selfTex read/write bindings across reorder");
+            var poolLoadedBefore = TexturePoolability.ComputePoolable(loadedBefore);
+            var poolLoadedAfter = TexturePoolability.ComputePoolable(loadedAfter);
+            Check(!poolLoadedBefore.Contains(expectedTexA) && !poolLoadedBefore.Contains(expectedTexB)
+                && !poolLoadedAfter.Contains(expectedTexA) && !poolLoadedAfter.Contains(expectedTexB),
+                "normalized export preserves non-poolability of labelled feedback _selfTex across reorder");
+
+            // Unlabelled feedback control changes positional _selfTex key when reordered.
+            RenderGraph unlabBefore = DslCompiler.Compile("search synth, filter\nnoise(seed: 1).feedback().blur().write(o0)\nrender(o0)\n", reg);
+            RenderGraph unlabAfter = DslCompiler.Compile("search synth, filter\nnoise(seed: 1).blur().feedback().write(o0)\nrender(o0)\n", reg);
+            Pass unlabMainBefore = unlabBefore.Passes.Find(p => p.EffectKey == "filter.feedback" && p.Inputs.ContainsKey("selfTex"));
+            Pass unlabMainAfter = unlabAfter.Passes.Find(p => p.EffectKey == "filter.feedback" && p.Inputs.ContainsKey("selfTex"));
+            Check(unlabMainBefore != null && unlabMainAfter != null
+                && unlabMainBefore.StateId == null && unlabMainAfter.StateId == null
+                && unlabMainBefore.Inputs["selfTex"] == unlabMainBefore.NodeId + "__selfTex"
+                && unlabMainAfter.Inputs["selfTex"] == unlabMainAfter.NodeId + "__selfTex"
+                && unlabMainBefore.Inputs["selfTex"] != unlabMainAfter.Inputs["selfTex"],
+                "unlabelled feedback control shifts positional _selfTex key on reorder");
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)
