@@ -3378,6 +3378,13 @@ namespace CompilerContractTests
             Check(!DiscreteInt.Coerce(16777216.0).Ok, "DiscreteInt rejects 2^24");
             Check(!DiscreteInt.Coerce(-16777216.0).Ok, "DiscreteInt rejects -2^24");
             Check(DiscreteInt.Coerce(16777215.0).Ok, "DiscreteInt accepts 2^24 - 1");
+            var coercePosBoundary = DiscreteInt.Coerce(16777215.5, 1.0, 8.0);
+            Check(!coercePosBoundary.Ok && coercePosBoundary.Rounded == 16777216.0 && coercePosBoundary.Reason == "out_of_exact_range",
+                "DiscreteInt rejects 16777215.5 before clamp");
+            var coerceNegHalf = DiscreteInt.Coerce(-16777215.5);
+            var coerceNegInt = DiscreteInt.Coerce(-16777215.0);
+            Check(coerceNegHalf.Ok && coerceNegInt.Ok && coerceNegHalf.Value == coerceNegInt.Value && coerceNegHalf.Value == -16777215.0 && coerceNegHalf.Rounded == coerceNegInt.Rounded,
+                "DiscreteInt negative half tie -16777215.5 matches -16777215");
 
             var reg = new EffectRegistry();
             reg.Register(JsonValue.Parse(
@@ -3426,6 +3433,12 @@ namespace CompilerContractTests
             Check(vRoundClamp.Diagnostics.Count == 1 && vRoundClamp.Diagnostics[0].Code == "S002" && vRoundClamp.Plans[0].Chain[0].Args.Get("octaves").Number == 8.0, "int 8.6 -> 9 clamped to 8 with S002");
             var vS016 = Validator.Validate(Parser.Parse(Lexer.Lex("search synth\ngenA(loopOffset: 16777216).write(o0)\nrender(o0)"), reg), reg);
             Check(vS016.Diagnostics.Count == 1 && vS016.Diagnostics[0].Code == "S016" && vS016.Plans[0].Chain[0].Args.Get("loopOffset").Number == 300.0, "int 2^24 emits S016");
+            var vNegHalfUnbounded = Validator.Validate(Parser.Parse(Lexer.Lex("search synth\ngenA(loopOffset: -16777215.5).write(o0)\nrender(o0)"), reg), reg);
+            var vNegIntUnbounded = Validator.Validate(Parser.Parse(Lexer.Lex("search synth\ngenA(loopOffset: -16777215).write(o0)\nrender(o0)"), reg), reg);
+            Check(vNegHalfUnbounded.Diagnostics.Count == 0 && vNegIntUnbounded.Diagnostics.Count == 0
+                && vNegHalfUnbounded.Plans[0].Chain[0].Args.Get("loopOffset").Number == vNegIntUnbounded.Plans[0].Chain[0].Args.Get("loopOffset").Number
+                && vNegHalfUnbounded.Plans[0].Chain[0].Args.Get("loopOffset").Number == -16777215.0,
+                "int negative half tie -16777215.5 matches -16777215 on unbounded control");
 
             // 3. shaders pragma (3 precisions + trailing comment + contextual + P014 failures + real bundled Legacy1xStore)
             foreach (string ver in new[] { "1", "1.0", "1.0.353" })
@@ -3453,6 +3466,19 @@ namespace CompilerContractTests
             // Real immutable Legacy1xStore editions (isolated from rolling Effects/)
             string bundledEffectsDir = Path.Combine(Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects");
             var bundledReg = EffectRegistry.LoadFromDirectory(bundledEffectsDir);
+            var vNoisePosBoundary = Validator.Validate(Parser.Parse(Lexer.Lex("search synth\nnoise(octaves: 16777215.5).write(o0)\nrender(o0)"), bundledReg), bundledReg);
+            Check(vNoisePosBoundary.Diagnostics.Count == 1
+                && vNoisePosBoundary.Diagnostics[0].Code == "S016"
+                && !vNoisePosBoundary.Diagnostics.Exists(d => d.Code == "S002")
+                && vNoisePosBoundary.Plans[0].Chain[0].Args.Get("octaves").Number == 2.0,
+                "noise(octaves: 16777215.5) emits S016 before clamp");
+            var vNoiseNegHalf = Validator.Validate(Parser.Parse(Lexer.Lex("search synth\nnoise(octaves: -16777215.5).write(o0)\nrender(o0)"), bundledReg), bundledReg);
+            var vNoiseNegInt = Validator.Validate(Parser.Parse(Lexer.Lex("search synth\nnoise(octaves: -16777215).write(o0)\nrender(o0)"), bundledReg), bundledReg);
+            Check(vNoiseNegHalf.Diagnostics.Count == 1 && vNoiseNegHalf.Diagnostics[0].Code == "S002"
+                && vNoiseNegInt.Diagnostics.Count == 1 && vNoiseNegInt.Diagnostics[0].Code == "S002"
+                && vNoiseNegHalf.Plans[0].Chain[0].Args.Get("octaves").Number == vNoiseNegInt.Plans[0].Chain[0].Args.Get("octaves").Number
+                && vNoiseNegHalf.Plans[0].Chain[0].Args.Get("octaves").Number == 1.0,
+                "noise(octaves: -16777215.5) matches -16777215 without S016");
             var legacyStore = Legacy1xStore.TryLoadForEffectsDirectory(bundledEffectsDir);
             Check(legacyStore != null, "bundled Legacy1xStore loads from package Legacy1x/");
             if (legacyStore != null)
