@@ -5262,6 +5262,33 @@ namespace CompilerContractTests
                       p.Uniforms.TryGetValue("stateSize", out UniformValue ss) && Math.Abs(ss.Number - 256.0) <= 1e-12 &&
                       (!p.Inputs.TryGetValue("xyzTex", out string xt) || xt != "global_xyz_node_1")),
                 "pointsRender after inline solid does not inherit stale emitter pipeline state");
+
+            // 5. Inline solid clears stale upstream analytical geometry before renderLandscape3d(),
+            //    while direct volume pass-through preserves node_0_geoBuffer.
+            string clearedGeoSrc =
+                "search synth, synth3d, render\n" +
+                "noise3d(volumeSize: x16).solid().renderLandscape3d().write(o0)\n" +
+                "render(o0)\n";
+            var clearedGeoVal = Validator.Validate(Parser.Parse(Lexer.Lex(clearedGeoSrc), reg), reg);
+            Check(clearedGeoVal.Diagnostics.Count == 0, "noise3d().solid().renderLandscape3d() validates with 0 diagnostics");
+            RenderGraph clearedGeoGraph = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(DslCompiler.Compile(clearedGeoSrc, reg)));
+            Pass clearedLandscape = clearedGeoGraph.Passes.Find(p => p.EffectKey == "render.renderLandscape3d");
+            string clearedGeoIn = clearedLandscape != null && clearedLandscape.Inputs.TryGetValue("analyticalGeo", out string cgi) ? cgi : null;
+            string clearedLandVolIn = clearedLandscape != null && clearedLandscape.Inputs.TryGetValue("volumeCache", out string clvi) ? clvi : null;
+            Check(clearedLandscape != null && clearedGeoIn == "inputGeo" && clearedLandVolIn == "inputTex3d",
+                "renderLandscape3d after inline solid binds analyticalGeo=inputGeo and volumeCache=inputTex3d (got geo=" + clearedGeoIn + ", vol=" + clearedLandVolIn + ")");
+
+            string directGeoSrc =
+                "search synth3d, render\n" +
+                "noise3d(volumeSize: x16).renderLandscape3d().write(o0)\n" +
+                "render(o0)\n";
+            var directGeoVal = Validator.Validate(Parser.Parse(Lexer.Lex(directGeoSrc), reg), reg);
+            Check(directGeoVal.Diagnostics.Count == 0, "direct noise3d().renderLandscape3d() validates with 0 diagnostics");
+            RenderGraph directGeoGraph = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(DslCompiler.Compile(directGeoSrc, reg)));
+            Pass directLandscape = directGeoGraph.Passes.Find(p => p.EffectKey == "render.renderLandscape3d");
+            string directGeoIn = directLandscape != null && directLandscape.Inputs.TryGetValue("analyticalGeo", out string dgi) ? dgi : null;
+            Check(directLandscape != null && directGeoIn == "node_0_geoBuffer",
+                "direct noise3d().renderLandscape3d() preserves analyticalGeo=node_0_geoBuffer (got " + directGeoIn + ")");
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)
