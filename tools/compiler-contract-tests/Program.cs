@@ -81,6 +81,7 @@ namespace CompilerContractTests
             TestInlineStarterParticleAndConsumerChannels();
             TestExportedParticleGraphIntake();
             TestVectorUniformSpecRoundTrip();
+            TestExportedProgramCameraIntake();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
 
@@ -5795,6 +5796,142 @@ namespace CompilerContractTests
                 threwOnBadType = true;
             }
             Check(threwOnBadType, "invalid uniformSpec type still throws InvalidOperationException");
+        }
+
+        private static void TestExportedProgramCameraIntake()
+        {
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+
+            // 1. Explicit literal camera(...) on a 2.x particle program: every view/projection
+            //    field (pos, target, up, fov, height, near, far) survives GraphLoader.FromJson,
+            //    GraphPreflight, and byte-identical re-serialization.
+            string literalDsl =
+                "search synth, points, render\n" +
+                "camera(pos: [1.5, 2.5, 6], target: [-0.5, 0.25, 0], up: [0, 0, 1], fov: 35, height: 4.5, near: 0.25, far: 250)\n" +
+                "noise().pointsEmit().life().pointsRender().write(o0)\n" +
+                "render(o0)\n";
+            string literalJson = DslCompiler.ToNormalizedJson(DslCompiler.Compile(literalDsl, reg));
+            const string expectedLiteralCameraJson =
+                "\"camera\":{\"source\":\"statement\",\"fields\":{\"pos\":[1.5,2.5,6],\"target\":[-0.5,0.25,0],\"up\":[0,0,1],\"fov\":35,\"height\":4.5,\"near\":0.25,\"far\":250},\"bound\":[]}";
+            Check(literalJson.Contains(expectedLiteralCameraJson),
+                "exported literal camera payload carries exact source, view/projection fields, and empty bound list");
+
+            RenderGraph litLoaded = GraphLoader.FromJson(literalJson);
+            RenderGraph litRoundTripped = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(litLoaded));
+            foreach (var pair in new (string tag, RenderGraph g)[] { ("loaded", litLoaded), ("roundTripped", litRoundTripped) })
+            {
+                ProgramCameraSpec cam = pair.g.Camera;
+                Check(cam != null &&
+                      SameDoubleArray(cam.Pos, new[] { 1.5, 2.5, 6.0 }) &&
+                      SameDoubleArray(cam.Target, new[] { -0.5, 0.25, 0.0 }) &&
+                      SameDoubleArray(cam.Up, new[] { 0.0, 0.0, 1.0 }) &&
+                      Math.Abs(cam.Fov - 35.0) <= 1e-12 &&
+                      Math.Abs(cam.Height - 4.5) <= 1e-12 &&
+                      Math.Abs(cam.Near - 0.25) <= 1e-12 &&
+                      Math.Abs(cam.Far - 250.0) <= 1e-12 &&
+                      cam.Bound.Count == 0,
+                    "exported literal camera (" + pair.tag + ") preserves all 7 view/projection fields");
+                Check(GraphPreflight.Preflight(pair.g, 4096, 0).Clamps.Count == 0,
+                    "exported literal camera (" + pair.tag + ") passes GraphPreflight with 0 clamps");
+            }
+            Check(DslCompiler.ToNormalizedJson(litLoaded) == literalJson,
+                "exported literal camera graph round-trips byte-identically through GraphLoader");
+
+            // 2. Explicit bound camera(...) on a seeded labelled 2.x particle program: mixed
+            //    osc() + literal pos components and remaining view/projection fields survive
+            //    intake and evaluate identically to live compilation.
+            string boundDsl =
+                "search synth, points, render\n" +
+                "seed 7\n" +
+                "camera(pos: [osc(sine, 0.2, 0.8), 2, 6], target: [-0.5, 0.25, 0], up: [0, 1, 0], fov: 35, height: 4.5, near: 0.25, far: 250)\n" +
+                "noise().pointsEmit(_id: \"emit\").life().pointsRender().write(o0)\n" +
+                "render(o0)\n";
+            RenderGraph boundLive = DslCompiler.Compile(boundDsl, reg);
+            string boundJson = DslCompiler.ToNormalizedJson(boundLive);
+            const string expectedBoundCameraJson =
+                "\"camera\":{\"source\":\"statement\",\"fields\":{\"pos\":[{\"type\":\"Oscillator\",\"oscType\":0,\"min\":0.2,\"max\":0.8,\"speed\":1,\"offset\":0,\"seed\":1},2,6],\"target\":[-0.5,0.25,0],\"up\":[0,1,0],\"fov\":35,\"height\":4.5,\"near\":0.25,\"far\":250},\"bound\":[\"pos\"]}";
+            Check(boundJson.Contains(expectedBoundCameraJson),
+                "exported bound camera payload carries oscillator descriptor, view/projection fields, and bound=[\"pos\"]");
+
+            RenderGraph boundLoaded = GraphLoader.FromJson(boundJson);
+            ProgramCameraSpec bcam = boundLoaded.Camera;
+            Check(bcam != null &&
+                  Math.Abs(bcam.Pos[1] - 2.0) <= 1e-12 && Math.Abs(bcam.Pos[2] - 6.0) <= 1e-12 &&
+                  SameDoubleArray(bcam.Target, new[] { -0.5, 0.25, 0.0 }) &&
+                  SameDoubleArray(bcam.Up, new[] { 0.0, 1.0, 0.0 }) &&
+                  Math.Abs(bcam.Fov - 35.0) <= 1e-12 &&
+                  Math.Abs(bcam.Height - 4.5) <= 1e-12 &&
+                  Math.Abs(bcam.Near - 0.25) <= 1e-12 &&
+                  Math.Abs(bcam.Far - 250.0) <= 1e-12 &&
+                  bcam.Bound.Count == 1 && bcam.Bindings.TryGetValue("pos", out JsonValue[] posBindings) &&
+                  posBindings != null && posBindings.Length == 3 &&
+                  posBindings[0] != null && posBindings[0].Get("type").AsString == "Oscillator" &&
+                  Math.Abs(posBindings[0].Get("min").AsNumber - 0.2) <= 1e-12 &&
+                  Math.Abs(posBindings[0].Get("max").AsNumber - 0.8) <= 1e-12 &&
+                  posBindings[1] == null && posBindings[2] == null,
+                "exported bound camera preserves oscillator binding and literal view/projection fields");
+            var camPosRange = new UniformSpec { Min = -100, Max = 100 };
+            double loadedPosX0 = Automation.Evaluate(bcam.Bindings["pos"][0], 0.0, camPosRange);
+            double livePosX0 = Automation.Evaluate(boundLive.Camera.Bindings["pos"][0], 0.0, camPosRange);
+            double loadedPosXHalf = Automation.Evaluate(bcam.Bindings["pos"][0], 0.5, camPosRange);
+            double livePosXHalf = Automation.Evaluate(boundLive.Camera.Bindings["pos"][0], 0.5, camPosRange);
+            CheckApprox(loadedPosX0, livePosX0, 1e-12,
+                "exported bound camera oscillator at t=0 evaluates identically to live compiler");
+            CheckApprox(loadedPosXHalf, livePosXHalf, 1e-12,
+                "exported bound camera oscillator at t=0.5 evaluates identically to live compiler");
+            Check(Math.Abs(loadedPosXHalf - loadedPosX0) > 1.0,
+                "exported bound camera oscillator animates eye X across frames");
+            Check(DslCompiler.ToNormalizedJson(boundLoaded) == boundJson,
+                "exported bound camera graph round-trips byte-identically through GraphLoader");
+
+            // 3. Partial camera.fields object overrides declared view/projection fields while
+            //    retaining ProgramCameraSpec defaults for omitted fields.
+            string partialCameraJson =
+                "{\"id\":\"cam-partial\",\"renderSurface\":\"o0\",\"passes\":[],\"allocations\":{},\"textures\":{},\"programs\":{}," +
+                "\"camera\":{\"source\":\"statement\",\"fields\":{\"pos\":[2,3,7],\"fov\":30},\"bound\":[]}}";
+            RenderGraph partialLoaded = GraphLoader.FromJson(partialCameraJson);
+            Check(partialLoaded.Camera != null &&
+                  SameDoubleArray(partialLoaded.Camera.Pos, new[] { 2.0, 3.0, 7.0 }) &&
+                  SameDoubleArray(partialLoaded.Camera.Target, new[] { 0.0, 0.0, 0.0 }) &&
+                  SameDoubleArray(partialLoaded.Camera.Up, new[] { 0.0, 1.0, 0.0 }) &&
+                  Math.Abs(partialLoaded.Camera.Fov - 30.0) <= 1e-12 &&
+                  Math.Abs(partialLoaded.Camera.Height - 2.0) <= 1e-12 &&
+                  Math.Abs(partialLoaded.Camera.Near - 0.1) <= 1e-12 &&
+                  Math.Abs(partialLoaded.Camera.Far - 1000.0) <= 1e-12 &&
+                  partialLoaded.Camera.Bound.Count == 0,
+                "partial camera.fields overrides declared pos/fov and retains default view/projection fallbacks");
+
+            // 4. Missing camera (as emitted when source === "default") and explicit camera: null
+            //    both decode to RenderGraph.Camera == null, retaining UniformBinder.DefaultCamera
+            //    (new ProgramCameraSpec()) fallback values.
+            string absentDsl =
+                "search synth, points, render\n" +
+                "noise().pointsEmit().life().pointsRender().write(o0)\n" +
+                "render(o0)\n";
+            string absentJson = DslCompiler.ToNormalizedJson(DslCompiler.Compile(absentDsl, reg));
+            Check(!absentJson.Contains("\"camera\":"),
+                "missing camera program omits camera key from normalized JSON");
+            RenderGraph absentLoaded = GraphLoader.FromJson(absentJson);
+            Check(absentLoaded.Camera == null && DslCompiler.ToNormalizedJson(absentLoaded) == absentJson,
+                "missing camera payload decodes to Camera == null and round-trips without camera");
+
+            string nullCameraJson =
+                "{\"id\":\"cam-null\",\"renderSurface\":\"o0\",\"passes\":[],\"allocations\":{},\"textures\":{},\"programs\":{},\"camera\":null}";
+            RenderGraph nullCamLoaded = GraphLoader.FromJson(nullCameraJson);
+            Check(nullCamLoaded.Camera == null && !DslCompiler.ToNormalizedJson(nullCamLoaded).Contains("\"camera\":"),
+                "explicit camera: null decodes to Camera == null and re-serializes without camera");
+
+            var defaultFallback = new ProgramCameraSpec();
+            Check(SameDoubleArray(defaultFallback.Pos, new[] { 0.0, 0.0, 5.0 }) &&
+                  SameDoubleArray(defaultFallback.Target, new[] { 0.0, 0.0, 0.0 }) &&
+                  SameDoubleArray(defaultFallback.Up, new[] { 0.0, 1.0, 0.0 }) &&
+                  Math.Abs(defaultFallback.Fov - 60.0) <= 1e-12 &&
+                  Math.Abs(defaultFallback.Height - 2.0) <= 1e-12 &&
+                  Math.Abs(defaultFallback.Near - 0.1) <= 1e-12 &&
+                  Math.Abs(defaultFallback.Far - 1000.0) <= 1e-12 &&
+                  defaultFallback.Bound.Count == 0,
+                "ProgramCameraSpec default fallback retains expected view/projection defaults");
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)
