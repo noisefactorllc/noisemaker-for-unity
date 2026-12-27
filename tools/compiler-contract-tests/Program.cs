@@ -75,6 +75,7 @@ namespace CompilerContractTests
             TestSavedBareNoiseName();
             TestCapturedArgumentRebind();
             TestCopiedHeldCallAfterRebind();
+            TestPerlinExportDefaults();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
 
@@ -5060,6 +5061,60 @@ namespace CompilerContractTests
                 Check(negVal.Diagnostics.Exists(d => d.Code == "S001" && d.Severity == DiagnosticSeverity.Error),
                     neg.label + " reports S001 error");
             }
+        }
+
+        private static void TestPerlinExportDefaults()
+        {
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+
+            OpSpec perlinSpec = reg.GetOp("synth.perlin");
+            ParamDef scaleDef = perlinSpec?.Args.Find(a => a.Name == "scale");
+            ParamDef octavesDef = perlinSpec?.Args.Find(a => a.Name == "octaves");
+            Check(perlinSpec != null && scaleDef?.Default != null && octavesDef?.Default != null,
+                "bundled synth.perlin definition exposes scale and octaves defaults");
+            if (perlinSpec == null || scaleDef?.Default == null || octavesDef?.Default == null) return;
+
+            double defScale = scaleDef.Default.AsNumber;
+            double defOctaves = octavesDef.Default.AsNumber;
+            Check(Math.Abs(defScale - 25.0) <= 1e-12 && Math.Abs(defOctaves - 1.0) <= 1e-12,
+                "bundled synth/perlin.json registers scale=25, octaves=1 (got " + defScale + "/" + defOctaves + ")");
+
+            void AssertPerlin(EffectRegistry targetReg, string label, string callExpr, double expectedScale, double expectedOctaves)
+            {
+                string src = "search synth\n" + callExpr + ".write(o0)\nrender(o0)\n";
+                var val = Validator.Validate(Parser.Parse(Lexer.Lex(src), targetReg), targetReg);
+                Check(val.Diagnostics.Count == 0, label + " validates with 0 diagnostics");
+                RenderGraph graph = DslCompiler.Compile(src, targetReg);
+                RenderGraph loaded = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(graph));
+                foreach (var pair in new (string tag, RenderGraph g)[] { ("compiled", graph), ("exported", loaded) })
+                {
+                    Pass p = pair.g.Passes.Find(pass => pass.EffectKey == "synth.perlin");
+                    double s = p != null && p.Uniforms.TryGetValue("scale", out UniformValue su) ? su.Number : double.NaN;
+                    double o = p != null && p.Uniforms.TryGetValue("octaves", out UniformValue ou) ? ou.Number : double.NaN;
+                    Check(p != null && Math.Abs(s - expectedScale) <= 1e-12 && Math.Abs(o - expectedOctaves) <= 1e-12,
+                        label + " (" + pair.tag + ") expected scale=" + expectedScale + " octaves=" + expectedOctaves + " (got " + s + "/" + o + ")");
+                }
+            }
+
+            // Bundled synth/perlin.json currently registers 25/1 defaults.
+            AssertPerlin(reg, "bundled perlin() omitted matches registered definition", "perlin()", defScale, defOctaves);
+            AssertPerlin(reg, "bundled perlin(scale: 25, octaves: 1) explicit", "perlin(scale: 25, octaves: 1)", 25.0, 1.0);
+            AssertPerlin(reg, "bundled perlin(scale: 75, octaves: 2) explicit", "perlin(scale: 75, octaves: 2)", 75.0, 2.0);
+            AssertPerlin(reg, "bundled perlin(scale: 60) leaves octaves omitted", "perlin(scale: 60)", 60.0, defOctaves);
+            AssertPerlin(reg, "bundled perlin(octaves: 4) leaves scale omitted", "perlin(octaves: 4)", defScale, 4.0);
+
+            // In-memory 75/2 definition verifies omitted arguments follow the registered definition dynamically.
+            var reg75 = new EffectRegistry();
+            reg75.Register(JsonValue.Parse(
+                "{\"name\":\"Perlin\",\"namespace\":\"synth\",\"func\":\"perlin\",\"starter\":true," +
+                "\"globals\":{\"scale\":{\"type\":\"float\",\"default\":75,\"uniform\":\"scale\",\"min\":0,\"max\":100}," +
+                "\"octaves\":{\"type\":\"int\",\"default\":2,\"uniform\":\"octaves\",\"min\":1,\"max\":6}}," +
+                "\"passes\":[{\"name\":\"main\",\"program\":\"perlin\",\"inputs\":{},\"outputs\":{\"color\":\"outputTex\"}}],\"textures\":{}}"));
+            AssertPerlin(reg75, "registered 75/2 perlin() omitted inherits 75/2", "perlin()", 75.0, 2.0);
+            AssertPerlin(reg75, "registered 75/2 perlin(scale: 25, octaves: 1) explicit", "perlin(scale: 25, octaves: 1)", 25.0, 1.0);
+            AssertPerlin(reg75, "registered 75/2 perlin(scale: 60) leaves octaves omitted", "perlin(scale: 60)", 60.0, 2.0);
+            AssertPerlin(reg75, "registered 75/2 perlin(octaves: 4) leaves scale omitted", "perlin(octaves: 4)", 75.0, 4.0);
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)
