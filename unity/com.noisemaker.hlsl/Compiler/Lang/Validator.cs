@@ -1713,18 +1713,16 @@ namespace Noisemaker.Hlsl.Compiler
                     continue;
                 }
 
-                // vec2(x, y) on a vec2 parameter, and vec3/vec4 constructors on a
-                // color parameter (EffectRegistry rewrites vec4 globals to `color`).
-                // Color constructors preserve the supplied components independently
-                // of the parameter's default length (validator.js). Any other form,
-                // including kwargs or wrong component count, takes the per-type
-                // branches below.
+                // vec3/vec4 constructors on a color parameter (EffectRegistry
+                // rewrites vec4 globals to `color`). Color constructors preserve
+                // the supplied components independently of the parameter's
+                // default length (validator.js). Any other form, including kwargs
+                // or wrong component count, takes ResolveColorArg below.
                 if (node is CallNode vecCall
                     && (vecCall.Kwargs == null || vecCall.Kwargs.Count == 0)
-                    && ((def.Type == "vec2" && vecCall.Name == "vec2" && vecCall.Args.Count == 2)
-                        || (def.Type == "color"
-                            && ((vecCall.Name == "vec3" && vecCall.Args.Count == 3)
-                                || (vecCall.Name == "vec4" && vecCall.Args.Count == 4)))))
+                    && def.Type == "color"
+                    && ((vecCall.Name == "vec3" && vecCall.Args.Count == 3)
+                        || (vecCall.Name == "vec4" && vecCall.Args.Count == 4)))
                 {
                     bool hasNonFinite = false;
                     var components = new List<double>();
@@ -1734,9 +1732,7 @@ namespace Noisemaker.Hlsl.Compiler
                         {
                             if (double.IsNaN(num.Value) || double.IsInfinity(num.Value))
                             {
-                                string rawStr = double.IsNaN(num.Value) ? "NaN"
-                                    : (double.IsPositiveInfinity(num.Value) ? "Infinity" : "-Infinity");
-                                PushDiag("S002", arg, "Argument out of range for '" + def.Name + "' in " + call.Name + "() (got " + rawStr + ", requires a finite number)");
+                                PushDiag("S002", arg, "Argument out of range for '" + def.Name + "' in " + call.Name + "() (got " + FormatNonFinite(num.Value) + ", requires a finite number)");
                                 hasNonFinite = true;
                                 components.Add(0);
                             }
@@ -1751,9 +1747,7 @@ namespace Noisemaker.Hlsl.Compiler
                             components.Add(0);
                         }
                     }
-                    args.Set(argKey, hasNonFinite
-                        ? DefaultArg(def, def.Type == "vec2" ? new double[] { 0, 0 } : null)
-                        : ArgValue.OfArray(components));
+                    args.Set(argKey, hasNonFinite ? DefaultArg(def) : ArgValue.OfArray(components));
                     continue;
                 }
 
@@ -1761,6 +1755,7 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     case "surface": ResolveSurfaceArg(chain, def, node, call, opName, args, argKey, writeName); break;
                     case "color": ResolveColorArg(def, node, call, args, argKey); break;
+                    case "vec2": ResolveVec2Arg(def, node, call, args, argKey); break;
                     case "vec3": ResolveVecArg(def, node, call, args, argKey, 3); break;
                     case "vec4": ResolveVecArg(def, node, call, args, argKey, 4); break;
                     case "boolean": ResolveBooleanArg(def, node, call, args, argKey); break;
@@ -1913,25 +1908,89 @@ namespace Noisemaker.Hlsl.Compiler
             args.Set(argKey, DefaultArg(def));
         }
 
+        private static string FormatNonFinite(double value)
+        {
+            if (double.IsNaN(value)) return "NaN";
+            return double.IsPositiveInfinity(value) ? "Infinity" : "-Infinity";
+        }
+
+        // 6.2b vec2 (validator.js def.type === 'vec2')
+        private void ResolveVec2Arg(ParamDef def, Node node, CallNode call, StepArgs args, string argKey)
+        {
+            if (node is StringNode)
+            {
+                PushDiag("S001", node, "String literal not allowed for vec2 parameter '" + def.Name + "'");
+                args.Set(argKey, DefaultArg(def, new double[] { 0, 0 }));
+                return;
+            }
+            if (node is CallNode vc && vc.Name == "vec2"
+                && (vc.Kwargs == null || vc.Kwargs.Count == 0)
+                && vc.Args.Count == 2)
+            {
+                bool hasNonFinite = false;
+                var value = new List<double>();
+                foreach (Node a in vc.Args)
+                {
+                    if (a is NumberNode an)
+                    {
+                        if (double.IsNaN(an.Value) || double.IsInfinity(an.Value))
+                        {
+                            PushDiag("S002", a, "Argument out of range for '" + def.Name + "' in " + call.Name + "() (got " + FormatNonFinite(an.Value) + ", requires a finite number)");
+                            hasNonFinite = true;
+                            value.Add(0);
+                        }
+                        else value.Add(an.Value);
+                    }
+                    else
+                    {
+                        PushDiag("S002", a, "Argument out of range for '" + def.Name + "' in " + call.Name + "()");
+                        value.Add(0);
+                    }
+                }
+                args.Set(argKey, hasNonFinite ? DefaultArg(def, new double[] { 0, 0 }) : ArgValue.OfArray(value));
+                return;
+            }
+            if (node is IdentNode idn && !StateValues.Contains(idn.Name))
+                PushDiag("S003", node);
+            else if (node != null)
+                PushDiag("S002", node, "Argument out of range for '" + def.Name + "' in " + call.Name + "()");
+            args.Set(argKey, DefaultArg(def, new double[] { 0, 0 }));
+        }
+
         // 6.3 / 6.4 vec3 / vec4
         private void ResolveVecArg(ParamDef def, Node node, CallNode call, StepArgs args, string argKey, int n)
         {
             string vecName = n == 3 ? "vec3" : "vec4";
+            double[] fallback = n == 3 ? new double[] { 0, 0, 0 } : new double[] { 0, 0, 0, 1 };
             if (node is StringNode)
             {
                 PushDiag("S001", node, "String literal not allowed for " + vecName + " parameter '" + def.Name + "'");
-                args.Set(argKey, DefaultArg(def, n == 3 ? new double[] { 0, 0, 0 } : new double[] { 0, 0, 0, 1 }));
+                args.Set(argKey, DefaultArg(def, fallback));
                 return;
             }
             if (node is CallNode vc && vc.Name == vecName && vc.Args.Count == n)
             {
+                bool hasNonFinite = false;
                 var value = new List<double>();
                 foreach (Node a in vc.Args)
                 {
-                    if (a is NumberNode an) value.Add(an.Value);
-                    else { PushDiag("S002", a, "Argument out of range for '" + def.Name + "' in " + call.Name + "()"); value.Add(0); }
+                    if (a is NumberNode an)
+                    {
+                        if (double.IsNaN(an.Value) || double.IsInfinity(an.Value))
+                        {
+                            PushDiag("S002", a, "Argument out of range for '" + def.Name + "' in " + call.Name + "() (got " + FormatNonFinite(an.Value) + ", requires a finite number)");
+                            hasNonFinite = true;
+                            value.Add(0);
+                        }
+                        else value.Add(an.Value);
+                    }
+                    else
+                    {
+                        PushDiag("S002", a, "Argument out of range for '" + def.Name + "' in " + call.Name + "()");
+                        value.Add(0);
+                    }
                 }
-                args.Set(argKey, ArgValue.OfArray(value));
+                args.Set(argKey, hasNonFinite ? DefaultArg(def, fallback) : ArgValue.OfArray(value));
                 return;
             }
             if (node is ColorNode cn)
@@ -1943,7 +2002,7 @@ namespace Noisemaker.Hlsl.Compiler
             }
             if (node != null && !(node is IdentNode))
                 PushDiag("S002", node, "Argument out of range for '" + def.Name + "' in " + call.Name + "()");
-            args.Set(argKey, DefaultArg(def, n == 3 ? new double[] { 0, 0, 0 } : new double[] { 0, 0, 0, 1 }));
+            args.Set(argKey, DefaultArg(def, fallback));
         }
 
         // 6.5 boolean (literal forms; Func / state-value staged)

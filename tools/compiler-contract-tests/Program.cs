@@ -83,6 +83,7 @@ namespace CompilerContractTests
             TestVectorUniformSpecRoundTrip();
             TestExportedProgramCameraIntake();
             TestColorVectorCoercion();
+            TestVec2AndVec3InvalidArgumentDefaults();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
 
@@ -6198,6 +6199,120 @@ namespace CompilerContractTests
             AssertUniformVector("solid vec3 non-number component replaces element with 0",
                 "search synth, render\nsolid(color: vec3(1, true, 0)).write(o0)\nrender(o0)\n",
                 "synth.solid", "color", new[] { 1.0, 0.0, 0.0 }, 1);
+        }
+
+        private static void TestVec2AndVec3InvalidArgumentDefaults()
+        {
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+
+            void AssertVecCase(string label, string src, string effectKey, string uniformName,
+                double[] expected, string expectedCode, int expectedCount, string expectedSubstr = null)
+            {
+                try
+                {
+                    var val = Validator.Validate(Parser.Parse(Lexer.Lex(src), reg), reg);
+                    int matchedCode = 0;
+                    bool matchedSubstr = expectedSubstr == null;
+                    foreach (var d in val.Diagnostics)
+                    {
+                        if (expectedCode != null && d.Code == expectedCode) matchedCode++;
+                        if (expectedSubstr != null && d.Message != null && d.Message.Contains(expectedSubstr))
+                            matchedSubstr = true;
+                    }
+                    Check(matchedCode == expectedCount && val.Diagnostics.Count == expectedCount,
+                        label + ": expected " + expectedCount + " " + (expectedCode ?? "none") +
+                        " diagnostic(s) (got matched=" + matchedCode + ", total=" + val.Diagnostics.Count + ")");
+                    Check(matchedSubstr, label + ": expected diagnostic substring '" + expectedSubstr + "'");
+
+                    // Error-severity diagnostics (S001, S003) block DslCompiler.Compile; inspect validated plan args instead.
+                    if (expectedCode == "S001" || expectedCode == "S003")
+                    {
+                        Step step = null;
+                        foreach (var s in val.Plans[0].Chain)
+                            if (s.Op == effectKey) { step = s; break; }
+                        ArgValue av = step?.Args.Get(uniformName);
+                        bool argOk = av != null && av.Kind == ArgKind.NumberArray && av.NumberArray != null &&
+                            av.NumberArray.Count == expected.Length;
+                        for (int k = 0; argOk && k < expected.Length; k++)
+                            if (Math.Abs(av.NumberArray[k] - expected[k]) > 1e-12) argOk = false;
+                        Check(argOk, label + ": validated arg " + effectKey + "." + uniformName + " defaults to [" + string.Join(", ", expected) + "]");
+                        return;
+                    }
+
+                    RenderGraph graph = DslCompiler.Compile(src, reg);
+                    Pass pass = graph.Passes.Find(p => p.EffectKey == effectKey);
+                    UniformValue uv = null;
+                    bool ok = pass != null && pass.Uniforms.TryGetValue(uniformName, out uv) &&
+                        uv.Kind == UniformValueKind.NumberArray && uv.NumberArray != null &&
+                        uv.NumberArray.Count == expected.Length;
+                    for (int k = 0; ok && k < expected.Length; k++)
+                        if (Math.Abs(uv.NumberArray[k] - expected[k]) > 1e-12) ok = false;
+                    Check(ok, label + ": " + effectKey + "." + uniformName + " matches [" + string.Join(", ", expected) + "]");
+                }
+                catch (Exception ex)
+                {
+                    Check(false, label + ": threw " + ex.GetType().Name + ": " + ex.Message);
+                }
+            }
+
+            // 1. vec2 parameter rejects scalars, booleans, colors, state identifiers, kwargs, strings, undefined vars, and non-finite components.
+            AssertVecCase("media imageSize scalar number defaults to [1024, 1024]",
+                "search synth, render\nseed 7\nmedia(imageSize: 0.5).write(o0)\nrender(o0)\n",
+                "synth.media", "imageSize", new[] { 1024.0, 1024.0 }, "S002", 1);
+            AssertVecCase("media imageSize boolean defaults to [1024, 1024]",
+                "search synth, render\nseed 7\nmedia(imageSize: true).write(o0)\nrender(o0)\n",
+                "synth.media", "imageSize", new[] { 1024.0, 1024.0 }, "S002", 1);
+            AssertVecCase("media imageSize color defaults to [1024, 1024]",
+                "search synth, render\nseed 7\nmedia(imageSize: #ff0000).write(o0)\nrender(o0)\n",
+                "synth.media", "imageSize", new[] { 1024.0, 1024.0 }, "S002", 1);
+            AssertVecCase("media imageSize state ident defaults to [1024, 1024]",
+                "search synth, render\nseed 7\nmedia(imageSize: time).write(o0)\nrender(o0)\n",
+                "synth.media", "imageSize", new[] { 1024.0, 1024.0 }, "S002", 1);
+            AssertVecCase("media imageSize mixed-kw vec2 defaults to [1024, 1024]",
+                "search synth, render\nseed 7\nmedia(imageSize: vec2(512, 256, x: 1)).write(o0)\nrender(o0)\n",
+                "synth.media", "imageSize", new[] { 1024.0, 1024.0 }, "S002", 1);
+            AssertVecCase("media imageSize +Infinity defaults to [1024, 1024]",
+                "search synth, render\nseed 7\nmedia(imageSize: vec2(1 / 0, 256)).write(o0)\nrender(o0)\n",
+                "synth.media", "imageSize", new[] { 1024.0, 1024.0 }, "S002", 1, "requires a finite number");
+            AssertVecCase("media imageSize NaN defaults to [1024, 1024]",
+                "search synth, render\nseed 7\nmedia(imageSize: vec2(512, 0 / 0)).write(o0)\nrender(o0)\n",
+                "synth.media", "imageSize", new[] { 1024.0, 1024.0 }, "S002", 1, "requires a finite number");
+            AssertVecCase("media imageSize string emits S001 and defaults",
+                "search synth, render\nseed 7\nmedia(imageSize: \"1024\").write(o0)\nrender(o0)\n",
+                "synth.media", "imageSize", new[] { 1024.0, 1024.0 }, "S001", 1, "vec2 parameter 'imageSize'");
+            AssertVecCase("media imageSize undefined ident emits S003 and defaults",
+                "search synth, render\nseed 7\nmedia(imageSize: missingVar).write(o0)\nrender(o0)\n",
+                "synth.media", "imageSize", new[] { 1024.0, 1024.0 }, "S003", 1);
+            AssertVecCase("media imageSize valid vec2 control",
+                "search synth, render\nseed 7\nmedia(imageSize: vec2(512, 256)).write(o0)\nrender(o0)\n",
+                "synth.media", "imageSize", new[] { 512.0, 256.0 }, null, 0);
+
+            // 2. vec3 parameters refuse infinite and NaN components with S002 and fall back to default.
+            AssertVecCase("celShading lightDirection +Infinity defaults to [0.5, 0.5, 1]",
+                "search synth, filter, render\nseed 7\nnoise().celShading(lightDirection: vec3(1 / 0, 0, 0)).write(o0)\nrender(o0)\n",
+                "filter.celShading", "lightDirection", new[] { 0.5, 0.5, 1.0 }, "S002", 1, "requires a finite number");
+            AssertVecCase("celShading lightDirection -Infinity defaults to [0.5, 0.5, 1]",
+                "search synth, filter, render\nseed 7\nnoise().celShading(lightDirection: vec3(-1 / 0, 0, 0)).write(o0)\nrender(o0)\n",
+                "filter.celShading", "lightDirection", new[] { 0.5, 0.5, 1.0 }, "S002", 1, "requires a finite number");
+            AssertVecCase("celShading lightDirection NaN defaults to [0.5, 0.5, 1]",
+                "search synth, filter, render\nseed 7\nnoise().celShading(lightDirection: vec3(0, 0 / 0, 0)).write(o0)\nrender(o0)\n",
+                "filter.celShading", "lightDirection", new[] { 0.5, 0.5, 1.0 }, "S002", 1, "requires a finite number");
+            AssertVecCase("celShading lightDirection valid vec3 control",
+                "search synth, filter, render\nseed 7\nnoise().celShading(lightDirection: vec3(0.2, 0.4, 0.8)).write(o0)\nrender(o0)\n",
+                "filter.celShading", "lightDirection", new[] { 0.2, 0.4, 0.8 }, null, 0);
+            AssertVecCase("grade shadowTint +Infinity defaults to [0.5, 0.5, 0.5]",
+                "search synth, filter, render\nseed 7\nnoise().grade(shadowTint: vec3(1 / 0, 0, 0)).write(o0)\nrender(o0)\n",
+                "filter.grade", "shadowTint", new[] { 0.5, 0.5, 0.5 }, "S002", 1, "requires a finite number");
+            AssertVecCase("grade shadowTint NaN defaults to [0.5, 0.5, 0.5]",
+                "search synth, filter, render\nseed 7\nnoise().grade(shadowTint: vec3(0, 0 / 0, 0)).write(o0)\nrender(o0)\n",
+                "filter.grade", "shadowTint", new[] { 0.5, 0.5, 0.5 }, "S002", 1, "requires a finite number");
+            AssertVecCase("grade shadowTint let-bound Infinity defaults to [0.5, 0.5, 0.5]",
+                "search synth, filter, render\nseed 7\nlet inf = 1 / 0\nnoise().grade(shadowTint: vec3(inf, 0, 0)).write(o0)\nrender(o0)\n",
+                "filter.grade", "shadowTint", new[] { 0.5, 0.5, 0.5 }, "S002", 1, "requires a finite number");
+            AssertVecCase("grade shadowTint valid vec3 control",
+                "search synth, filter, render\nseed 7\nnoise().grade(shadowTint: vec3(0.1, 0.2, 0.3)).write(o0)\nrender(o0)\n",
+                "filter.grade", "shadowTint", new[] { 0.1, 0.2, 0.3 }, null, 0);
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)
