@@ -66,6 +66,9 @@ namespace Noisemaker.Hlsl.Compiler
         // (upstream validator.js readsBeforeLet WeakSet). pushDiag suppresses any other
         // diagnostic raised on those nodes.
         private readonly HashSet<Node> _readsBeforeLet = new HashSet<Node>();
+        // Choice identifiers recorded before let substitution or read-before-let checks
+        // (upstream validator.js literals WeakSet / markChoices).
+        private readonly HashSet<Node> _literals = new HashSet<Node>();
         // Names of the lets that come after the statement currently being compiled
         // (upstream validator.js pendingLets).
         private HashSet<string> _pendingLets = new HashSet<string>();
@@ -765,6 +768,9 @@ namespace Noisemaker.Hlsl.Compiler
         private void ReportReadsBeforeLet(Node node)
         {
             if (_pendingLets.Count == 0 || node == null) return;
+            if (_literals.Contains(node)) return;
+            if (node is CallNode || node is OscillatorNode || node is MidiNode || node is AudioNode)
+                MarkChoices(node);
             if (node is IdentNode ident)
             {
                 if (_pendingLets.Contains(ident.Name) && !_symbols.ContainsKey(ident.Name)
@@ -844,6 +850,21 @@ namespace Noisemaker.Hlsl.Compiler
 
         // --- enum resolution (reference/02 §2.5) ----------------------------
 
+        // Returns the numeric value of an enum path from the enum registries alone,
+        // independent of same-named program let bindings (enumPaths.js parameterChoices).
+        private static double? ResolveEnumRegistryNumber(IReadOnlyList<string> path)
+        {
+            if (path == null || path.Count == 0) return null;
+            EnumNode node;
+            if (!Enums.TryGetHead(path[0], out node)) return null;
+            for (int i = 1; i < path.Count; i++)
+            {
+                if (node == null || node.HasValue) return null;
+                if (!node.Children.TryGet(path[i], out node)) return null;
+            }
+            return (node != null && node.HasValue) ? (double?)node.Value : null;
+        }
+
         // Returns the numeric value of a path, or null if not a number. Precedence:
         // symbols > project enums > std enums (reference/02 §2.5 H3).
         private double? ResolveEnumNumber(IReadOnlyList<string> path)
@@ -861,14 +882,25 @@ namespace Noisemaker.Hlsl.Compiler
                 }
                 return null; // symbol subtrees are not enum trees in this scope
             }
-            EnumNode node;
-            if (!Enums.TryGetHead(head, out node)) return null;
-            for (int i = 1; i < path.Count; i++)
+            return ResolveEnumRegistryNumber(path);
+        }
+
+        private static double? ResolveParameterChoiceNumber(ParamDef def, string name)
+        {
+            if (def == null || string.IsNullOrEmpty(name) || name.EndsWith(":", StringComparison.Ordinal))
+                return null;
+            List<string> prefix = EnumPaths.NormalizeMemberPath(def.Enum ?? def.EnumPath);
+            if (prefix != null)
             {
-                if (node == null || node.HasValue) return null;
-                if (!node.Children.TryGet(path[i], out node)) return null;
+                var path = new List<string>(prefix.Count + 1);
+                path.AddRange(prefix);
+                path.Add(name);
+                double? regVal = ResolveEnumRegistryNumber(path);
+                if (regVal.HasValue) return regVal;
             }
-            return (node != null && node.HasValue) ? (double?)node.Value : null;
+            if (def.Choices != null && def.Choices.TryGetValue(name, out double cv))
+                return cv;
+            return null;
         }
 
         private static double? ResolveStdEnumNumber(string enumName, string memberName)
@@ -896,15 +928,103 @@ namespace Noisemaker.Hlsl.Compiler
             return node is IdentNode ident && ResolveStdEnumNumber(enumName, ident.Name).HasValue;
         }
 
-        private bool IsOwnChoice(ParamDef def, string name)
+        private static bool IsOwnChoice(ParamDef def, string name)
         {
-            double value;
-            if (def.Choices != null && def.Choices.TryGetValue(name, out value)) return true;
-            if (def.StringChoices != null && def.StringChoices.ContainsKey(name)) return true;
-            List<string> prefix = EnumPaths.NormalizeMemberPath(def.EnumPath ?? def.Enum);
-            if (prefix == null) return false;
-            List<string> path = EnumPaths.ApplyEnumPrefix(new List<string> { name }, prefix);
-            return ResolveEnumNumber(path).HasValue;
+            if (def == null || string.IsNullOrEmpty(name)) return false;
+            if (ResolveParameterChoiceNumber(def, name).HasValue) return true;
+            return def.StringChoices != null && def.StringChoices.ContainsKey(name);
+        }
+
+        private OpSpec FindCallOpSpec(CallNode call)
+        {
+            if (call == null || string.IsNullOrEmpty(call.Name)) return null;
+            if (call.Namespace != null && !string.IsNullOrEmpty(call.Namespace.Resolved))
+            {
+                OpSpec resolved = _reg.GetOp(call.Namespace.Resolved + "." + call.Name);
+                if (resolved != null) return resolved;
+            }
+            List<string> order = call.Namespace != null && call.Namespace.SearchOrder != null
+                ? call.Namespace.SearchOrder
+                : _searchOrder;
+            if (order != null)
+            {
+                foreach (string ns in order)
+                {
+                    OpSpec s = _reg.GetOp(ns + "." + call.Name);
+                    if (s != null) return s;
+                }
+            }
+            return null;
+        }
+
+        private static ParamDef FindParamDef(List<ParamDef> args, string name)
+        {
+            if (args == null || string.IsNullOrEmpty(name)) return null;
+            for (int i = 0; i < args.Count; i++)
+                if (args[i].Name == name) return args[i];
+            return null;
+        }
+
+        private void MarkChoiceArg(Node value, ParamDef def)
+        {
+            if (value == null || def == null) return;
+            if (def.Choices == null && def.StringChoices == null &&
+                string.IsNullOrEmpty(def.Enum) && string.IsNullOrEmpty(def.EnumPath)) return;
+            if (value is IdentNode ident && IsOwnChoice(def, ident.Name))
+            {
+                _literals.Add(ident);
+            }
+            else if (value is CallNode pick && pick.Name == "pick" && pick.Args != null)
+            {
+                foreach (Node arg in pick.Args) MarkChoiceArg(arg, def);
+            }
+        }
+
+        // Record choice identifiers before any let lookup can turn them into a variable
+        // (upstream validator.js markChoices + enumPaths.js enumArguments).
+        private void MarkChoices(Node node)
+        {
+            if (node == null) return;
+            if (node is OscillatorNode osc)
+            {
+                if (IsStdEnumChoice(osc.OscType, "oscKind")) _literals.Add(osc.OscType);
+                return;
+            }
+            if (node is MidiNode midi)
+            {
+                if (IsStdEnumChoice(midi.Mode, "midiMode")) _literals.Add(midi.Mode);
+                if (IsStdEnumChoice(midi.Zone, "midiZone")) _literals.Add(midi.Zone);
+                return;
+            }
+            if (node is AudioNode audio)
+            {
+                if (IsStdEnumChoice(audio.Band, "audioBand")) _literals.Add(audio.Band);
+                return;
+            }
+            if (!(node is CallNode call)) return;
+            OpSpec spec = FindCallOpSpec(call);
+            if (spec == null || spec.Args == null || spec.Args.Count == 0) return;
+
+            var filled = new HashSet<string>();
+            if (call.Kwargs != null)
+            {
+                foreach (string key in call.Kwargs.Keys)
+                {
+                    string paramName = spec.ParamAliases.TryGetValue(key, out string aliased) ? aliased : key;
+                    filled.Add(paramName);
+                    MarkChoiceArg(call.Kwargs.Get(key), FindParamDef(spec.Args, paramName));
+                }
+            }
+            if (call.Args != null && call.Args.Count > 0)
+            {
+                int index = 0;
+                for (int i = 0; i < spec.Args.Count && index < call.Args.Count; i++)
+                {
+                    ParamDef def = spec.Args[i];
+                    if (filled.Contains(def.Name) && !call.PositionalsByIndex) continue;
+                    MarkChoiceArg(call.Args[index++], def);
+                }
+            }
         }
 
         private bool CanResolveOpName(string name)
@@ -986,6 +1106,7 @@ namespace Noisemaker.Hlsl.Compiler
             // by node identity) still suppresses follow-up diagnostics on the
             // processed copy. Our Clone is deep, so propagate the marker.
             if (node != null && _readsBeforeLet.Contains(node)) _readsBeforeLet.Add(copy);
+            if (node != null && _literals.Contains(node)) _literals.Add(copy);
             return copy;
         }
 
@@ -1032,6 +1153,9 @@ namespace Noisemaker.Hlsl.Compiler
         private Node Substitute(Node node, List<string> resolving = null)
         {
             if (node == null) return null;
+            if (_literals.Contains(node)) return node;
+            if (node is CallNode || node is OscillatorNode || node is MidiNode || node is AudioNode)
+                MarkChoices(node);
             if (resolving == null) resolving = new List<string>();
             if (node is IdentNode cycleIdent && resolving.Contains(cycleIdent.Name))
             {
@@ -1103,6 +1227,7 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     if (e is CallNode call)
                     {
+                        MarkChoices(call);
                         var mapped = new CallNode
                         {
                             Name = call.Name,
@@ -1680,6 +1805,7 @@ namespace Noisemaker.Hlsl.Compiler
                 }
             }
 
+            MarkChoices(call);
             int consumed;
             List<BoundArg> bindings = BindArguments(call, specArgs, kw, out consumed);
             for (int i = 0; i < bindings.Count; i++)
@@ -1698,10 +1824,7 @@ namespace Noisemaker.Hlsl.Compiler
                 {
                     authoredInputs.Add(def.Name);
                 }
-                Node node = (def.Type == "string" && rawNode is IdentNode rawIdent &&
-                    def.StringChoices != null && def.StringChoices.ContainsKey(rawIdent.Name))
-                    ? rawNode
-                    : Substitute(rawNode);
+                Node node = Substitute(rawNode);
                 if (kw != null && kw.Has(def.Name)) seen.Add(def.Name);
 
                 // ArrayLiteral (reference/02 §6 array-literal branch).
@@ -2045,11 +2168,20 @@ namespace Noisemaker.Hlsl.Compiler
             else if (node is BooleanNode bn) { args.Set(argKey, ArgValue.Of(bn.Value ? 1 : 0)); return; }
             else if (node is IdentNode iv && StateValues.Contains(iv.Name) && !IsOwnChoice(def, iv.Name))
                 throw new NotImplementedException("state-value member params are not implemented in the first-cut DSL frontend (reference/02 §6.6).");
-            else if (node is IdentNode id2) path = new List<string> { id2.Name };
+            else if (node is IdentNode id2)
+            {
+                double? ownChoice = ResolveParameterChoiceNumber(def, id2.Name);
+                if (ownChoice.HasValue)
+                {
+                    args.Set(argKey, ArgValue.Of(ownChoice.Value));
+                    return;
+                }
+                path = new List<string> { id2.Name };
+            }
 
             if (path == null) path = EnumPaths.NormalizeMemberPath(DefaultString(def));
 
-            double? resolved = path != null ? ResolveEnumNumber(path) : null;
+            double? resolved = path != null ? (ResolveEnumRegistryNumber(path) ?? ResolveEnumNumber(path)) : null;
             if (!resolved.HasValue)
             {
                 path = EnumPaths.ApplyEnumPrefix(path ?? new List<string>(), prefix);
@@ -2058,12 +2190,12 @@ namespace Noisemaker.Hlsl.Compiler
                     PushDiag("S001", node ?? call, "Invalid enum value for '" + def.Name + "': expected path starting with '" + string.Join(".", prefix) + "'");
                     path = new List<string>(prefix);
                 }
-                resolved = path != null ? ResolveEnumNumber(path) : null;
+                resolved = path != null ? (ResolveEnumRegistryNumber(path) ?? ResolveEnumNumber(path)) : null;
             }
             if (!resolved.HasValue)
             {
                 List<string> fb = EnumPaths.NormalizeMemberPath(DefaultString(def));
-                double? fbv = fb != null ? ResolveEnumNumber(fb) : null;
+                double? fbv = fb != null ? (ResolveEnumRegistryNumber(fb) ?? ResolveEnumNumber(fb)) : null;
                 resolved = fbv.HasValue ? fbv.Value : 0;
             }
             args.Set(argKey, ArgValue.Of(resolved.Value));
@@ -2260,18 +2392,10 @@ namespace Noisemaker.Hlsl.Compiler
             }
             if (node is IdentNode idn && StateValues.Contains(idn.Name) && !IsOwnChoice(def, idn.Name))
                 throw new NotImplementedException("state-value numeric params (time/frame/...) are not implemented in the first-cut DSL frontend (reference/02 §6.10).");
-            if (node is IdentNode ie && def.Enum != null)
+            if (node is IdentNode ie && (def.Enum != null || def.EnumPath != null || def.Choices != null))
             {
-                List<string> prefix = EnumPaths.NormalizeMemberPath(def.Enum);
-                List<string> path = prefix != null ? new List<string>(prefix) { ie.Name } : new List<string> { ie.Name };
-                double? resolved = ResolveEnumNumber(path);
+                double? resolved = ResolveParameterChoiceNumber(def, ie.Name);
                 if (resolved.HasValue) args.Set(argKey, def.Type == "int" ? CoerceDiscreteIntArg(resolved.Value, def, node, call) : ArgValue.Of(Clamp(resolved.Value, def)));
-                else { PushDiag("S003", node); args.Set(argKey, DefaultArg(def)); }
-                return;
-            }
-            if (node is IdentNode ic && def.Choices != null)
-            {
-                if (def.Choices.TryGetValue(ic.Name, out double cv)) args.Set(argKey, def.Type == "int" ? CoerceDiscreteIntArg(cv, def, node, call) : ArgValue.Of(Clamp(cv, def)));
                 else { PushDiag("S003", node); args.Set(argKey, DefaultArg(def)); }
                 return;
             }

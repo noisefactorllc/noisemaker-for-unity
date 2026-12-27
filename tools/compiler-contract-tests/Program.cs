@@ -85,6 +85,7 @@ namespace CompilerContractTests
             TestColorVectorCoercion();
             TestVec2AndVec3InvalidArgumentDefaults();
             TestStringChoiceArguments();
+            TestLetAndChoiceCollision();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
 
@@ -6474,6 +6475,172 @@ namespace CompilerContractTests
             Check(scrollPass != null && scrollPass.Uniforms.TryGetValue("wrap", out UniformValue wrapUv) &&
                 wrapUv.Kind == UniformValueKind.Number && wrapUv.Number == 1.0,
                 "filter.scroll(wrap: repeat) compiles to numeric 1");
+        }
+
+        private static void TestLetAndChoiceCollision()
+        {
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+
+            void AssertNumericUniform(string label, string src, string effectKey, string uniformName, double expected)
+            {
+                try
+                {
+                    var val = Validator.Validate(Parser.Parse(Lexer.Lex(src), reg), reg);
+                    Check(val.Diagnostics.Count == 0,
+                        label + ": expected 0 diagnostics (got " + val.Diagnostics.Count +
+                        (val.Diagnostics.Count > 0 ? ": " + val.Diagnostics[0].Code + " " + val.Diagnostics[0].Message : "") + ")");
+                    RenderGraph graph = DslCompiler.Compile(src, reg);
+                    Pass pass = graph.Passes.Find(p => p.EffectKey == effectKey);
+                    UniformValue uv = null;
+                    bool ok = pass != null && pass.Uniforms.TryGetValue(uniformName, out uv) &&
+                        uv.Kind == UniformValueKind.Number && Math.Abs(uv.Number - expected) <= 1e-12;
+                    Check(ok, label + ": " + effectKey + "." + uniformName + " == " + expected +
+                        " (got " + (uv != null ? uv.Kind + ":" + uv.Number : "missing") + ")");
+                }
+                catch (Exception ex)
+                {
+                    Check(false, label + ": threw " + ex.GetType().Name + ": " + ex.Message);
+                }
+            }
+
+            void AssertStringUniform(string label, string src, string effectKey, string uniformName, string expected)
+            {
+                try
+                {
+                    var val = Validator.Validate(Parser.Parse(Lexer.Lex(src), reg), reg);
+                    Check(val.Diagnostics.Count == 0,
+                        label + ": expected 0 diagnostics (got " + val.Diagnostics.Count +
+                        (val.Diagnostics.Count > 0 ? ": " + val.Diagnostics[0].Code + " " + val.Diagnostics[0].Message : "") + ")");
+                    RenderGraph graph = DslCompiler.Compile(src, reg);
+                    Pass pass = graph.Passes.Find(p => p.EffectKey == effectKey);
+                    UniformValue uv = null;
+                    bool ok = pass != null && pass.Uniforms.TryGetValue(uniformName, out uv) &&
+                        uv.Kind == UniformValueKind.String && uv.String == expected;
+                    Check(ok, label + ": " + effectKey + "." + uniformName + " == '" + expected +
+                        "' (got " + (uv != null ? uv.Kind + ":" + uv.String : "missing") + ")");
+                }
+                catch (Exception ex)
+                {
+                    Check(false, label + ": threw " + ex.GetType().Name + ": " + ex.Message);
+                }
+            }
+
+            void AssertDiagnostic(string label, string src, string expectedCode)
+            {
+                try
+                {
+                    var val = Validator.Validate(Parser.Parse(Lexer.Lex(src), reg), reg);
+                    bool matched = false;
+                    foreach (var d in val.Diagnostics)
+                        if (d.Code == expectedCode) { matched = true; break; }
+                    Check(matched, label + ": expected diagnostic " + expectedCode +
+                        " (got count=" + val.Diagnostics.Count +
+                        (val.Diagnostics.Count > 0 ? ", first=" + val.Diagnostics[0].Code : "") + ")");
+                }
+                catch (Exception ex)
+                {
+                    Check(false, label + ": threw " + ex.GetType().Name + ": " + ex.Message);
+                }
+            }
+
+            // Direct calls with numeric choice collisions.
+            AssertNumericUniform("direct scroll wrap repeat without let",
+                "search synth, filter\nsolid().scroll(wrap: repeat).write(o0)\nrender(o0)\n",
+                "filter.scroll", "wrap", 1.0);
+            AssertNumericUniform("direct scroll wrap repeat shadowed by let",
+                "search synth, filter\nlet repeat = 0\nsolid().scroll(wrap: repeat).write(o0)\nrender(o0)\n",
+                "filter.scroll", "wrap", 1.0);
+            AssertNumericUniform("direct positional scroll wrap repeat shadowed by let",
+                "search synth, filter\nlet repeat = 0\nsolid().scroll(0, 0, 1, 1, repeat).write(o0)\nrender(o0)\n",
+                "filter.scroll", "wrap", 1.0);
+            AssertNumericUniform("direct scroll wrap repeat with shadowed namespace prefix",
+                "search synth, filter\nlet filter = 99\nlet repeat = 0\nsolid().scroll(wrap: repeat).write(o0)\nrender(o0)\n",
+                "filter.scroll", "wrap", 1.0);
+
+            // Calls stored in a let with numeric and string choice collisions.
+            AssertNumericUniform("let-stored scroll wrap repeat shadowed by let",
+                "search synth, filter\nlet repeat = 0\nlet t = scroll(wrap: repeat)\nsolid().t().write(o0)\nrender(o0)\n",
+                "filter.scroll", "wrap", 1.0);
+            AssertNumericUniform("let-stored scroll wrap repeat survives later rebind",
+                "search synth, filter\nlet repeat = 0\nlet t = scroll(wrap: repeat)\nlet repeat = 2\nsolid().t().write(o0)\nrender(o0)\n",
+                "filter.scroll", "wrap", 1.0);
+            AssertNumericUniform("let-aliased op scroll wrap repeat shadowed by let",
+                "search synth, filter\nlet t = scroll\nlet repeat = 0\nsolid().t(wrap: repeat).write(o0)\nrender(o0)\n",
+                "filter.scroll", "wrap", 1.0);
+            AssertNumericUniform("let-partial scroll wrap repeat shadowed at call site",
+                "search synth, filter\nlet fn = scroll(x: 1)\nlet repeat = 0\nsolid().fn(wrap: repeat).write(o0)\nrender(o0)\n",
+                "filter.scroll", "wrap", 1.0);
+            AssertStringUniform("let-stored text font serif shadowed by let",
+                "search synth, filter\nlet serif = \"monospace\"\nlet t = text(text: serif, font: serif)\nsolid().t().write(o0)\nrender(o0)\n",
+                "filter.text", "font", "serif");
+            AssertStringUniform("let-stored text non-choice param reads same-named let",
+                "search synth, filter\nlet serif = \"monospace\"\nlet t = text(text: serif, font: serif)\nsolid().t().write(o0)\nrender(o0)\n",
+                "filter.text", "text", "monospace");
+            AssertStringUniform("let-stored text justify right shadowed by let",
+                "search synth, filter\nlet right = \"left\"\nlet t = text(justify: right)\nsolid().t().write(o0)\nrender(o0)\n",
+                "filter.text", "justify", "right");
+
+            // Calls inside texture arguments (direct and stored in a let).
+            AssertNumericUniform("texture-arg scroll wrap repeat shadowed by let",
+                "search synth, filter, mixer\nlet repeat = 0\nsolid().blendMode(blendTex: solid().scroll(wrap: repeat)).write(o0)\nrender(o0)\n",
+                "filter.scroll", "wrap", 1.0);
+            AssertNumericUniform("let-stored texture-arg scroll wrap repeat shadowed by let",
+                "search synth, filter, mixer\nlet repeat = 0\nlet b = blendMode(blendTex: solid().scroll(wrap: repeat))\nsolid().b().write(o0)\nrender(o0)\n",
+                "filter.scroll", "wrap", 1.0);
+            AssertStringUniform("texture-arg text font serif shadowed by let",
+                "search synth, filter, mixer\nlet serif = \"monospace\"\nsolid().blendMode(blendTex: solid().text(font: serif)).write(o0)\nrender(o0)\n",
+                "filter.text", "font", "serif");
+
+            // Enum-backed member parameters from the registry.
+            AssertNumericUniform("member channel g shadowed by let",
+                "search synth, filter\nlet g = 0\nsolid().channel(channel: g).write(o0)\nrender(o0)\n",
+                "filter.channel", "channel", 1.0);
+            AssertNumericUniform("member channel g shadowed by let and enum-head let",
+                "search synth, filter\nlet channel = 99\nlet g = 0\nsolid().channel(channel: g).write(o0)\nrender(o0)\n",
+                "filter.channel", "channel", 1.0);
+            AssertNumericUniform("let-stored member palette mars shadowed by let",
+                "search synth, filter\nlet mars = 0\nlet p = palette(index: mars)\nsolid().p().write(o0)\nrender(o0)\n",
+                "filter.palette", "paletteIndex", 28.0);
+            AssertNumericUniform("let-stored member osc2d square shadowed by let",
+                "search synth, filter\nlet square = 0\nlet o = osc2d(oscType: square)\no().write(o0)\nrender(o0)\n",
+                "synth.osc2d", "oscType", 4.0);
+
+            // Choice names before a later same-named let do not trigger read-before-let.
+            AssertNumericUniform("scroll wrap repeat before later let repeat",
+                "search synth, filter\nsolid().scroll(wrap: repeat).write(o0)\nlet repeat = 0\nrender(o0)\n",
+                "filter.scroll", "wrap", 1.0);
+            AssertStringUniform("text font serif before later let serif",
+                "search synth, filter\nsolid().text(font: serif).write(o0)\nlet serif = \"monospace\"\nrender(o0)\n",
+                "filter.text", "font", "serif");
+
+            // Ordinary variable references remain valid outside matching choice names.
+            AssertNumericUniform("same-named let still resolves on non-choice x param",
+                "search synth, filter\nlet repeat = 2\nsolid().scroll(x: repeat, wrap: repeat).write(o0)\nrender(o0)\n",
+                "filter.scroll", "x", 2.0);
+            AssertNumericUniform("same-named let still resolves on non-choice positional param",
+                "search synth, filter\nlet repeat = 3\nsolid().scroll(repeat).write(o0)\nrender(o0)\n",
+                "filter.scroll", "x", 3.0);
+            AssertNumericUniform("non-choice let variable still resolves on choice param",
+                "search synth, filter\nlet myWrap = 2\nsolid().scroll(wrap: myWrap).write(o0)\nrender(o0)\n",
+                "filter.scroll", "wrap", 2.0);
+            AssertNumericUniform("non-choice let variable still resolves on stored call choice param",
+                "search synth, filter\nlet myWrap = 2\nlet t = scroll(wrap: myWrap)\nsolid().t().write(o0)\nrender(o0)\n",
+                "filter.scroll", "wrap", 2.0);
+            AssertStringUniform("non-choice let variable still resolves on stored text font param",
+                "search synth, filter\nlet myFont = \"monospace\"\nlet t = text(font: myFont)\nsolid().t().write(o0)\nrender(o0)\n",
+                "filter.text", "font", "monospace");
+
+            // Undefined names remain diagnostic.
+            AssertDiagnostic("undefined choice name on scroll wrap emits S003",
+                "search synth, filter\nsolid().scroll(wrap: bogus).write(o0)\nrender(o0)\n",
+                "S003");
+            AssertDiagnostic("undefined choice name on text font emits S001",
+                "search synth, filter\nsolid().text(font: bogus).write(o0)\nrender(o0)\n",
+                "S001");
+            AssertDiagnostic("choice name outside choice slot in let emits S003",
+                "search synth, filter\nlet x = mirror\nsolid().scroll(wrap: x).write(o0)\nrender(o0)\n",
+                "S003");
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)
