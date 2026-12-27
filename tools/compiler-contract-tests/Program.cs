@@ -69,6 +69,7 @@ namespace CompilerContractTests
             TestLetArgScopeSeeds();
             TestRecursiveLetCalls();
             TestContracts2x();
+            TestLightingHeightTexBinding();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
 
@@ -4592,6 +4593,74 @@ namespace CompilerContractTests
                         c.name + " pass[" + i + "] seed expected " + c.expectedSeeds[i] + " got " + actual);
                 }
             }
+        }
+
+        private static void TestLightingHeightTexBinding()
+        {
+            EffectRegistry reg = EffectRegistry.LoadFromDirectory(Path.Combine(
+                Directory.GetCurrentDirectory(), "unity", "com.noisemaker.hlsl", "Effects"));
+
+            string header =
+                "search synth, filter\n" +
+                "noise(seed: 1).write(o1)\n" +
+                "noise(seed: 2).write(o2)\n";
+
+            string srcO1 = header + "solid().lighting(heightTex: read(o1)).write(o0)\nrender(o0)\n";
+            string srcO2 = header + "solid().lighting(heightTex: read(o2)).write(o0)\nrender(o0)\n";
+            string srcOmitted = header + "solid().lighting().write(o0)\nrender(o0)\n";
+
+            var valO1 = Validator.Validate(Parser.Parse(Lexer.Lex(srcO1), reg), reg);
+            var valO2 = Validator.Validate(Parser.Parse(Lexer.Lex(srcO2), reg), reg);
+            var valOmitted = Validator.Validate(Parser.Parse(Lexer.Lex(srcOmitted), reg), reg);
+            Check(valO1.Diagnostics.Count == 0, "lighting(heightTex: read(o1)) validates with zero diagnostics");
+            Check(valO2.Diagnostics.Count == 0, "lighting(heightTex: read(o2)) validates with zero diagnostics");
+            Check(valOmitted.Diagnostics.Count == 0, "lighting() omitted heightTex validates with zero diagnostics");
+
+            RenderGraph graphO1 = DslCompiler.Compile(srcO1, reg);
+            RenderGraph graphO2 = DslCompiler.Compile(srcO2, reg);
+            RenderGraph graphOmitted = DslCompiler.Compile(srcOmitted, reg);
+
+            Pass solidO1 = graphO1.Passes.Find(p => p.EffectKey == "synth.solid");
+            Pass passO1 = graphO1.Passes.Find(p => p.EffectKey == "filter.lighting");
+            Pass passO2 = graphO2.Passes.Find(p => p.EffectKey == "filter.lighting");
+            Pass passOmitted = graphOmitted.Passes.Find(p => p.EffectKey == "filter.lighting");
+            Check(solidO1 != null && passO1 != null && passO2 != null && passOmitted != null,
+                "real filter.lighting and upstream synth.solid passes compiled for all three cases");
+            if (solidO1 == null || passO1 == null || passO2 == null || passOmitted == null) return;
+
+            string solidOut = solidO1.Outputs.TryGetValue("color", out string sOut) ? sOut : null;
+            Check(!string.IsNullOrEmpty(solidOut)
+                && passO1.Inputs.TryGetValue("inputTex", out string inO1) && inO1 == solidOut
+                && passO2.Inputs.TryGetValue("inputTex", out string inO2) && inO2 == solidOut
+                && passOmitted.Inputs.TryGetValue("inputTex", out string inOmitted) && inOmitted == solidOut,
+                "lighting inputTex stays bound to upstream solid output across heightTex variants");
+            Check(passO1.Inputs.TryGetValue("heightMap", out string hmO1) && hmO1 == "global_o1" && hmO1 != solidOut,
+                "lighting(heightTex: read(o1)) binds heightMap to global_o1 independently of inputTex");
+            Check(passO2.Inputs.TryGetValue("heightMap", out string hmO2) && hmO2 == "global_o2" && hmO2 != solidOut && hmO2 != hmO1,
+                "lighting(heightTex: read(o2)) changes heightMap to global_o2 independently of inputTex");
+            Check(passOmitted.Inputs.TryGetValue("heightMap", out string hmOmitted) && hmOmitted == solidOut && hmOmitted != hmO1 && hmOmitted != hmO2,
+                "omitted lighting() binds heightMap to upstream chain inputTex");
+            Check(!passO1.Inputs.ContainsKey("heightTex") && !passO2.Inputs.ContainsKey("heightTex") && !passOmitted.Inputs.ContainsKey("heightTex"),
+                "lighting pass inputs bind shader slot heightMap rather than raw parameter key heightTex");
+
+            RenderGraph loadedO1 = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(graphO1));
+            RenderGraph loadedO2 = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(graphO2));
+            RenderGraph loadedOmitted = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(graphOmitted));
+            Pass loadedPassO1 = loadedO1.Passes.Find(p => p.EffectKey == "filter.lighting");
+            Pass loadedPassO2 = loadedO2.Passes.Find(p => p.EffectKey == "filter.lighting");
+            Pass loadedPassOmitted = loadedOmitted.Passes.Find(p => p.EffectKey == "filter.lighting");
+            Check(loadedPassO1 != null
+                && loadedPassO1.Inputs.TryGetValue("inputTex", out string lInO1) && lInO1 == solidOut
+                && loadedPassO1.Inputs.TryGetValue("heightMap", out string lHmO1) && lHmO1 == "global_o1",
+                "normalized export preserves lighting heightMap=global_o1 and inputTex");
+            Check(loadedPassO2 != null
+                && loadedPassO2.Inputs.TryGetValue("inputTex", out string lInO2) && lInO2 == solidOut
+                && loadedPassO2.Inputs.TryGetValue("heightMap", out string lHmO2) && lHmO2 == "global_o2",
+                "normalized export preserves lighting heightMap=global_o2 and inputTex");
+            Check(loadedPassOmitted != null
+                && loadedPassOmitted.Inputs.TryGetValue("inputTex", out string lInOmitted) && lInOmitted == solidOut
+                && loadedPassOmitted.Inputs.TryGetValue("heightMap", out string lHmOmitted) && lHmOmitted == solidOut,
+                "normalized export preserves omitted lighting heightMap=inputTex");
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)
