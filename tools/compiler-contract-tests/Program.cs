@@ -79,6 +79,7 @@ namespace CompilerContractTests
             TestBareRebindAndRandomLetMarks();
             TestVolumeToInlineSolidTransition();
             TestInlineStarterParticleAndConsumerChannels();
+            TestExportedParticleGraphIntake();
 
             Console.WriteLine($"compiler contract tests: {(_failures == 0 ? "PASS" : "FAIL")} ({_failures} failures)");
 
@@ -5422,6 +5423,221 @@ namespace CompilerContractTests
                   hmAuthoredPass.Inputs.TryGetValue("heightTex", out string hmaH) && hmaH == "global_o1" &&
                   hmAuthoredPass.Inputs.TryGetValue("tex", out string hmaC) && hmaC == "node_2_out",
                 "inline heightmap3d preserves authored heightTex=global_o1 and binds upstream 2D output to tex=node_2_out");
+        }
+
+        private static void TestExportedParticleGraphIntake()
+        {
+            // Precompiled graph.json intake (the NMExportedGraph -> NMRenderer.GraphJson -> GraphLoader.FromJson path)
+            // for an exported labelled particle program carrying seed 7 derived uniforms, owner-scoped textures,
+            // multi-key scopedParams, and pointsRender scatter draw metadata.
+            const string scope = "id_emit@render.pointsEmit";
+            string exportedJson =
+                "{" +
+                "\"id\":\"-wbuz2i\"," +
+                "\"source\":\"search synth, points, render\\nseed 7\\nnoise().pointsEmit(_id: \\\"emit\\\").life().pointsRender().write(o0)\\nrender(o0)\\n\"," +
+                "\"renderSurface\":\"o0\"," +
+                "\"passes\":[" +
+                  "{\"id\":\"node_0_pass_0\",\"passType\":\"effect\",\"namespace\":\"synth\",\"func\":\"noise\",\"progName\":\"noise\",\"program\":\"node_0_noise__COLOR_MODE_1__LOOP_OFFSET_300__NOISE_TYPE_10\"," +
+                    "\"defines\":{\"COLOR_MODE\":1,\"LOOP_OFFSET\":300,\"NOISE_TYPE\":10},\"inputs\":{},\"outputs\":{\"fragColor\":\"node_0_out\"}," +
+                    "\"uniforms\":{\"seed\":8,\"scaleX\":75,\"scaleY\":75,\"octaves\":2},\"uniformSpecs\":{\"seed\":{\"type\":\"int\",\"min\":1,\"max\":100}}," +
+                    "\"effectKey\":\"synth.noise\",\"nodeId\":\"node_0\",\"stepIndex\":0,\"scopedParams\":null}," +
+                  "{\"id\":\"node_1_pass_0\",\"passType\":\"effect\",\"namespace\":\"render\",\"func\":\"pointsEmit\",\"progName\":\"init\",\"program\":\"node_1_init\"," +
+                    "\"defines\":{},\"inputs\":{\"xyzTex\":\"global_xyz_" + scope + "\",\"velTex\":\"global_vel_" + scope + "\",\"rgbaTex\":\"global_rgba_" + scope + "\",\"inputTex\":\"node_0_out\",\"diffuseTex\":\"none\"}," +
+                    "\"outputs\":{\"outXYZ\":\"global_xyz_" + scope + "\",\"outVel\":\"global_vel_" + scope + "\",\"outRGBA\":\"global_rgba_" + scope + "\"}," +
+                    "\"uniforms\":{\"seed\":39,\"stateSize\":256,\"resetState\":false,\"particleDepth\":0,\"particleDepth_" + scope + "\":0,\"particleReset_" + scope + "\":false,\"stateSize_" + scope + "\":256,\"fieldActive\":0,\"diffuseActive\":0}," +
+                    "\"uniformSpecs\":{\"stateSize\":{\"type\":\"int\",\"min\":0,\"max\":100}},\"drawBuffers\":3," +
+                    "\"effectKey\":\"render.pointsEmit\",\"nodeId\":\"node_1\",\"stepIndex\":1," +
+                    "\"scopedParams\":{\"particleDepth\":\"particleDepth_" + scope + "\",\"resetState\":\"particleReset_" + scope + "\",\"stateSize\":\"stateSize_" + scope + "\"}}," +
+                  "{\"id\":\"node_1_pass_1\",\"passType\":\"effect\",\"namespace\":\"render\",\"func\":\"pointsEmit\",\"progName\":\"passthrough\",\"program\":\"node_1_passthrough\"," +
+                    "\"defines\":{},\"inputs\":{\"inputTex\":\"node_0_out\"},\"outputs\":{\"fragColor\":\"node_1_out\"}," +
+                    "\"uniforms\":{\"seed\":39,\"stateSize\":256,\"particleDepth\":0,\"stateSize_" + scope + "\":256},\"uniformSpecs\":{}," +
+                    "\"effectKey\":\"render.pointsEmit\",\"nodeId\":\"node_1\",\"stepIndex\":1," +
+                    "\"scopedParams\":{\"particleDepth\":\"particleDepth_" + scope + "\",\"resetState\":\"particleReset_" + scope + "\",\"stateSize\":\"stateSize_" + scope + "\"}}," +
+                  "{\"id\":\"node_2_pass_0\",\"passType\":\"effect\",\"namespace\":\"points\",\"func\":\"life\",\"progName\":\"matrix\",\"program\":\"node_2_matrix\"," +
+                    "\"defines\":{},\"inputs\":{},\"outputs\":{\"fragColor\":\"node_2_forceMatrix\"}," +
+                    "\"uniforms\":{\"seed\":39,\"stateSize\":256,\"matrixSeed\":210,\"particleDepth\":0,\"particleReset\":false,\"particleDepth_" + scope + "\":0,\"particleReset_" + scope + "\":false,\"stateSize_" + scope + "\":256}," +
+                    "\"uniformSpecs\":{\"matrixSeed\":{\"type\":\"int\",\"min\":0,\"max\":1000}},\"effectKey\":\"points.life\",\"nodeId\":\"node_2\",\"stepIndex\":2,\"inheritsStateSize\":true," +
+                    "\"scopedParams\":{\"particleDepth\":\"particleDepth_" + scope + "\",\"particleReset\":\"particleReset_" + scope + "\"}}," +
+                  "{\"id\":\"node_2_pass_1\",\"passType\":\"effect\",\"namespace\":\"points\",\"func\":\"life\",\"progName\":\"baseColor\",\"program\":\"node_2_baseColor\"," +
+                    "\"defines\":{},\"inputs\":{\"xyzTex\":\"global_xyz_" + scope + "\",\"rgbaTex\":\"global_rgba_" + scope + "\",\"baseColorTex\":\"global_life_base_color_chain_0\",\"inputTex\":\"node_1_out\"}," +
+                    "\"outputs\":{\"fragColor\":\"global_life_base_color_chain_0\"}," +
+                    "\"uniforms\":{\"seed\":39,\"stateSize\":256,\"matrixSeed\":210,\"particleDepth\":0,\"particleReset\":false},\"uniformSpecs\":{}," +
+                    "\"effectKey\":\"points.life\",\"nodeId\":\"node_2\",\"stepIndex\":2,\"inheritsStateSize\":true," +
+                    "\"scopedParams\":{\"particleDepth\":\"particleDepth_" + scope + "\",\"particleReset\":\"particleReset_" + scope + "\"}}," +
+                  "{\"id\":\"node_2_pass_2\",\"passType\":\"effect\",\"namespace\":\"points\",\"func\":\"life\",\"progName\":\"agent\",\"program\":\"node_2_agent\"," +
+                    "\"defines\":{},\"inputs\":{\"xyzTex\":\"global_xyz_" + scope + "\",\"velTex\":\"global_vel_" + scope + "\",\"rgbaTex\":\"global_rgba_" + scope + "\",\"dataTex\":\"global_life_data_chain_0\",\"forceMatrix\":\"node_2_forceMatrix\",\"baseColorTex\":\"global_life_base_color_chain_0\",\"diffuseTex\":\"none\"}," +
+                    "\"outputs\":{\"outXYZ\":\"global_xyz_" + scope + "\",\"outVel\":\"global_vel_" + scope + "\",\"outRGBA\":\"global_rgba_" + scope + "\",\"outData\":\"global_life_data_chain_0\"}," +
+                    "\"uniforms\":{\"seed\":39,\"stateSize\":256,\"matrixSeed\":210,\"particleDepth\":0,\"particleReset\":false,\"particleAdvanced\":0},\"uniformSpecs\":{},\"drawBuffers\":4," +
+                    "\"effectKey\":\"points.life\",\"nodeId\":\"node_2\",\"stepIndex\":2,\"inheritsStateSize\":true," +
+                    "\"scopedParams\":{\"particleDepth\":\"particleDepth_" + scope + "\",\"particleReset\":\"particleReset_" + scope + "\"}}," +
+                  "{\"id\":\"node_2_pass_3\",\"passType\":\"effect\",\"namespace\":\"points\",\"func\":\"life\",\"progName\":\"passthrough\",\"program\":\"node_2_passthrough\"," +
+                    "\"defines\":{},\"inputs\":{\"inputTex\":\"node_1_out\"},\"outputs\":{\"fragColor\":\"node_2_out\"}," +
+                    "\"uniforms\":{\"seed\":39,\"stateSize\":256,\"matrixSeed\":210,\"particleDepth\":0,\"particleReset\":false},\"uniformSpecs\":{}," +
+                    "\"effectKey\":\"points.life\",\"nodeId\":\"node_2\",\"stepIndex\":2,\"inheritsStateSize\":true," +
+                    "\"scopedParams\":{\"particleDepth\":\"particleDepth_" + scope + "\",\"particleReset\":\"particleReset_" + scope + "\"}}," +
+                  "{\"id\":\"node_3_pass_0\",\"passType\":\"effect\",\"namespace\":\"render\",\"func\":\"pointsRender\",\"progName\":\"trailDecay\",\"program\":\"node_3_trailDecay\"," +
+                    "\"defines\":{},\"inputs\":{\"trailTex\":\"global_points_trail_chain_0\"},\"outputs\":{\"fragColor\":\"global_points_trail_chain_0\"}," +
+                    "\"uniforms\":{\"seed\":39,\"stateSize\":256,\"matrixSeed\":210,\"particleDepth\":0,\"particleReset\":false},\"uniformSpecs\":{}," +
+                    "\"effectKey\":\"render.pointsRender\",\"nodeId\":\"node_3\",\"stepIndex\":3,\"inheritsStateSize\":true," +
+                    "\"scopedParams\":{\"particleDepth\":\"particleDepth_" + scope + "\",\"particleReset\":\"particleReset_" + scope + "\"}}," +
+                  "{\"id\":\"node_3_pass_1\",\"passType\":\"effect\",\"namespace\":\"render\",\"func\":\"pointsRender\",\"progName\":\"copy\",\"program\":\"node_3_copy\"," +
+                    "\"defines\":{},\"inputs\":{\"sourceTex\":\"global_points_trail_chain_0\"},\"outputs\":{\"fragColor\":\"global_points_trail_chain_0\"}," +
+                    "\"uniforms\":{\"seed\":39,\"stateSize\":256,\"matrixSeed\":210,\"particleDepth\":0,\"particleReset\":false},\"uniformSpecs\":{}," +
+                    "\"effectKey\":\"render.pointsRender\",\"nodeId\":\"node_3\",\"stepIndex\":3,\"inheritsStateSize\":true," +
+                    "\"scopedParams\":{\"particleDepth\":\"particleDepth_" + scope + "\",\"particleReset\":\"particleReset_" + scope + "\"}}," +
+                  "{\"id\":\"node_3_pass_2\",\"passType\":\"effect\",\"namespace\":\"render\",\"func\":\"pointsRender\",\"progName\":\"deposit\",\"program\":\"node_3_deposit__VIEW_MODE_0\"," +
+                    "\"defines\":{\"VIEW_MODE\":0},\"inputs\":{\"xyzTex\":\"global_xyz_" + scope + "\",\"rgbaTex\":\"global_rgba_" + scope + "\"},\"outputs\":{\"fragColor\":\"global_points_trail_chain_0\"}," +
+                    "\"uniforms\":{\"seed\":39,\"stateSize\":256,\"matrixSeed\":210,\"viewMode\":0,\"rotation\":[17.1887,0,0],\"translation\":[0,0,0],\"particleDepth\":0,\"particleReset\":false}," +
+                    "\"uniformSpecs\":{\"viewMode\":{\"type\":\"int\",\"legacyRound\":true,\"min\":0,\"max\":2},\"rotation\":{\"type\":\"vec3\",\"min\":[0,0,0],\"max\":[360,360,360]},\"translation\":{\"type\":\"vec3\",\"min\":[-100,-100,-100],\"max\":[100,100,100]}}," +
+                    "\"drawMode\":\"points\",\"count\":\"input\",\"blend\":true,\"conditions\":{\"runIf\":[{\"uniform\":\"viewMode\",\"equals\":0}]}," +
+                    "\"effectKey\":\"render.pointsRender\",\"nodeId\":\"node_3\",\"stepIndex\":3,\"inheritsStateSize\":true," +
+                    "\"scopedParams\":{\"particleDepth\":\"particleDepth_" + scope + "\",\"particleReset\":\"particleReset_" + scope + "\"}}," +
+                  "{\"id\":\"node_3_pass_3\",\"passType\":\"effect\",\"namespace\":\"render\",\"func\":\"pointsRender\",\"progName\":\"deposit\",\"program\":\"node_3_deposit__VIEW_MODE_1\"," +
+                    "\"defines\":{\"VIEW_MODE\":1},\"inputs\":{\"xyzTex\":\"global_xyz_" + scope + "\",\"rgbaTex\":\"global_rgba_" + scope + "\"},\"outputs\":{\"fragColor\":\"global_points_trail_chain_0\"}," +
+                    "\"uniforms\":{\"seed\":39,\"stateSize\":256,\"matrixSeed\":210,\"viewMode\":0,\"particleDepth\":0,\"particleReset\":false},\"uniformSpecs\":{}," +
+                    "\"drawMode\":\"points\",\"count\":\"input\",\"blend\":true,\"conditions\":{\"runIf\":[{\"uniform\":\"viewMode\",\"equals\":1}]}," +
+                    "\"effectKey\":\"render.pointsRender\",\"nodeId\":\"node_3\",\"stepIndex\":3,\"inheritsStateSize\":true," +
+                    "\"scopedParams\":{\"particleDepth\":\"particleDepth_" + scope + "\",\"particleReset\":\"particleReset_" + scope + "\"}}," +
+                  "{\"id\":\"node_3_pass_4\",\"passType\":\"effect\",\"namespace\":\"render\",\"func\":\"pointsRender\",\"progName\":\"deposit\",\"program\":\"node_3_deposit__VIEW_MODE_2\"," +
+                    "\"defines\":{\"VIEW_MODE\":2},\"inputs\":{\"xyzTex\":\"global_xyz_" + scope + "\",\"rgbaTex\":\"global_rgba_" + scope + "\"},\"outputs\":{\"fragColor\":\"global_points_trail_chain_0\"}," +
+                    "\"uniforms\":{\"seed\":39,\"stateSize\":256,\"matrixSeed\":210,\"viewMode\":0,\"particleDepth\":0,\"particleReset\":false},\"uniformSpecs\":{}," +
+                    "\"drawMode\":\"points\",\"count\":\"input\",\"blend\":true,\"conditions\":{\"runIf\":[{\"uniform\":\"viewMode\",\"equals\":2}]}," +
+                    "\"effectKey\":\"render.pointsRender\",\"nodeId\":\"node_3\",\"stepIndex\":3,\"inheritsStateSize\":true," +
+                    "\"scopedParams\":{\"particleDepth\":\"particleDepth_" + scope + "\",\"particleReset\":\"particleReset_" + scope + "\"}}," +
+                  "{\"id\":\"node_3_pass_5\",\"passType\":\"effect\",\"namespace\":\"render\",\"func\":\"pointsRender\",\"progName\":\"composite\",\"program\":\"node_3_composite\"," +
+                    "\"defines\":{},\"inputs\":{\"inputTex\":\"node_2_out\",\"trailTex\":\"global_points_trail_chain_0\"},\"outputs\":{\"fragColor\":\"node_3_out\"}," +
+                    "\"uniforms\":{\"seed\":39,\"stateSize\":256,\"matrixSeed\":210,\"particleDepth\":0,\"particleReset\":false},\"uniformSpecs\":{}," +
+                    "\"effectKey\":\"render.pointsRender\",\"nodeId\":\"node_3\",\"stepIndex\":3,\"inheritsStateSize\":true," +
+                    "\"scopedParams\":{\"particleDepth\":\"particleDepth_" + scope + "\",\"particleReset\":\"particleReset_" + scope + "\"}}," +
+                  "{\"id\":\"node_4_write_blit\",\"passType\":\"blit\",\"namespace\":null,\"func\":\"blit\",\"progName\":\"blit\",\"program\":\"blit\"," +
+                    "\"defines\":{},\"inputs\":{\"src\":\"node_3_out\"},\"outputs\":{\"color\":\"global_o0\"},\"uniforms\":{},\"uniformSpecs\":{},\"effectKey\":null,\"nodeId\":null,\"scopedParams\":null}" +
+                "]," +
+                "\"allocations\":{\"node_0_out\":\"phys_0\",\"node_1_out\":\"phys_1\",\"node_2_forceMatrix\":\"phys_0\",\"node_2_out\":\"phys_0\",\"node_3_out\":\"phys_1\"}," +
+                "\"textures\":{" +
+                  "\"global_xyz_" + scope + "\":{\"width\":{\"param\":\"stateSize_" + scope + "\",\"default\":256},\"height\":{\"param\":\"stateSize_" + scope + "\",\"default\":256},\"format\":\"rgba32f\",\"usage\":[\"render\",\"sample\",\"copySrc\",\"copyDst\"]}," +
+                  "\"global_vel_" + scope + "\":{\"width\":{\"param\":\"stateSize_" + scope + "\",\"default\":256},\"height\":{\"param\":\"stateSize_" + scope + "\",\"default\":256},\"format\":\"rgba32f\",\"usage\":[\"render\",\"sample\",\"copySrc\",\"copyDst\"]}," +
+                  "\"global_rgba_" + scope + "\":{\"width\":{\"param\":\"stateSize_" + scope + "\",\"default\":256},\"height\":{\"param\":\"stateSize_" + scope + "\",\"default\":256},\"format\":\"rgba8\",\"usage\":[\"render\",\"sample\",\"copySrc\",\"copyDst\"]}," +
+                  "\"global_life_data_chain_0\":{\"width\":{\"param\":\"stateSize_" + scope + "\",\"default\":256},\"height\":{\"param\":\"stateSize_" + scope + "\",\"default\":256},\"format\":\"rgba16f\",\"usage\":[\"render\",\"sample\",\"copySrc\",\"copyDst\"]}," +
+                  "\"node_2_forceMatrix\":{\"width\":8,\"height\":8,\"format\":\"rgba16f\",\"usage\":[\"render\",\"sample\",\"copySrc\",\"copyDst\"]}," +
+                  "\"global_life_base_color_chain_0\":{\"width\":{\"param\":\"stateSize_" + scope + "\",\"default\":256},\"height\":{\"param\":\"stateSize_" + scope + "\",\"default\":256},\"format\":\"rgba8\",\"usage\":[\"render\",\"sample\",\"copySrc\",\"copyDst\"]}," +
+                  "\"global_points_trail_chain_0\":{\"width\":\"100%\",\"height\":\"100%\",\"format\":\"rgba16f\",\"usage\":[\"render\",\"sample\",\"copySrc\",\"copyDst\"]}," +
+                  "\"node_0_out\":{\"width\":\"screen\",\"height\":\"screen\",\"format\":\"rgba16f\",\"usage\":[\"render\",\"sample\",\"copySrc\",\"copyDst\"]}," +
+                  "\"node_1_out\":{\"width\":\"screen\",\"height\":\"screen\",\"format\":\"rgba16f\",\"usage\":[\"render\",\"sample\",\"copySrc\",\"copyDst\"]}," +
+                  "\"node_2_out\":{\"width\":\"screen\",\"height\":\"screen\",\"format\":\"rgba16f\",\"usage\":[\"render\",\"sample\",\"copySrc\",\"copyDst\"]}," +
+                  "\"node_3_out\":{\"width\":\"screen\",\"height\":\"screen\",\"format\":\"rgba16f\",\"usage\":[\"render\",\"sample\",\"copySrc\",\"copyDst\"]}" +
+                "}," +
+                "\"programs\":{\"blit\":{\"uniformLayout\":{},\"defines\":{}}}" +
+                "}";
+
+            RenderGraph loaded = GraphLoader.FromJson(exportedJson);
+            RenderGraph roundTripped = GraphLoader.FromJson(DslCompiler.ToNormalizedJson(loaded));
+            foreach (var pair in new (string tag, RenderGraph g)[] { ("loaded", loaded), ("roundTripped", roundTripped) })
+            {
+                RenderGraph g = pair.g;
+                Check(g.Source != null && g.Source.Contains("seed 7") && g.RenderSurface == "o0",
+                    "exported particle intake (" + pair.tag + ") preserves seed 7 source and renderSurface o0");
+                Check(g.Passes.Count == 14 && g.Textures.Count == 11 && g.Allocations.Count == 5 && g.Programs.Count == 1,
+                    "exported particle intake (" + pair.tag + ") preserves 14 passes, 11 textures, 5 allocations, 1 program");
+
+                Pass noisePass = g.Passes[0];
+                Check(noisePass.EffectKey == "synth.noise" &&
+                      noisePass.Uniforms.TryGetValue("seed", out UniformValue ns) && Math.Abs(ns.Number - 8.0) <= 1e-12 &&
+                      noisePass.Defines.TryGetValue("NOISE_TYPE", out int nt) && nt == 10 &&
+                      noisePass.Defines.TryGetValue("LOOP_OFFSET", out int lo) && lo == 300 &&
+                      noisePass.Defines.TryGetValue("COLOR_MODE", out int cm) && cm == 1,
+                    "exported particle intake (" + pair.tag + ") preserves noise seed=8 and compile-time defines");
+
+                Pass emitPass = g.Passes[1];
+                Check(emitPass.EffectKey == "render.pointsEmit" &&
+                      emitPass.Uniforms.TryGetValue("seed", out UniformValue es) && Math.Abs(es.Number - 39.0) <= 1e-12 &&
+                      emitPass.Inputs.TryGetValue("xyzTex", out string exyz) && exyz == "global_xyz_" + scope &&
+                      emitPass.Inputs.TryGetValue("velTex", out string evel) && evel == "global_vel_" + scope &&
+                      emitPass.Inputs.TryGetValue("rgbaTex", out string ergba) && ergba == "global_rgba_" + scope &&
+                      emitPass.Outputs.TryGetValue("outXYZ", out string eoxyz) && eoxyz == "global_xyz_" + scope &&
+                      emitPass.Outputs.TryGetValue("outVel", out string eovel) && eovel == "global_vel_" + scope &&
+                      emitPass.Outputs.TryGetValue("outRGBA", out string eorgba) && eorgba == "global_rgba_" + scope &&
+                      emitPass.ScopedParams != null &&
+                      emitPass.ScopedParams.TryGetValue("stateSize", out string ess) && ess == "stateSize_" + scope &&
+                      emitPass.ScopedParams.TryGetValue("particleDepth", out string epd) && epd == "particleDepth_" + scope &&
+                      emitPass.ScopedParams.TryGetValue("resetState", out string ers) && ers == "particleReset_" + scope,
+                    "exported particle intake (" + pair.tag + ") preserves emit seed=39, owner surfaces, and multi-key scopedParams");
+
+                Pass lifeAgent = g.Passes[5];
+                Check(lifeAgent.EffectKey == "points.life" &&
+                      lifeAgent.InheritsStateSize &&
+                      lifeAgent.Uniforms.TryGetValue("seed", out UniformValue ls) && Math.Abs(ls.Number - 39.0) <= 1e-12 &&
+                      lifeAgent.Uniforms.TryGetValue("matrixSeed", out UniformValue lms) && Math.Abs(lms.Number - 210.0) <= 1e-12 &&
+                      lifeAgent.Uniforms.TryGetValue("particleAdvanced", out UniformValue lpa) && Math.Abs(lpa.Number - 0.0) <= 1e-12 &&
+                      lifeAgent.Uniforms.TryGetValue("particleReset", out UniformValue lpr) && lpr.Kind == UniformValueKind.Bool && !lpr.Bool &&
+                      lifeAgent.Inputs.TryGetValue("xyzTex", out string lxyz) && lxyz == "global_xyz_" + scope &&
+                      lifeAgent.Inputs.TryGetValue("velTex", out string lvel) && lvel == "global_vel_" + scope &&
+                      lifeAgent.Inputs.TryGetValue("rgbaTex", out string lrgba) && lrgba == "global_rgba_" + scope &&
+                      lifeAgent.Outputs.TryGetValue("outXYZ", out string loxyz) && loxyz == "global_xyz_" + scope &&
+                      lifeAgent.Outputs.TryGetValue("outVel", out string lovel) && lovel == "global_vel_" + scope &&
+                      lifeAgent.Outputs.TryGetValue("outRGBA", out string lorgba) && lorgba == "global_rgba_" + scope &&
+                      lifeAgent.ScopedParams != null &&
+                      lifeAgent.ScopedParams.TryGetValue("particleDepth", out string lpd) && lpd == "particleDepth_" + scope &&
+                      lifeAgent.ScopedParams.TryGetValue("particleReset", out string lprs) && lprs == "particleReset_" + scope,
+                    "exported particle intake (" + pair.tag + ") preserves life seed=39/matrixSeed=210, owner surfaces, and consumer scopedParams");
+
+                for (int i = 0; i < 3; i++)
+                {
+                    Pass dep = g.Passes[9 + i];
+                    Check(dep.EffectKey == "render.pointsRender" &&
+                          dep.DrawMode == "points" && dep.CountMode == "input" && dep.Blend &&
+                          dep.InheritsStateSize &&
+                          dep.Defines.TryGetValue("VIEW_MODE", out int vm) && vm == i &&
+                          dep.Conditions != null && dep.Conditions.RunIf.Count == 1 &&
+                          dep.Conditions.RunIf[0].Uniform == "viewMode" &&
+                          Math.Abs(dep.Conditions.RunIf[0].EqualsValue - i) <= 1e-12 &&
+                          dep.Inputs.TryGetValue("xyzTex", out string dxyz) && dxyz == "global_xyz_" + scope &&
+                          dep.Inputs.TryGetValue("rgbaTex", out string drgba) && drgba == "global_rgba_" + scope,
+                        "exported particle intake (" + pair.tag + ") preserves pointsRender deposit[" + i + "] scatter metadata and owner surfaces");
+                }
+
+                Pass blit = g.Passes[13];
+                Check(blit.PassType == PassType.Blit &&
+                      blit.Inputs.TryGetValue("src", out string bsrc) && bsrc == "node_3_out" &&
+                      blit.Outputs.TryGetValue("color", out string bout) && bout == "global_o0",
+                    "exported particle intake (" + pair.tag + ") preserves final write blit to global_o0");
+
+                foreach (var texEntry in new (string name, string fmt)[]
+                {
+                    ("global_xyz_" + scope, "rgba32f"),
+                    ("global_vel_" + scope, "rgba32f"),
+                    ("global_rgba_" + scope, "rgba8")
+                })
+                {
+                    Check(g.Textures.TryGetValue(texEntry.name, out TextureSpec ts) &&
+                          ts.Format == texEntry.fmt &&
+                          ts.Width.Kind == DimKind.Param && ts.Width.Param == "stateSize_" + scope && ts.Width.DefaultValue == 256 &&
+                          ts.Height.Kind == DimKind.Param && ts.Height.Param == "stateSize_" + scope && ts.Height.DefaultValue == 256,
+                        "exported particle intake (" + pair.tag + ") preserves owner texture spec " + texEntry.name);
+                }
+
+                var preflight = GraphPreflight.Preflight(g, 4096, 0);
+                Check(preflight.Clamps.Count == 0,
+                    "exported particle intake (" + pair.tag + ") passes GraphPreflight with 0 clamps");
+
+                var poolable = TexturePoolability.ComputePoolable(g);
+                Check(poolable.SetEquals(new[] { "node_1_out", "node_3_out" }) &&
+                      !poolable.Contains("global_xyz_" + scope) &&
+                      !poolable.Contains("global_vel_" + scope) &&
+                      !poolable.Contains("global_rgba_" + scope),
+                    "exported particle intake (" + pair.tag + ") keeps owner particle surfaces non-poolable");
+            }
+
+            // Unlabelled control payload keeps positional node_1 particle scope distinct from id_emit@render.pointsEmit.
+            string unlabelledJson = exportedJson
+                .Replace("pointsEmit(_id: \\\"emit\\\")", "pointsEmit()")
+                .Replace(scope, "node_1")
+                .Replace("\"seed\":39", "\"seed\":93");
+            RenderGraph unlabelledLoaded = GraphLoader.FromJson(unlabelledJson);
+            Check(unlabelledLoaded.Textures.ContainsKey("global_xyz_node_1") &&
+                  !unlabelledLoaded.Textures.ContainsKey("global_xyz_" + scope) &&
+                  unlabelledLoaded.Passes[1].Uniforms.TryGetValue("seed", out UniformValue us) && Math.Abs(us.Number - 93.0) <= 1e-12 &&
+                  unlabelledLoaded.Passes[5].Inputs.TryGetValue("velTex", out string uvel) && uvel == "global_vel_node_1",
+                "exported unlabelled particle payload keeps positional node_1 surfaces distinct from labelled emit owner");
         }
 
         private static void CheckApprox(double actual, double expected, double tolerance, string label)
